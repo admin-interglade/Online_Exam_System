@@ -1,0 +1,67 @@
+.alert {
+  --alert-accent: var(--color-info);
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--alert-accent);
+  border-left-width: calc(var(--border-width) * 4);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+}
+
+.success {
+  --alert-accent: var(--color-success);
+
+  background-color: var(--color-success-subtle);
+}
+
+.error {
+  --alert-accent: var(--color-danger);
+
+  background-color: var(--color-danger-subtle);
+}
+
+.warning {
+  --alert-accent: var(--color-warning);
+
+  background-color: var(--color-warning-subtle);
+}
+
+.info {
+  --alert-accent: var(--color-info);
+
+  background-color: var(--color-info-subtle);
+}
+
+.icon {
+  flex-shrink: 0;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--alert-accent);
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.message {
+  font-size: var(--font-size-sm);
+}
+
+.action {
+  margin-top: var(--space-1);
+}
+
+.dismiss {
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
+}

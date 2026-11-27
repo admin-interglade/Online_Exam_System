@@ -1,0 +1,17 @@
+.root {
+  position: relative;
+}
+
+.popover {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  top: calc(100% + var(--space-1));
+  left: 0;
+  width: calc(var(--size-control-md) * 7 + var(--space-3) * 2);
+  max-width: calc(100vw - var(--space-8));
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface-raised);
+  box-shadow: var(--shadow-lg);
+}

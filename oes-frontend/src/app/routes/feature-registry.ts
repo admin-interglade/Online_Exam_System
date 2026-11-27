@@ -1,0 +1,22 @@
+import { LayoutDashboard } from 'lucide-react';
+
+import { ROUTES } from './paths';
+import { type FeatureModule, type NavigationItem } from './route-handle';
+
+/**
+ * Feature modules registered with the app. To add one:
+ *   1. Create src/features/<name>/ with a `routes.tsx` exporting a FeatureModule.
+ *   2. Import it here and append it to FEATURE_MODULES.
+ * This is the only shared file a new feature needs to touch (plus the endpoint registry).
+ */
+export const FEATURE_MODULES: readonly FeatureModule[] = [];
+
+/** Shell-level navigation that exists independently of any feature. */
+const CORE_NAVIGATION: readonly NavigationItem[] = [
+  { id: 'dashboard', label: 'Dashboard', to: ROUTES.DASHBOARD, icon: LayoutDashboard, order: 0 },
+];
+
+export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
+  ...CORE_NAVIGATION,
+  ...FEATURE_MODULES.flatMap((feature) => feature.navigation ?? []),
+].sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER));

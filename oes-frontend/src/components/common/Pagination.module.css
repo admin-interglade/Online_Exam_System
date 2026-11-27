@@ -1,0 +1,97 @@
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.summary {
+  font-variant-numeric: tabular-nums;
+}
+
+.pageSize {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.select {
+  height: var(--size-control-sm);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-bg);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.select:hover:not(:disabled) {
+  border-color: var(--color-border-strong);
+}
+
+.select:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.pages {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  list-style: none;
+}
+
+.pageButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--size-control-sm);
+  height: var(--size-control-sm);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.pageButton svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.pageButton:hover:not(:disabled, .current) {
+  background-color: var(--color-surface-hover);
+}
+
+.pageButton:active:not(:disabled, .current) {
+  background-color: var(--color-surface-active);
+}
+
+.pageButton:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.current {
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: var(--font-weight-medium);
+  cursor: default;
+}
+
+.ellipsis {
+  min-width: var(--size-control-sm);
+  text-align: center;
+}
+
+@media (pointer: coarse) {
+  .pageButton {
+    min-width: var(--size-touch-target);
+    height: var(--size-touch-target);
+  }
+}

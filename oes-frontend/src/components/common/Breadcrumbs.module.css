@@ -1,0 +1,67 @@
+.breadcrumbs {
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-sm);
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.label {
+  display: inline-block;
+  max-width: calc(var(--size-sidebar) - var(--space-8));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text-muted);
+}
+
+.link {
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.link:active {
+  color: var(--color-primary);
+}
+
+.current {
+  color: var(--color-text);
+  font-weight: var(--font-weight-medium);
+}
+
+.separator {
+  flex-shrink: 0;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-text-muted);
+}
+
+/* On small screens keep only the parent and current page visible. */
+@media (max-width: 639px) {
+  .item:not(:nth-last-child(-n + 2)) {
+    display: none;
+  }
+
+  .label {
+    max-width: calc(var(--size-sidebar) / 2);
+  }
+}

@@ -1,0 +1,107 @@
+.stepper {
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+/* Connector line to the next step; ::before paints beneath the positioned marker. */
+.step:not(:last-child)::before {
+  position: absolute;
+  top: calc(var(--size-avatar-md) / 2);
+  right: 0;
+  left: calc(var(--size-avatar-md) + var(--space-2));
+  height: var(--border-width-strong);
+  background-color: var(--color-border);
+  content: '';
+}
+
+.complete:not(:last-child)::before {
+  background-color: var(--color-primary);
+}
+
+.marker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+  border: var(--border-width-strong) solid var(--color-border-strong);
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.marker svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding-right: var(--space-2);
+  background-color: var(--color-bg);
+  position: relative;
+}
+
+.label {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text);
+}
+
+.description {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+.upcoming .label {
+  color: var(--color-text-muted);
+}
+
+.current .marker {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.complete .marker {
+  border-color: var(--color-primary);
+  background-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.error .marker {
+  border-color: var(--color-danger);
+  background-color: var(--color-danger-subtle);
+  color: var(--color-danger);
+}
+
+@media (max-width: 767px) {
+  .stepper {
+    flex-direction: column;
+  }
+
+  .step:not(:last-child)::before {
+    top: calc(var(--size-avatar-md) + var(--space-1));
+    bottom: calc(-1 * var(--space-4) + var(--space-1));
+    left: calc(var(--size-avatar-md) / 2 - var(--border-width));
+    width: var(--border-width-strong);
+    height: auto;
+  }
+}

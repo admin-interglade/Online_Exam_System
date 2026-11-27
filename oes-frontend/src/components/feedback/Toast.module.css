@@ -1,0 +1,73 @@
+.toast {
+  --toast-accent: var(--color-info);
+
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  width: 100%;
+  max-width: var(--size-toast);
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-left: calc(var(--border-width) * 4) solid var(--toast-accent);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+  animation: slide-in var(--duration-base) var(--easing-standard);
+}
+
+.success {
+  --toast-accent: var(--color-success);
+}
+
+.error {
+  --toast-accent: var(--color-danger);
+}
+
+.warning {
+  --toast-accent: var(--color-warning);
+}
+
+.info {
+  --toast-accent: var(--color-info);
+}
+
+.icon {
+  flex-shrink: 0;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--toast-accent);
+}
+
+.content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.title {
+  font-weight: var(--font-weight-semibold);
+}
+
+.message {
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.action {
+  margin-top: var(--space-1);
+}
+
+.dismiss {
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
+}
+
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-2));
+  }
+}

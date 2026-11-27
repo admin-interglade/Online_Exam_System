@@ -1,0 +1,171 @@
+/*
+ * OES design tokens — the single source of truth for every visual value.
+ *
+ * Theming: each semantic color is declared once with light-dark(light, dark). The active
+ * branch is chosen by `color-scheme`, which follows the OS (prefers-color-scheme) unless
+ * <html data-theme="light|dark"> pins it. Components must only consume var(--…) tokens,
+ * so a theme change never requires touching a component.
+ */
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+
+:root {
+  color-scheme: light dark;
+
+  /* ---------- Brand & semantic colors ---------- */
+  --color-primary: light-dark(#2563eb, #3b82f6);
+  --color-primary-hover: light-dark(#1d4ed8, #60a5fa);
+  --color-primary-active: light-dark(#1e40af, #93c5fd);
+  --color-on-primary: light-dark(#fff, #0f172a);
+  --color-secondary: light-dark(#64748b, #94a3b8);
+  --color-success: light-dark(#16a34a, #22c55e);
+  --color-warning: light-dark(#d97706, #f59e0b);
+  --color-danger: light-dark(#dc2626, #ef4444);
+  --color-danger-hover: light-dark(#b91c1c, #f87171);
+  --color-danger-active: light-dark(#991b1b, #fca5a5);
+  --color-on-danger: light-dark(#fff, #0f172a);
+  --color-info: light-dark(#0891b2, #22d3ee);
+
+  /* ---------- Surfaces & text ---------- */
+  --color-bg: light-dark(#fff, #0f172a);
+  --color-surface: light-dark(#f8fafc, #1e293b);
+  --color-surface-raised: light-dark(#fff, #1e293b);
+  --color-surface-hover: light-dark(#f1f5f9, #273449);
+  --color-surface-active: light-dark(#e2e8f0, #334155);
+  --color-surface-disabled: light-dark(#f1f5f9, #1e293b);
+  --color-border: light-dark(#e2e8f0, #334155);
+  --color-border-strong: light-dark(#cbd5e1, #475569);
+  --color-text: light-dark(#0f172a, #f1f5f9);
+  --color-text-muted: light-dark(#64748b, #94a3b8);
+  --color-overlay: rgb(0 0 0 / 50%);
+  --color-skeleton: light-dark(#e2e8f0, #334155);
+
+  /* Subtle tints for alerts, badges, selected rows. Derived, never hand-picked. */
+  --color-primary-subtle: color-mix(in srgb, var(--color-primary) 12%, var(--color-bg));
+  --color-secondary-subtle: color-mix(in srgb, var(--color-secondary) 14%, var(--color-bg));
+  --color-success-subtle: color-mix(in srgb, var(--color-success) 12%, var(--color-bg));
+  --color-warning-subtle: color-mix(in srgb, var(--color-warning) 14%, var(--color-bg));
+  --color-danger-subtle: color-mix(in srgb, var(--color-danger) 12%, var(--color-bg));
+  --color-info-subtle: color-mix(in srgb, var(--color-info) 12%, var(--color-bg));
+
+  /* ---------- Typography ---------- */
+  --font-family-base:
+    'Inter Variable', inter, system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;
+  --font-family-mono: ui-monospace, 'SFMono-Regular', menlo, consolas, monospace;
+  --font-size-xs: 12px;
+  --font-size-sm: 14px;
+  --font-size-md: 16px;
+  --font-size-lg: 18px;
+  --font-size-xl: 20px;
+  --font-size-2xl: 24px;
+  --font-size-3xl: 30px;
+  --font-size-4xl: 36px;
+  --font-size-body: var(--font-size-sm);
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --line-height-base: 1.5;
+  --line-height-tight: 1.25;
+
+  /* ---------- Spacing (4px base) ---------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  /* ---------- Radius ---------- */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* ---------- Shadows ---------- */
+  --shadow-sm: 0 1px 2px light-dark(rgb(15 23 42 / 6%), rgb(0 0 0 / 40%));
+  --shadow-md:
+    0 4px 8px -2px light-dark(rgb(15 23 42 / 8%), rgb(0 0 0 / 45%)),
+    0 2px 4px -2px light-dark(rgb(15 23 42 / 6%), rgb(0 0 0 / 35%));
+  --shadow-lg:
+    0 12px 24px -6px light-dark(rgb(15 23 42 / 12%), rgb(0 0 0 / 55%)),
+    0 4px 8px -4px light-dark(rgb(15 23 42 / 8%), rgb(0 0 0 / 40%));
+
+  /* Leading accent bar for the active navigation item. */
+  --shadow-inset-active: inset var(--border-width-strong) 0 0 var(--color-primary);
+
+  /* ---------- Sizing ---------- */
+  --size-control-sm: 32px;
+  --size-control-md: 40px;
+  --size-control-lg: 48px;
+  --size-touch-target: 44px;
+  --size-checkbox: 20px;
+  --size-icon-sm: 16px;
+  --size-icon-md: 20px;
+  --size-icon-lg: 24px;
+  --size-avatar-sm: 24px;
+  --size-avatar-md: 32px;
+  --size-avatar-lg: 40px;
+  --size-row-comfortable: 48px;
+  --size-row-compact: 36px;
+  --size-header: 64px;
+  --size-sidebar: 256px;
+  --size-sidebar-collapsed: 72px;
+  --size-drawer: 400px;
+  --size-modal-sm: 400px;
+  --size-modal-md: 560px;
+  --size-modal-lg: 800px;
+  --size-content-max: 1280px;
+  --size-auth-card: 420px;
+  --size-dropdown-max-height: 280px;
+  --size-tooltip-max: 240px;
+  --size-toast: 360px;
+  --border-width: 1px;
+  --border-width-strong: 2px;
+
+  /* ---------- Focus ---------- */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+  --focus-ring-color: var(--color-primary);
+
+  /* ---------- Opacity ---------- */
+  --opacity-disabled: 0.5;
+
+  /* ---------- Motion ---------- */
+  --duration-fast: 150ms;
+  --duration-base: 200ms;
+  --duration-slow: 250ms;
+  --easing-standard: cubic-bezier(0, 0, 0.2, 1);
+
+  /* ---------- Layering ---------- */
+  --z-sticky: 10;
+  --z-header: 100;
+  --z-sidebar: 110;
+  --z-dropdown: 1000;
+  --z-overlay: 1100;
+  --z-modal: 1200;
+  --z-toast: 1300;
+  --z-tooltip: 1400;
+}
+
+/*
+ * Breakpoints (CSS custom properties cannot be used inside @media queries, so these are
+ * documented here and mirrored in src/constants/breakpoints.ts for JS):
+ *   sm 640px · md 768px · lg 1024px · xl 1280px · 2xl 1536px
+ */
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0ms;
+    --duration-base: 0ms;
+    --duration-slow: 0ms;
+  }
+}

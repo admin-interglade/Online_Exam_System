@@ -1,0 +1,143 @@
+/* Shared popup + combobox chrome for Select and MultiSelect. */
+
+.root {
+  position: relative;
+}
+
+.combobox {
+  cursor: pointer;
+}
+
+.combobox[readonly] {
+  caret-color: transparent;
+}
+
+.chevron {
+  flex-shrink: 0;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-text-muted);
+  transition: transform var(--duration-fast) var(--easing-standard);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+.listbox {
+  position: absolute;
+  z-index: var(--z-dropdown);
+  inset-inline: 0;
+  top: calc(100% + var(--space-1));
+  max-height: var(--size-dropdown-max-height);
+  overflow-y: auto;
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface-raised);
+  box-shadow: var(--shadow-md);
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-sm);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.active {
+  background-color: var(--color-surface-hover);
+}
+
+.option:active:not(.disabled) {
+  background-color: var(--color-surface-active);
+}
+
+.selected {
+  font-weight: var(--font-weight-medium);
+}
+
+.disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.check,
+.checkSpacer {
+  flex-shrink: 0;
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+  color: var(--color-primary);
+}
+
+.empty {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* ---------- MultiSelect chips ---------- */
+.multiControl {
+  flex-wrap: wrap;
+  padding-block: var(--space-1);
+}
+
+.multiControl .comboboxInput {
+  flex: 1 0 calc(var(--space-16) + var(--space-8));
+}
+
+.comboboxInput {
+  height: calc(var(--size-control-md) - 2 * var(--space-1) - 2 * var(--border-width));
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 0 var(--space-1) 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-primary-subtle);
+  color: var(--color-text);
+  font-size: var(--font-size-xs);
+  line-height: var(--line-height-base);
+}
+
+.chipLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chipRemove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-text-muted);
+}
+
+.chipRemove:hover:not(:disabled) {
+  color: var(--color-text);
+  background-color: var(--color-surface-hover);
+}
+
+.chipRemove svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}

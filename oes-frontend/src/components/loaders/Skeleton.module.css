@@ -1,0 +1,35 @@
+.skeleton {
+  display: block;
+  background-color: var(--color-skeleton);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.text {
+  width: 100%;
+  height: var(--font-size-sm);
+  border-radius: var(--radius-sm);
+}
+
+.block {
+  width: 100%;
+  height: var(--size-control-md);
+  border-radius: var(--radius-md);
+}
+
+.circle {
+  width: var(--size-avatar-md);
+  height: var(--size-avatar-md);
+  border-radius: var(--radius-full);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

@@ -1,0 +1,90 @@
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  min-height: calc(var(--space-6) + var(--space-1));
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.icon {
+  display: inline-flex;
+}
+
+.icon svg,
+.remove svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: calc(-1 * var(--space-1));
+  padding: calc(var(--space-1) / 2);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  transition: background-color var(--duration-fast) var(--easing-standard);
+}
+
+.remove:hover:not(:disabled) {
+  background-color: var(--color-surface-hover);
+}
+
+.remove:active:not(:disabled) {
+  background-color: var(--color-surface-active);
+}
+
+.remove:disabled {
+  cursor: not-allowed;
+}
+
+.disabled {
+  opacity: var(--opacity-disabled);
+}
+
+.neutral {
+  background-color: var(--color-surface);
+  color: var(--color-text);
+}
+
+.primary {
+  border-color: transparent;
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
+}
+
+.success {
+  border-color: transparent;
+  background-color: var(--color-success-subtle);
+  color: var(--color-success);
+}
+
+.warning {
+  border-color: transparent;
+  background-color: var(--color-warning-subtle);
+  color: var(--color-warning);
+}
+
+.error {
+  border-color: transparent;
+  background-color: var(--color-danger-subtle);
+  color: var(--color-danger);
+}
+
+.info {
+  border-color: transparent;
+  background-color: var(--color-info-subtle);
+  color: var(--color-info);
+}

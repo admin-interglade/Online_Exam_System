@@ -1,0 +1,510 @@
+# OES Frontend
+
+The frontend foundation of the Online Examination System (OES): one platform for a central
+organization, its schools, and every user role. This repository contains **only the
+foundation**: project setup, design system, component library, layouts, routing, access control,
+API layer, session scaffolding, and global feedback. It contains no business modules yet. Feature
+teams build those under `src/features/`.
+
+---
+
+## Contents
+
+1. [Tech stack and decisions](#tech-stack-and-decisions)
+2. [Getting started](#getting-started)
+3. [Scripts](#scripts)
+4. [Folder structure](#folder-structure)
+5. [Coding standards and naming](#coding-standards-and-naming)
+6. [Design tokens and theming](#design-tokens-and-theming)
+7. [Component library](#component-library)
+8. [Routing and access control](#routing-and-access-control)
+9. [API layer](#api-layer)
+10. [Authentication and session](#authentication-and-session)
+11. [Notifications and errors](#notifications-and-errors)
+12. [Forms](#forms)
+13. [Adding a feature module](#adding-a-feature-module)
+14. [Pending API contracts](#pending-api-contracts)
+15. [Known limitations](#known-limitations)
+
+---
+
+## Tech stack and decisions
+
+| Concern      | Choice                                                                         |
+| ------------ | ------------------------------------------------------------------------------ |
+| Build        | Vite 8                                                                         |
+| Framework    | React 19                                                                       |
+| Language     | TypeScript 6 (`strict`, `noUncheckedIndexedAccess`)                            |
+| Styling      | CSS Modules + plain CSS custom properties. No CSS-in-JS, no utility frameworks |
+| Routing      | React Router 7 (data router, `createBrowserRouter`)                            |
+| Server state | Axios + TanStack React Query 5                                                 |
+| Client state | Redux Toolkit 2 (session, notifications, shell UI only)                        |
+| Forms        | Custom `useForm` hook with manual validators. No form library                  |
+| Icons        | **lucide-react**, the only icon library in the project                         |
+| Font         | Inter (self-hosted via `@fontsource-variable/inter`, no third-party CDN)       |
+| Quality      | ESLint (typescript-eslint strict, jsx-a11y), Stylelint, Prettier, Vitest       |
+
+**Assumptions made, to confirm with the team:**
+
+- **Auth strategy:** HttpOnly session cookie (`withCredentials: true`). No token is read, stored,
+  or attached by frontend code. See [Authentication and session](#authentication-and-session).
+- **Default theme:** light. Users can choose dark or "match system" (`prefers-color-scheme`).
+- **TypeScript is pinned to `~6.0`** because typescript-eslint does not support TS 7 yet.
+  **ESLint is pinned to 9** for the same reason with `eslint-plugin-jsx-a11y`.
+- The app lives in `oes-frontend/` inside the repository, leaving room for other services.
+
+---
+
+## Getting started
+
+Requirements: **Node.js 22.12+** and npm 10+.
+
+```bash
+npm ci
+cp .env.example .env.local    # then set VITE_API_BASE_URL
+npm run dev                   # http://localhost:5173
+```
+
+The app refuses to start without `VITE_API_BASE_URL`. It fails fast at load time, so the error
+surfaces in development rather than as broken requests later.
+
+**Previewing the admin shell before the backend is ready.** In development only, the login
+placeholder shows a **"Preview admin layout"** button. It starts a local, in-memory UI session
+without calling the backend. A `import.meta.env.DEV` check removes it from production builds
+entirely.
+
+### Environment variables
+
+| Variable              | Required | Description                                        |
+| --------------------- | -------- | -------------------------------------------------- |
+| `VITE_API_BASE_URL`   | yes      | Backend base URL, no trailing slash                |
+| `VITE_API_TIMEOUT_MS` | no       | Request timeout (default 30000)                    |
+| `VITE_APP_NAME`       | no       | Display name (default "Online Examination System") |
+
+Every `VITE_` variable ends up in the browser bundle. **Never put secrets in `.env` files.**
+Read configuration only through `src/app/configuration/env.ts`, never `import.meta.env` directly.
+
+---
+
+## Scripts
+
+| Script              | What it does                                             |
+| ------------------- | -------------------------------------------------------- |
+| `npm run dev`       | Start the dev server                                     |
+| `npm run build`     | Type-check and build for production into `dist/`         |
+| `npm run preview`   | Serve the production build locally                       |
+| `npm run typecheck` | TypeScript only                                          |
+| `npm run lint`      | ESLint, zero warnings allowed                            |
+| `npm run lint:css`  | Stylelint, which also enforces "tokens only" in CSS      |
+| `npm run format`    | Prettier write (`format:check` to verify)                |
+| `npm test`          | Vitest once (`test:watch` for watch mode)                |
+| `npm run verify`    | Everything above; run this before opening a pull request |
+
+`npm test` runs through `scripts/vitest.mjs`, which normalizes a lower-case Windows drive letter
+(`e:\…`). Without that fix, Vitest loads two copies of itself and every suite fails with "failed
+to find the current suite".
+
+---
+
+## Folder structure
+
+```
+oes-frontend/
+├── public/favicon/            Static files served as-is
+├── scripts/vitest.mjs         Cross-platform test launcher
+└── src/
+    ├── app/
+    │   ├── access/            RequireAuth, RequireAccess, GuestOnly, <Can>
+    │   ├── configuration/     env.ts: the only place env vars are read
+    │   ├── providers/         AppProviders, SessionBootstrap, ToastViewport, app-services
+    │   ├── routes/            paths, router, feature registry, route handle types, placeholder pages
+    │   └── App.tsx
+    ├── components/            Shared, business-agnostic UI (see Component library)
+    │   ├── alerts/  buttons/  common/  dropdowns/  feedback/
+    │   └── forms/   inputs/   loaders/ modals/     tables/
+    ├── constants/             UPPER_SNAKE constants: roles, http, keyboard, ui, breakpoints, storage keys
+    ├── context/               React context (theme)
+    ├── features/              Business modules (empty for now; see features/README.md)
+    ├── hooks/                 Shared hooks (useForm, useNotify, useAccess, useFocusTrap, …)
+    ├── layouts/               AdminLayout, AuthLayout, PublicLayout + shared shell pieces
+    ├── services/
+    │   ├── api/               apiClient, http helpers, ApiError, QueryClient factory
+    │   ├── auth/              authService (session probe, logout)
+    │   ├── endpoints/         Endpoint registry, one file per domain
+    │   └── interceptors/      Auth (401) and dev-logging interceptors
+    ├── store/                 Redux store, typed hooks, slices/
+    ├── styles/                tokens.css, reset.css, typography.css, global.css
+    ├── test/                  Vitest setup
+    ├── types/                 Shared types (auth, ui, env, axios augmentation)
+    ├── utils/                 Pure helpers (cn, access-control, validators, date, logger)
+    └── main.tsx
+```
+
+Deviations from the proposed structure:
+
+- There is no `styles/themes/` folder. Both themes are declared once in `tokens.css` with
+  `light-dark()`, so a separate theme file would duplicate definitions.
+- There are no `src/assets/` or `public/assets/` folders yet, because no assets exist. Create them
+  when the first asset arrives.
+
+### Dependency direction
+
+```
+features  →  app (registration only), components, hooks, services, store, utils, constants, types
+app       →  everything below
+layouts   →  components, hooks, store
+components→  hooks, utils, constants, types   (never services or store; app/ wires them)
+services  →  app/configuration, utils, constants, types   (never store; app/providers wires them)
+```
+
+Features **must not import from other features**. Shared needs move into `components/`, `hooks/`,
+or `utils/` through review.
+
+---
+
+## Coding standards and naming
+
+| Thing                   | Convention                     | Example                       |
+| ----------------------- | ------------------------------ | ----------------------------- |
+| Component files         | PascalCase, one component each | `DataTable.tsx`               |
+| Component styles        | `<Component>.module.css`       | `DataTable.module.css`        |
+| CSS class names         | camelCase (Stylelint-enforced) | `.headerActions`              |
+| Other files             | kebab-case                     | `use-form.ts`, `api-error.ts` |
+| Hooks                   | `use-*.ts`, exported as `useX` | `useNotify`                   |
+| Constants               | UPPER_SNAKE                    | `TOAST_AUTO_DISMISS_MS`       |
+| Functions and variables | camelCase                      | `normalizeApiError`           |
+| Types and interfaces    | PascalCase, props are `XProps` | `ButtonProps`                 |
+| Exports                 | Named only                     | `export function Button`      |
+
+The rules, most of them enforced by lint:
+
+- No `any`. Use `unknown` and narrow. `@ts-ignore` and `@ts-expect-error` need a description.
+- No `console.log`. Use `logger` from `@/utils/logger`, which writes to the development console
+  only and redacts sensitive keys. No `window.alert`. Use `useNotify`.
+- Import order is enforced and auto-fixable: external packages, then `@/` aliases, then relative
+  imports, then styles.
+- Keep components under about 200 lines. Extract subcomponents and hooks.
+- Comments explain _why_. Public hooks and utilities carry JSDoc.
+- Use `async`/`await` and never swallow errors. Surface them, rethrow them, or store them in state.
+- Use `useMemo`, `useCallback`, and `React.memo` only when profiling justifies it.
+- Avoid prop drilling deeper than two levels. Use composition, context, or the store.
+- Icons come from `lucide-react` only. Decorative icons get `aria-hidden="true"`.
+
+---
+
+## Design tokens and theming
+
+`src/styles/tokens.css` is the **single source of truth** for colors, typography, spacing, radii,
+shadows, sizes, motion, and z-index. Components use `var(--token)` only. Stylelint fails the
+build on hex/rgb/named colors, and on raw values for font-size, padding, margin, gap, radius,
+shadow, and z-index anywhere outside `tokens.css`.
+
+| Group      | Tokens                                                                                                                                                                     |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Color      | `--color-primary`, `-primary-hover`, `-secondary`, `-success`, `-warning`, `-danger`, `-info`, `-bg`, `-surface`, `-border`, `-text`, `-text-muted`, plus `*-subtle` tints |
+| Type       | `--font-size-xs…4xl` (12–36px), `--font-weight-*`, `--line-height-base` (1.5)                                                                                              |
+| Spacing    | `--space-1/2/3/4/6/8/12/16` (4–64px)                                                                                                                                       |
+| Radius     | `--radius-sm/md/lg/full`                                                                                                                                                   |
+| Shadow     | `--shadow-sm/md/lg`                                                                                                                                                        |
+| Size       | `--size-control-sm/md/lg` (32/40/48), `--size-touch-target` (44), layout sizes                                                                                             |
+| Motion     | `--duration-fast/base/slow` (150/200/250ms), `--easing-standard`; zeroed under reduced motion                                                                              |
+| Breakpoint | sm 640 · md 768 · lg 1024 · xl 1280 · 2xl 1536 (mirrored in `constants/breakpoints.ts`)                                                                                    |
+
+**How theming works:** every color is declared once as `light-dark(<light>, <dark>)`. The active
+side is chosen by `color-scheme`:
+
+- `<html>` with no attribute follows the OS (`prefers-color-scheme`).
+- `<html data-theme="light|dark">` forces one theme. `ThemeProvider` manages this attribute and
+  `useTheme()` exposes `{ preference, resolvedTheme, setPreference }`.
+
+To restyle the whole app, edit `tokens.css`. No component needs to change.
+
+**Focus ring:** one global `:focus-visible` rule (2px primary, 2px offset). Text fields draw it on
+their wrapper with `:focus-within`, so prefix and suffix icons sit inside the ring.
+
+---
+
+## Component library
+
+Import from the category barrel, for example `import { Button } from '@/components/buttons'`.
+
+| Category    | Components                                                                                                                                                                                                                                                                                           |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `buttons`   | `Button` (primary, secondary, tertiary, danger, link; sm/md/lg; loading), `IconButton` (requires `aria-label`)                                                                                                                                                                                       |
+| `inputs`    | `TextInput` (prefix/suffix, password toggle), `Textarea` (counter), `Select`, `MultiSelect` (searchable over 10 options, clearable), `Checkbox` (indeterminate), `CheckboxGroup`, `Radio`, `RadioGroup`, `Toggle`, `DatePicker` + `Calendar` (typed or picked, locale format, min/max), `TimePicker` |
+| `forms`     | `FormField` (label/helper/error wiring), `Fieldset`, `UnsavedChangesDialog`                                                                                                                                                                                                                          |
+| `tables`    | `DataTable`: server-side pagination and sorting (`aria-sort`), toolbar slot for filters, column visibility, row selection, bulk actions, row action menu, comfortable/compact density, skeleton rows, error with retry, empty state, sticky header, horizontal scroll region                         |
+| `modals`    | `Modal`, `Drawer`, `ConfirmDialog` (explicit confirm label, optional typed confirmation, async-safe)                                                                                                                                                                                                 |
+| `dropdowns` | `DropdownMenu` (menu button pattern, action and checkbox items)                                                                                                                                                                                                                                      |
+| `alerts`    | `Alert` (inline: success, error, warning, info)                                                                                                                                                                                                                                                      |
+| `feedback`  | `Toast` (presentational), `EmptyState`, `ErrorState`                                                                                                                                                                                                                                                 |
+| `loaders`   | `Spinner` (actions), `Skeleton` (content), `FullPageLoader`                                                                                                                                                                                                                                          |
+| `common`    | `Card`, `Badge`, `Tag`, `Avatar`, `Tooltip`, `Accordion`, `Tabs`, `TabLinks` (route sub-navigation), `Breadcrumbs`, `Stepper`, `Pagination`, `PageHeader`                                                                                                                                            |
+
+Every component supports default, hover, `:focus-visible`, active, and disabled states, plus
+loading and error states where relevant. All of them are keyboard operable. Status is never
+conveyed by color alone: alerts, toasts, badges, and the stepper always pair color with an icon
+and text, including screen-reader-only status text. Dialogs trap focus, close on Esc, and return
+focus to their trigger.
+
+Use the right feedback for each state:
+
+- **Loading content:** `Skeleton`, or `DataTable`'s `loading`.
+- **Loading an action:** `Button loading`.
+- **Empty:** `EmptyState` with an icon, a short message, and a primary action.
+- **Error:** `ErrorState` with `onRetry`. Never show raw errors.
+- **Success:** `notify.success(...)`.
+
+---
+
+## Routing and access control
+
+- **Paths** are constants in `src/app/routes/paths.ts`. Never write path string literals in
+  components.
+- **Route tree** is in `src/app/routes/router.tsx`. Pages are lazy-loaded with `lazy`.
+
+| Branch  | Guard         | Layout         | Routes                                                       |
+| ------- | ------------- | -------------- | ------------------------------------------------------------ |
+| Public  | none          | `PublicLayout` | `/`, `/unauthorized` (403), `*` (404)                        |
+| Guest   | `GuestOnly`   | `AuthLayout`   | `/login` (placeholder)                                       |
+| Private | `RequireAuth` | `AdminLayout`  | `/app/dashboard` (placeholder), feature routes, in-shell 404 |
+
+- **Route metadata.** `handle: { title, breadcrumb }` drives `document.title` and the breadcrumb
+  trail automatically.
+- **Roles** are defined in `src/constants/roles.ts`: `STUDENT`, `SCHOOL_ADMIN`, `PORTAL_ADMIN`,
+  `ORGANIZATION_ADMIN`. The string values are pending backend confirmation.
+- **Permissions** are plain strings declared by each feature in `features/<x>/permissions.ts`.
+  Shared code never lists business permissions.
+- **One rule engine:** `hasAccess(user, { anyRole?, allPermissions? })` in
+  `utils/access-control.ts`. Everything else uses it:
+  - `<RequireAccess requirement={…} />` guards routes and redirects to 403.
+  - `<Can anyRole={…} allPermissions={…}>` shows or hides UI.
+  - `useAccess()` returns an imperative check.
+  - Navigation items declare `access` and are filtered automatically.
+
+> **Frontend checks are a usability layer only.** The backend must authorize every request
+> independently. Frontend role data never authorizes anything.
+
+---
+
+## API layer
+
+```ts
+// features/exams/api/exam-service.ts
+import { http } from '@/services/api';
+import { EXAM_ENDPOINTS } from '@/services/endpoints';
+
+export const examService = {
+  list: (params: ExamListParams, signal?: AbortSignal) =>
+    http.get<ExamListResponse>(EXAM_ENDPOINTS.list, { params, signal }),
+};
+
+// features/exams/api/exam-queries.ts
+export const examKeys = {
+  all: ['exams'] as const,
+  list: (p: ExamListParams) => [...examKeys.all, 'list', p] as const,
+};
+
+export function useExamList(params: ExamListParams) {
+  return useQuery({
+    queryKey: examKeys.list(params),
+    queryFn: ({ signal }) => examService.list(params, signal), // signal → cancellation
+    placeholderData: keepPreviousData, // smooth server-side paging
+  });
+}
+```
+
+- **One client:** `apiClient` in `services/api/api-client.ts`. The base URL and timeout come from
+  env and `withCredentials` is on. Components never import axios or contain URLs.
+- **Errors:** every call throws an `ApiError` with a `kind` (network, timeout, cancelled,
+  unauthorized, forbidden, notFound, validation, conflict, rateLimited, server, or unknown), the
+  `status`, and a safe `userMessage`. Backend error text is **never** shown to users.
+- **React Query defaults:** 30 s stale time, no refetch on window focus, and retries for transient
+  failures only (never for 4xx). Mutations are not retried.
+- **Duplicate requests:** React Query dedupes identical in-flight queries. `useForm` and
+  `ConfirmDialog` block double submission.
+- **Cancellation:** React Query aborts a query when its component unmounts or its key changes,
+  provided the service forwards `signal`.
+- **Endpoints:** one `<domain>-endpoints.ts` file per domain in `services/endpoints/`, re-exported
+  from `index.ts`. **Add only endpoints the backend has confirmed.** Do not create mock APIs that
+  look like production integrations.
+
+---
+
+## Authentication and session
+
+What exists is structure only. There is no login or registration flow.
+
+- **State:** `store/slices/auth-slice.ts` has a `status` (`unknown`, `authenticated`,
+  `unauthenticated`, or `expired`) and a non-secret `user` (`id`, `displayName`, `roles`,
+  `permissions`).
+- **Bootstrap:** `SessionBootstrap` probes the session once before routes render, so guards never
+  flash the wrong page. A network failure shows a retryable error instead of signing the user out.
+- **Expiry:** any 401 from a normal request, while signed in, triggers the same steps:
+  1. The status becomes `expired`.
+  2. The React Query cache is cleared.
+  3. One deduplicated "session expired" warning is shown.
+  4. `RequireAuth` redirects to `/login` and remembers the return path. `GuestOnly` only follows
+     in-app return paths, which blocks open redirects.
+- **Logout:** `useLogout()` calls the server, then **always** clears local session state, cached
+  data, and toasts, even if the call fails.
+- **Exempting requests:** pass `skipAuthHandling: true` for calls whose 401 is an expected answer.
+
+**Security rules:**
+
+- Never store passwords or tokens in browser storage. Only UI preferences (theme, sidebar) go
+  into `localStorage`, through `STORAGE_KEYS`.
+- Never log tokens or personal data. The logger redacts password, token, secret, authorization,
+  cookie, session, and similar keys, and writes nothing in production.
+- If the backend chooses bearer tokens instead of cookies, follow its approved storage and refresh
+  strategy. Implement refresh as a single-flight retry inside `auth-interceptor.ts`.
+
+---
+
+## Notifications and errors
+
+There is one notification system: a Redux slice, rendered by `ToastViewport`.
+
+```ts
+const notify = useNotify();
+notify.success('Exam published');
+notify.apiError(error); // safe user message, deduped by error kind
+```
+
+- Toasts come in four statuses: success, error, warning, and info.
+- Success, warning, and info auto-dismiss after 5 s. The timer pauses on hover and focus.
+  **Errors persist until closed.**
+- Errors are announced through an `aria-live="assertive"` region and everything else through a
+  polite one.
+- **Deduplication:** notifications that share a `dedupeKey` show once while visible. Ten failed
+  requests for the same reason produce one toast.
+- **Global API failures:** every failed query or mutation raises a toast automatically, except
+  401s (the session layer handles those) and cancellations. Opt out with
+  `meta: { suppressErrorNotification: true }` when the component renders its own `ErrorState`.
+- **Route crashes:** these render a friendly `RouteErrorPage`. Details go to the development log
+  only.
+
+---
+
+## Forms
+
+```tsx
+const form = useForm({
+  initialValues: { title: '', duration: null as number | null },
+  validate: { title: [required(), maxLength(120)] },
+  onSubmit: async (values) => {
+    await createExam.mutateAsync(values);
+    notify.success('Saved');
+  },
+});
+const blocker = useUnsavedChangesWarning(form.isDirty && !form.isSubmitting);
+
+<form onSubmit={(e) => void form.handleSubmit(e)} noValidate>
+  <TextInput label="Title" required {...form.getInputProps('title')} />
+  <Button type="submit" loading={form.isSubmitting}>
+    Save exam
+  </Button>
+  <UnsavedChangesDialog blocker={blocker} />
+</form>;
+```
+
+- Fields validate on blur, revalidate on change once touched, and all fields validate on submit.
+  After a failed submit, focus moves to the first invalid field.
+- Submit is disabled while pending, and double submission is blocked synchronously.
+- Input is kept when submission fails. The error is exposed as `form.submitError`.
+- Use `getInputProps` for native inputs and `getFieldProps` for value-based controls such as
+  `Select`, `DatePicker`, and `RadioGroup`.
+- `setFieldError` applies server-side field errors once that contract is confirmed.
+- Validators live in `utils/validators.ts`: `required`, `minLength`, `maxLength`, `pattern`,
+  `email`, `minValue`, `maxValue`, and `validateForm` for cross-field rules.
+
+---
+
+## Adding a feature module
+
+A new module touches **only** its own folder plus two registration points: the feature registry
+and the endpoint registry.
+
+1. **Create the folder** `src/features/exams/` (layout in `src/features/README.md`).
+2. **Declare permissions** that the backend has confirmed:
+   ```ts
+   // features/exams/permissions.ts
+   export const EXAM_PERMISSIONS = { VIEW: 'exams.view', MANAGE: 'exams.manage' } as const;
+   ```
+3. **Register confirmed endpoints**:
+   ```ts
+   // services/endpoints/exam-endpoints.ts
+   export const EXAM_ENDPOINTS = { list: '/exams' } as const;
+   // services/endpoints/index.ts
+   export { EXAM_ENDPOINTS } from './exam-endpoints';
+   ```
+4. **Write the service and queries** in `features/exams/api/`, as shown in [API layer](#api-layer).
+5. **Export a `FeatureModule`**:
+   ```tsx
+   // features/exams/routes.tsx
+   import { ClipboardList } from 'lucide-react';
+   import { RequireAccess } from '@/app/access';
+   import { type FeatureModule } from '@/app/routes/route-handle';
+   import { EXAM_PERMISSIONS } from './permissions';
+
+   const access = { allPermissions: [EXAM_PERMISSIONS.VIEW] };
+
+   export const examsModule: FeatureModule = {
+     id: 'exams',
+     navigation: [
+       { id: 'exams', label: 'Exams', to: '/app/exams', icon: ClipboardList, access, order: 10 },
+     ],
+     routes: [
+       {
+         element: <RequireAccess requirement={access} />,
+         children: [
+           {
+             path: '/app/exams',
+             handle: { title: 'Exams', breadcrumb: 'Exams' },
+             lazy: async () => ({ Component: (await import('./pages/ExamListPage')).ExamListPage }),
+           },
+         ],
+       },
+     ],
+   };
+   ```
+6. **Register the module** in `src/app/routes/feature-registry.ts`:
+   ```ts
+   import { examsModule } from '@/features/exams/routes';
+   export const FEATURE_MODULES: readonly FeatureModule[] = [examsModule];
+   ```
+7. **Feature state, if needed.** Keep server data in React Query. For client-only Redux state,
+   inject a slice lazily with `rootReducer.inject(examsSlice)` from inside the feature.
+8. Run `npm run verify`.
+
+---
+
+## Pending API contracts
+
+Nothing below has been invented. Each item needs backend confirmation before it is wired up.
+
+| #   | Contract                                                                                                                           | Where it plugs in                                                                                          | Current behaviour                                                       |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| 1   | **Auth mechanism.** HttpOnly cookie session (assumed) vs bearer tokens; cookie `SameSite`/`Secure` policy; CORS with credentials   | `services/api/api-client.ts`                                                                               | `withCredentials: true`, no tokens handled                              |
+| 2   | **Session endpoint.** Path, method, and response shape (user id, display name, role codes, permissions, school/organization scope) | `services/endpoints/auth-endpoints.ts` → `session`; `services/auth/auth-service.ts` → `mapSessionResponse` | `null`: no request is made, the user is treated as signed out           |
+| 3   | **Login endpoint and flow.** Credentials, MFA, SSO                                                                                 | New, with the login feature                                                                                | Login page is a placeholder                                             |
+| 4   | **Logout endpoint**                                                                                                                | `auth-endpoints.ts` → `logout`                                                                             | `null`: local session is cleared only                                   |
+| 5   | **Session refresh and expiry.** Does a refresh call exist? How is expiry signalled (401 vs 419/440)?                               | `services/interceptors/auth-interceptor.ts`                                                                | 401 marks the session expired                                           |
+| 6   | **CSRF protection** for cookie auth. Token source and header name                                                                  | `api-client.ts` (axios `xsrfCookieName`/`xsrfHeaderName`)                                                  | Not configured                                                          |
+| 7   | **Role codes.** Exact strings for Student, School Admin, Portal Admin, Organization Admin                                          | `constants/roles.ts`                                                                                       | Assumed `STUDENT`, `SCHOOL_ADMIN`, `PORTAL_ADMIN`, `ORGANIZATION_ADMIN` |
+| 8   | **Permission model.** Are permissions returned in the session, derived from roles, or scoped per school?                           | `types/auth.ts`, `utils/access-control.ts`                                                                 | User needs any listed role and every listed permission                  |
+| 9   | **Error response body.** Envelope shape, field-level validation errors, error codes                                                | `services/api/api-error.ts` → `normalizeApiError`                                                          | HTTP status only. Field errors are not parsed                           |
+| 10  | **Pagination, sorting, and filter conventions.** Query param names, response envelope (`items`/`total`?)                           | Feature services, `DataTable` props                                                                        | `DataTable` is contract-agnostic and controlled                         |
+| 11  | **Date/time format.** ISO 8601 strings? Timezone of exam schedules?                                                                | `utils/date.ts`, `DatePicker`/`TimePicker`                                                                 | Pickers emit `YYYY-MM-DD` / `HH:mm`                                     |
+
+---
+
+## Known limitations
+
+- The `DropdownMenu`, `Select`, `DatePicker`, and `Tooltip` popovers do not flip near viewport
+  edges. `Tooltip` can be clipped by `overflow: hidden` ancestors.
+- Dialogs have an enter animation but no exit animation. They unmount immediately.
+- `DatePicker` week start defaults to Sunday rather than following the locale. There is no
+  month/year jump control; use the arrow buttons or PageUp/PageDown.
+- `Select` has no type-ahead when it isn't searchable.
+- `light-dark()` requires evergreen browsers (Chrome/Edge 123+, Firefox 120+, Safari 17.5+).

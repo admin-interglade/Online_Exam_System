@@ -1,0 +1,103 @@
+.shell {
+  display: grid;
+  grid-template:
+    'header' var(--size-header)
+    'main' 1fr / 1fr;
+  min-height: 100vh;
+  background-color: var(--color-surface);
+}
+
+.header {
+  grid-area: header;
+  position: sticky;
+  inset-block-start: 0;
+  z-index: var(--z-header);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: 0 var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+.headerActions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-inline-start: auto;
+}
+
+.sidebar {
+  grid-area: sidebar;
+  position: sticky;
+  inset-block-start: var(--size-header);
+  z-index: var(--z-sidebar);
+  height: calc(100vh - var(--size-header));
+  overflow: hidden auto;
+  border-inline-end: var(--border-width) solid var(--color-border);
+  background-color: var(--color-bg);
+}
+
+.main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  width: 100%;
+  max-width: var(--size-content-max);
+  margin: 0 auto;
+  padding: var(--space-4);
+}
+
+/* Thin top bar while a lazy route chunk or loader is pending. */
+.progress {
+  position: fixed;
+  inset-block-start: 0;
+  inset-inline: 0;
+  z-index: var(--z-toast);
+  height: var(--border-width-strong);
+  background-color: var(--color-primary);
+  animation: progress 1.2s var(--easing-standard) infinite;
+  transform-origin: left;
+}
+
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@media (min-width: 768px) {
+  .content {
+    padding: var(--space-6);
+  }
+}
+
+@media (min-width: 1024px) {
+  .shell {
+    grid-template:
+      'header header' var(--size-header)
+      'sidebar main' 1fr / var(--size-sidebar) 1fr;
+    transition: grid-template-columns var(--duration-slow) var(--easing-standard);
+  }
+
+  .shell.collapsed {
+    grid-template-columns: var(--size-sidebar-collapsed) 1fr;
+  }
+
+  .content {
+    padding: var(--space-8);
+  }
+}

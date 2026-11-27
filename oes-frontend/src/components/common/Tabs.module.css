@@ -1,0 +1,99 @@
+/* Shared by Tabs (in-page panels) and TabLinks (route sub-navigation). */
+
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  border-bottom: var(--border-width) solid var(--color-border);
+  scrollbar-width: thin;
+}
+
+.linkItem {
+  display: flex;
+}
+
+.tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--size-control-md);
+  padding: 0 var(--space-3);
+  border-top-left-radius: var(--radius-sm);
+  border-top-right-radius: var(--radius-sm);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    color var(--duration-fast) var(--easing-standard),
+    background-color var(--duration-fast) var(--easing-standard);
+}
+
+/* Focus ring drawn inset so the scrolling list does not clip it. */
+.tab:focus-visible {
+  outline-offset: calc(-1 * var(--focus-ring-width));
+}
+
+.tab::after {
+  position: absolute;
+  right: 0;
+  bottom: calc(-1 * var(--border-width));
+  left: 0;
+  height: var(--border-width-strong);
+  border-radius: var(--radius-full);
+  background-color: transparent;
+  content: '';
+}
+
+.tab:hover:not(:disabled) {
+  color: var(--color-text);
+  background-color: var(--color-surface-hover);
+}
+
+.tab:active:not(:disabled) {
+  background-color: var(--color-surface-active);
+}
+
+.tab:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.tab[aria-selected='true'],
+.active {
+  color: var(--color-primary);
+}
+
+.tab[aria-selected='true']::after,
+.active::after {
+  background-color: var(--color-primary);
+}
+
+.tab[aria-selected='true']:hover,
+.active:hover {
+  color: var(--color-primary-hover);
+}
+
+.icon {
+  display: inline-flex;
+}
+
+.icon svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.panel:focus-visible {
+  border-radius: var(--radius-sm);
+}
