@@ -14,6 +14,7 @@ export interface PublicLinkGroup {
 export const PUBLIC_HEADER_LINKS: readonly PublicLink[] = [
   { label: 'About', to: ROUTES.ABOUT },
   { label: 'Exam levels', to: ROUTES.EXAM_LEVELS },
+  { label: 'Exam calendar', to: ROUTES.EXAM_CALENDAR },
   { label: 'Eligibility', to: ROUTES.ELIGIBILITY },
   { label: 'FAQ', to: ROUTES.FAQ },
 ];
@@ -25,7 +26,8 @@ export const PUBLIC_FOOTER_GROUPS: readonly PublicLinkGroup[] = [
     links: [
       { label: 'About the program', to: ROUTES.ABOUT },
       { label: 'Exam levels', to: ROUTES.EXAM_LEVELS },
-      { label: 'Eligibility', to: ROUTES.ELIGIBILITY },
+      { label: 'Exam calendar', to: ROUTES.EXAM_CALENDAR },
+      { label: 'Eligibility checker', to: ROUTES.ELIGIBILITY },
       { label: 'Exam rules', to: ROUTES.EXAM_RULES },
     ],
   },

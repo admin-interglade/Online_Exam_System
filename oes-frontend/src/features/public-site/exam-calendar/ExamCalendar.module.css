@@ -1,0 +1,93 @@
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+}
+
+.toolbarRow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-surface);
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-4);
+}
+
+.count {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.months {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+}
+
+.month {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.monthTitle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+/* Hairline that runs from the month name to the edge, like a timeline marker. */
+.monthTitle::after {
+  flex: 1;
+  height: var(--border-width);
+  background: var(--gradient-brand-soft);
+  content: '';
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-6);
+  list-style: none;
+}
+
+.item {
+  min-width: 0;
+}
+
+@media (min-width: 768px) {
+  .toolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .toolbarRow {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .toolbar {
+    flex: 1;
+    max-width: var(--size-modal-lg);
+  }
+
+  .count {
+    padding-bottom: var(--space-3);
+  }
+
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

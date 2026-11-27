@@ -1,6 +1,21 @@
+import { env } from '@/app/configuration/env';
 import { http } from '@/services/api/api-client';
+import { ApiError } from '@/services/api/api-error';
 import { PUBLIC_SITE_ENDPOINTS } from '@/services/endpoints';
-import { type ExamCategory, type RegistrationFee } from '@/types/public-site';
+import {
+  type EligibilityCheckRequest,
+  type EligibilityFormOptions,
+  type EligibilityResult,
+  type ExamCategory,
+  type PublicExamSchedule,
+  type RegistrationFee,
+} from '@/types/public-site';
+
+import {
+  parseEligibilityOptions,
+  parseEligibilityResult,
+  parseExamSchedules,
+} from './public-exam-parsers';
 
 /**
  * Response mappers are PENDING BACKEND CONFIRMATION. Once the public configuration and
@@ -21,7 +36,23 @@ export const PUBLIC_SITE_QUERY_KEYS = {
   all: ['public-site'] as const,
   registrationFee: () => [...PUBLIC_SITE_QUERY_KEYS.all, 'registration-fee'] as const,
   categories: () => [...PUBLIC_SITE_QUERY_KEYS.all, 'categories'] as const,
+  examSchedules: () => [...PUBLIC_SITE_QUERY_KEYS.all, 'exam-schedules'] as const,
+  eligibilityOptions: () => [...PUBLIC_SITE_QUERY_KEYS.all, 'eligibility-options'] as const,
 };
+
+/**
+ * True when the exam calendar / eligibility checker is served from the labelled sample
+ * configuration (endpoint unconfirmed and VITE_PUBLIC_SAMPLE_DATA=true). The UI must say so.
+ */
+export const SAMPLE_DATA_SOURCES = {
+  examSchedules: env.publicSampleData && !PUBLIC_SITE_ENDPOINTS.examSchedules,
+  eligibility:
+    env.publicSampleData &&
+    !(PUBLIC_SITE_ENDPOINTS.eligibilityOptions && PUBLIC_SITE_ENDPOINTS.eligibilityCheck),
+} as const;
+
+/** Loaded on demand so the sample configuration never ships in the main bundle. */
+const loadSampleApi = async () => (await import('./sample/sample-public-api')).samplePublicApi;
 
 /**
  * Public, unauthenticated reads for the public website. Each call resolves to `null` when
@@ -45,5 +76,52 @@ export const publicSiteService = {
       skipAuthHandling: true,
     });
     return mapCategories(payload);
+  },
+
+  /** Published schedules only; `null` when the calendar is not available yet. */
+  async fetchExamSchedules(signal?: AbortSignal): Promise<PublicExamSchedule[] | null> {
+    let payload: unknown;
+    if (PUBLIC_SITE_ENDPOINTS.examSchedules) {
+      payload = await http.get<unknown>(PUBLIC_SITE_ENDPOINTS.examSchedules, {
+        signal,
+        skipAuthHandling: true,
+      });
+    } else if (env.publicSampleData) {
+      payload = await (await loadSampleApi()).getExamSchedules(signal);
+    } else {
+      return null;
+    }
+    return parseExamSchedules(payload);
+  },
+
+  /** Grades and exams for the checker; `null` when the checker is not available yet. */
+  async fetchEligibilityOptions(signal?: AbortSignal): Promise<EligibilityFormOptions | null> {
+    let payload: unknown;
+    if (PUBLIC_SITE_ENDPOINTS.eligibilityOptions && PUBLIC_SITE_ENDPOINTS.eligibilityCheck) {
+      payload = await http.get<unknown>(PUBLIC_SITE_ENDPOINTS.eligibilityOptions, {
+        signal,
+        skipAuthHandling: true,
+      });
+    } else if (env.publicSampleData) {
+      payload = await (await loadSampleApi()).getEligibilityOptions(signal);
+    } else {
+      return null;
+    }
+    return parseEligibilityOptions(payload);
+  },
+
+  /** Asks the backend for an eligibility decision. Throws ApiError on any failure. */
+  async checkEligibility(request: EligibilityCheckRequest): Promise<EligibilityResult> {
+    let payload: unknown;
+    if (!SAMPLE_DATA_SOURCES.eligibility && PUBLIC_SITE_ENDPOINTS.eligibilityCheck) {
+      payload = await http.post<unknown>(PUBLIC_SITE_ENDPOINTS.eligibilityCheck, request, {
+        skipAuthHandling: true,
+      });
+    } else if (env.publicSampleData) {
+      payload = await (await loadSampleApi()).checkEligibility(request);
+    } else {
+      throw new ApiError('notFound', { cause: 'Eligibility endpoint is not configured' });
+    }
+    return parseEligibilityResult(payload);
   },
 };

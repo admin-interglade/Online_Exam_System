@@ -35,8 +35,13 @@ const publicRoutes: RouteObject[] = [
   },
   {
     path: ROUTES.ELIGIBILITY,
-    handle: handle({ title: 'Eligibility', fullBleed: true }),
+    handle: handle({ title: 'Eligibility checker', fullBleed: true }),
     lazy: async () => ({ Component: (await import('./pages/ProgramPages')).EligibilityPage }),
+  },
+  {
+    path: ROUTES.EXAM_CALENDAR,
+    handle: handle({ title: 'Exam calendar', fullBleed: true }),
+    lazy: async () => ({ Component: (await import('./pages/ProgramPages')).ExamCalendarPage }),
   },
   ...INFO_ROUTES.map(({ path, pageId }): RouteObject => ({
     path,
@@ -48,7 +53,10 @@ const publicRoutes: RouteObject[] = [
   })),
 ];
 
-/** Public website (OES-2): landing, program information and legal pages. No sign-in needed. */
+/**
+ * Public website (OES-2): landing, program information, exam calendar, eligibility checker and
+ * legal pages. No sign-in needed.
+ */
 export const publicSiteModule: FeatureModule = {
   id: 'public-site',
   routes: [],

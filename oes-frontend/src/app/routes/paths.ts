@@ -11,6 +11,7 @@ export const ROUTES = {
   ABOUT: '/about',
   EXAM_LEVELS: '/exam-levels',
   ELIGIBILITY: '/eligibility',
+  EXAM_CALENDAR: '/exam-calendar',
   FAQ: '/faq',
   EXAM_RULES: '/exam-rules',
   CONTACT: '/contact',

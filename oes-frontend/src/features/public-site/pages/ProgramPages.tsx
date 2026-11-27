@@ -7,6 +7,8 @@ import { AboutSection } from '../components/AboutSection';
 import { BenefitsSection } from '../components/BenefitsSection';
 import { CategoriesSection } from '../components/CategoriesSection';
 import { LevelsSection } from '../components/LevelsSection';
+import { EligibilityCheckerSection } from '../eligibility/EligibilityCheckerSection';
+import { ExamCalendarSection } from '../exam-calendar/ExamCalendarSection';
 
 import styles from './ProgramPages.module.css';
 
@@ -43,14 +45,22 @@ export function ExamLevelsPage() {
   );
 }
 
-/**
- * /eligibility: how categories work and which are published. The interactive eligibility
- * checker (OES-31) needs a backend API and lands with that ticket.
- */
+/** /eligibility: the eligibility checker (OES-31), then how categories work. */
 export function EligibilityPage() {
   return (
     <>
-      <CategoriesSection headingLevel={1} hideEligibilityLink />
+      <EligibilityCheckerSection />
+      <CategoriesSection hideEligibilityLink />
+      <RegisterBand />
+    </>
+  );
+}
+
+/** /exam-calendar: published exam schedules and registration deadlines. */
+export function ExamCalendarPage() {
+  return (
+    <>
+      <ExamCalendarSection headingLevel={1} />
       <RegisterBand />
     </>
   );
