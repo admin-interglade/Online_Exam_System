@@ -1,0 +1,13 @@
+.reveal {
+  opacity: 0;
+  transform: translateY(var(--distance-reveal));
+  transition:
+    opacity var(--duration-reveal) var(--easing-standard),
+    transform var(--duration-reveal) var(--easing-standard);
+  transition-delay: calc(var(--reveal-order, 0) * var(--duration-stagger));
+}
+
+.visible {
+  opacity: 1;
+  transform: none;
+}

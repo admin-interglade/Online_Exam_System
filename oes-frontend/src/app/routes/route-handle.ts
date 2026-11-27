@@ -12,6 +12,8 @@ export interface RouteHandle {
   title?: string;
   /** Breadcrumb label; omit to leave the route out of the trail. */
   breadcrumb?: string;
+  /** Public layout only: let the page span the full viewport width (e.g. the landing page). */
+  fullBleed?: boolean;
 }
 
 /** A sidebar entry contributed by a feature module. */
@@ -28,11 +30,13 @@ export interface NavigationItem {
 
 /**
  * The contract a feature module implements to plug into the app: register it once in
- * app/routes/feature-registry.ts. Routes are nested under the authenticated admin shell.
+ * app/routes/feature-registry.ts. `routes` nest under the authenticated admin shell;
+ * `publicRoutes` nest under PublicLayout and are reachable by anonymous visitors.
  */
 export interface FeatureModule {
   id: string;
   routes: RouteObject[];
+  publicRoutes?: RouteObject[];
   navigation?: NavigationItem[];
 }
 

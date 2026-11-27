@@ -4,54 +4,19 @@
   min-height: 100vh;
 }
 
-.header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  min-height: var(--size-header);
-  padding: 0 var(--space-4);
-  border-bottom: var(--border-width) solid var(--color-border);
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.navLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--size-control-md);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
-  font-weight: var(--font-weight-medium);
-  text-decoration: none;
-}
-
-.navLink:hover {
-  background-color: var(--color-surface-hover);
-}
-
 .main {
   display: flex;
   flex: 1;
   flex-direction: column;
   width: 100%;
+}
+
+.contained {
   max-width: var(--size-content-max);
   margin: 0 auto;
-  padding: var(--space-6) var(--space-4);
+  padding: var(--space-8) var(--space-4) var(--space-12);
 }
 
 .main:focus {
   outline: none;
-}
-
-.footer {
-  padding: var(--space-6) var(--space-4);
-  border-top: var(--border-width) solid var(--color-border);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-xs);
-  text-align: center;
 }

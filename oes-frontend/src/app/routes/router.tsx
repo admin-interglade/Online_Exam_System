@@ -15,8 +15,8 @@ const handle = (value: RouteHandle): RouteHandle => value;
 
 /**
  * Central route tree. Pages load lazily so each route ships as its own chunk.
- *   Public  → PublicLayout (home, 403, 404)
- *   Guest   → AuthLayout   (login; signed-in users are redirected away)
+ *   Public  → PublicLayout (landing + public site pages from features, 403, 404)
+ *   Guest   → AuthLayout   (login, register; signed-in users are redirected away)
  *   Private → AdminLayout  (requires a session; features nest here)
  */
 export const routes: RouteObject[] = [
@@ -27,11 +27,7 @@ export const routes: RouteObject[] = [
       {
         element: <PublicLayout />,
         children: [
-          {
-            index: true,
-            handle: handle({ title: 'Home' }),
-            lazy: async () => ({ Component: (await import('./pages/HomePage')).HomePage }),
-          },
+          ...FEATURE_MODULES.flatMap((feature) => feature.publicRoutes ?? []),
           {
             path: ROUTES.UNAUTHORIZED,
             handle: handle({ title: 'Access denied' }),
@@ -51,6 +47,13 @@ export const routes: RouteObject[] = [
                 path: ROUTES.LOGIN,
                 handle: handle({ title: 'Sign in' }),
                 lazy: async () => ({ Component: (await import('./pages/LoginPage')).LoginPage }),
+              },
+              {
+                path: ROUTES.REGISTER,
+                handle: handle({ title: 'Register' }),
+                lazy: async () => ({
+                  Component: (await import('./pages/RegisterPage')).RegisterPage,
+                }),
               },
             ],
           },

@@ -1,0 +1,18 @@
+/**
+ * Public (unauthenticated) website endpoints — ALL PENDING BACKEND CONFIRMATION.
+ *
+ * OES-29 requires the landing page to read the registration fee from the configuration
+ * service (OES-26), but OES-26 only defines an *authenticated* read API and leaves endpoint
+ * names to the API sheet. OES-31 likewise leaves the category/eligibility endpoints to the
+ * approved API reference. Paths stay `null` until confirmed; the UI then shows a friendly
+ * "not yet published" state instead of a guessed value. See README → "Pending API contracts".
+ */
+export const PUBLIC_SITE_ENDPOINTS: {
+  /** Public, read-only view of the registration fee from the configuration service. */
+  readonly registrationFee: string | null;
+  /** Public list of active exam categories (age/grade groups). */
+  readonly categories: string | null;
+} = {
+  registrationFee: null,
+  categories: null,
+};

@@ -23,5 +23,7 @@ export const env = {
   apiBaseUrl: readRequired('VITE_API_BASE_URL').replace(/\/+$/, ''),
   apiTimeoutMs: readNumber(import.meta.env.VITE_API_TIMEOUT_MS, DEFAULT_TIMEOUT_MS),
   appName: import.meta.env.VITE_APP_NAME ?? DEFAULT_APP_NAME,
+  /** Public support address shown on the public site; omitted from the UI when unset. */
+  contactEmail: import.meta.env.VITE_CONTACT_EMAIL?.trim() || undefined,
   isDevelopment: import.meta.env.DEV,
 } as const;

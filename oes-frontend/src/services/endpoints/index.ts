@@ -6,3 +6,4 @@
  * "Pending API contracts" list instead of being guessed.
  */
 export { AUTH_ENDPOINTS } from './auth-endpoints';
+export { PUBLIC_SITE_ENDPOINTS } from './public-site-endpoints';

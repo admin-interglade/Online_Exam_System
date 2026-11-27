@@ -6,6 +6,17 @@
 export const ROUTES = {
   HOME: '/',
   LOGIN: '/login',
+  REGISTER: '/register',
+  // Public information pages (OES-2). Content source pending approval (OES-30).
+  ABOUT: '/about',
+  EXAM_LEVELS: '/exam-levels',
+  ELIGIBILITY: '/eligibility',
+  FAQ: '/faq',
+  EXAM_RULES: '/exam-rules',
+  CONTACT: '/contact',
+  TERMS: '/terms',
+  PRIVACY_POLICY: '/privacy-policy',
+  REFUND_POLICY: '/refund-policy',
   APP: '/app',
   DASHBOARD: '/app/dashboard',
   UNAUTHORIZED: '/unauthorized',

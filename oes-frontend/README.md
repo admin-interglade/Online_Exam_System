@@ -80,6 +80,7 @@ entirely.
 | `VITE_API_BASE_URL`   | yes      | Backend base URL, no trailing slash                |
 | `VITE_API_TIMEOUT_MS` | no       | Request timeout (default 30000)                    |
 | `VITE_APP_NAME`       | no       | Display name (default "Online Examination System") |
+| `VITE_CONTACT_EMAIL`  | no       | Public support email shown on the public site      |
 
 Every `VITE_` variable ends up in the browser bundle. **Never put secrets in `.env` files.**
 Read configuration only through `src/app/configuration/env.ts`, never `import.meta.env` directly.
@@ -121,7 +122,7 @@ oes-frontend/
     │   └── App.tsx
     ├── components/            Shared, business-agnostic UI (see Component library)
     │   ├── alerts/  buttons/  common/  dropdowns/  feedback/
-    │   └── forms/   inputs/   loaders/ modals/     tables/
+    │   └── forms/   inputs/   loaders/ marketing/  modals/  tables/
     ├── constants/             UPPER_SNAKE constants: roles, http, keyboard, ui, breakpoints, storage keys
     ├── context/               React context (theme)
     ├── features/              Business modules (empty for now; see features/README.md)
@@ -131,11 +132,12 @@ oes-frontend/
     │   ├── api/               apiClient, http helpers, ApiError, QueryClient factory
     │   ├── auth/              authService (session probe, logout)
     │   ├── endpoints/         Endpoint registry, one file per domain
-    │   └── interceptors/      Auth (401) and dev-logging interceptors
+    │   ├── interceptors/      Auth (401) and dev-logging interceptors
+    │   └── <domain>/          One API service per domain, e.g. public-site/ (calls, mappers, query keys)
     ├── store/                 Redux store, typed hooks, slices/
     ├── styles/                tokens.css, reset.css, typography.css, global.css
     ├── test/                  Vitest setup
-    ├── types/                 Shared types (auth, ui, env, axios augmentation)
+    ├── types/                 Shared types (auth, ui, env, axios augmentation, API models per domain)
     ├── utils/                 Pure helpers (cn, access-control, validators, date, logger)
     └── main.tsx
 ```
@@ -230,7 +232,7 @@ Import from the category barrel, for example `import { Button } from '@/componen
 
 | Category    | Components                                                                                                                                                                                                                                                                                           |
 | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `buttons`   | `Button` (primary, secondary, tertiary, danger, link; sm/md/lg; loading), `IconButton` (requires `aria-label`)                                                                                                                                                                                       |
+| `buttons`   | `Button` (primary, secondary, tertiary, danger, link; sm/md/lg; loading), `IconButton` (requires `aria-label`), `CtaLink` (large pill call-to-action link)                                                                                                                                                                                       |
 | `inputs`    | `TextInput` (prefix/suffix, password toggle), `Textarea` (counter), `Select`, `MultiSelect` (searchable over 10 options, clearable), `Checkbox` (indeterminate), `CheckboxGroup`, `Radio`, `RadioGroup`, `Toggle`, `DatePicker` + `Calendar` (typed or picked, locale format, min/max), `TimePicker` |
 | `forms`     | `FormField` (label/helper/error wiring), `Fieldset`, `UnsavedChangesDialog`                                                                                                                                                                                                                          |
 | `tables`    | `DataTable`: server-side pagination and sorting (`aria-sort`), toolbar slot for filters, column visibility, row selection, bulk actions, row action menu, comfortable/compact density, skeleton rows, error with retry, empty state, sticky header, horizontal scroll region                         |
@@ -239,7 +241,8 @@ Import from the category barrel, for example `import { Button } from '@/componen
 | `alerts`    | `Alert` (inline: success, error, warning, info)                                                                                                                                                                                                                                                      |
 | `feedback`  | `Toast` (presentational), `EmptyState`, `ErrorState`                                                                                                                                                                                                                                                 |
 | `loaders`   | `Spinner` (actions), `Skeleton` (content), `FullPageLoader`                                                                                                                                                                                                                                          |
-| `common`    | `Card`, `Badge`, `Tag`, `Avatar`, `Tooltip`, `Accordion`, `Tabs`, `TabLinks` (route sub-navigation), `Breadcrumbs`, `Stepper`, `Pagination`, `PageHeader`                                                                                                                                            |
+| `marketing` | `Section` (full-width page section with eyebrow, title and description), `FeatureGrid` (icon card grid) |
+| `common`    | `Card`, `Badge`, `Tag`, `Avatar`, `Tooltip`, `Accordion`, `Tabs`, `TabLinks` (route sub-navigation), `Breadcrumbs`, `Stepper`, `Pagination`, `PageHeader`, `Reveal` (fade-in on scroll; respects reduced motion)                                                                                                                                            |
 
 Every component supports default, hover, `:focus-visible`, active, and disabled states, plus
 loading and error states where relevant. All of them are keyboard operable. Status is never
@@ -265,12 +268,33 @@ Use the right feedback for each state:
 
 | Branch  | Guard         | Layout         | Routes                                                       |
 | ------- | ------------- | -------------- | ------------------------------------------------------------ |
-| Public  | none          | `PublicLayout` | `/`, `/unauthorized` (403), `*` (404)                        |
-| Guest   | `GuestOnly`   | `AuthLayout`   | `/login` (placeholder)                                       |
+| Public  | none          | `PublicLayout` | public site (see below), `/unauthorized` (403), `*` (404)    |
+| Guest   | `GuestOnly`   | `AuthLayout`   | `/login`, `/register` (placeholders)                         |
 | Private | `RequireAuth` | `AdminLayout`  | `/app/dashboard` (placeholder), feature routes, in-shell 404 |
 
 - **Route metadata.** `handle: { title, breadcrumb }` drives `document.title` and the breadcrumb
-  trail automatically.
+  trail automatically. On public routes, `handle.fullBleed: true` lets a page span the viewport.
+- **Public routes from features.** A `FeatureModule` may also export `publicRoutes`. They nest
+  under `PublicLayout` and need no sign-in.
+
+### Public website (`features/public-site`, OES-2 / OES-29)
+
+| Path                                                                       | Page                                                               |
+| -------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `/`                                                                        | Landing: hero, about, levels, categories, fee, benefits, testimonials |
+| `/about`, `/exam-levels`, `/eligibility`                                   | Program pages built from the landing sections                     |
+| `/faq`, `/exam-rules`, `/contact`, `/terms`, `/privacy-policy`, `/refund-policy` | Shells with a "not published yet" state (content source: OES-30) |
+
+- The **registration fee** and **category list** are read through `publicSiteService`
+  (`services/public-site/`) via the hooks in `hooks/use-public-site-queries.ts`, never
+  hardcoded. Their endpoints are `null` until confirmed (Pending API contracts #12 and #13), so
+  the page shows "To be announced" / "Categories will be announced soon".
+- Reusable building blocks (`Section`, `FeatureGrid`, `Reveal`, `CtaLink`) live in
+  `src/components`. The landing sections themselves (`HeroSection`, `FeeSection`, …) stay in
+  `features/public-site/components/` because they render program copy and fetch program data.
+- Copy in `features/public-site/content/` is **interim and needs approval**. Testimonials and
+  partner schools are **sample data**, labelled as such on the page while
+  `SOCIAL_PROOF_IS_SAMPLE` is `true`. Replace them with approved, consented content before launch.
 - **Roles** are defined in `src/constants/roles.ts`: `STUDENT`, `SCHOOL_ADMIN`, `PORTAL_ADMIN`,
   `ORGANIZATION_ADMIN`. The string values are pending backend confirmation.
 - **Permissions** are plain strings declared by each feature in `features/<x>/permissions.ts`.
@@ -289,21 +313,35 @@ Use the right feedback for each state:
 
 ## API layer
 
+All HTTP code lives in `services/`. Features only consume it through React Query hooks.
+
+| Piece             | Location                                   | Holds                                     |
+| ----------------- | ------------------------------------------ | ----------------------------------------- |
+| Endpoints         | `services/endpoints/<domain>-endpoints.ts` | Confirmed URLs only                       |
+| Service           | `services/<domain>/<domain>-service.ts`    | HTTP calls, response mappers, query keys  |
+| API models        | `types/<domain>.ts`                        | Request/response types the service returns |
+| React Query hooks | `hooks/use-<domain>-queries.ts`            | `useQuery`/`useMutation` wiring for the UI |
+
+API models sit in `types/` because `services/` must never import from `features/`.
+
 ```ts
-// features/exams/api/exam-service.ts
+// services/exams/exam-service.ts
 import { http } from '@/services/api';
 import { EXAM_ENDPOINTS } from '@/services/endpoints';
+import { type ExamListParams, type ExamListResponse } from '@/types/exams';
+
+export const examKeys = {
+  all: ['exams'] as const,
+  list: (p: ExamListParams) => [...examKeys.all, 'list', p] as const,
+};
 
 export const examService = {
   list: (params: ExamListParams, signal?: AbortSignal) =>
     http.get<ExamListResponse>(EXAM_ENDPOINTS.list, { params, signal }),
 };
 
-// features/exams/api/exam-queries.ts
-export const examKeys = {
-  all: ['exams'] as const,
-  list: (p: ExamListParams) => [...examKeys.all, 'list', p] as const,
-};
+// hooks/use-exam-queries.ts
+import { examKeys, examService } from '@/services/exams/exam-service';
 
 export function useExamList(params: ExamListParams) {
   return useQuery({
@@ -422,8 +460,8 @@ const blocker = useUnsavedChangesWarning(form.isDirty && !form.isSubmitting);
 
 ## Adding a feature module
 
-A new module touches **only** its own folder plus two registration points: the feature registry
-and the endpoint registry.
+A new module touches its own folder, its API service (`services/<domain>/` and `types/<domain>.ts`),
+and two registration points: the feature registry and the endpoint registry.
 
 1. **Create the folder** `src/features/exams/` (layout in `src/features/README.md`).
 2. **Declare permissions** that the backend has confirmed:
@@ -438,7 +476,9 @@ and the endpoint registry.
    // services/endpoints/index.ts
    export { EXAM_ENDPOINTS } from './exam-endpoints';
    ```
-4. **Write the service and queries** in `features/exams/api/`, as shown in [API layer](#api-layer).
+4. **Write the service** in `services/exams/exam-service.ts`, its models in `types/exams.ts`, and
+   the React Query hooks in `hooks/use-exam-queries.ts`, as shown in
+   [API layer](#api-layer).
 5. **Export a `FeatureModule`**:
    ```tsx
    // features/exams/routes.tsx
@@ -496,6 +536,9 @@ Nothing below has been invented. Each item needs backend confirmation before it 
 | 9   | **Error response body.** Envelope shape, field-level validation errors, error codes                                                | `services/api/api-error.ts` → `normalizeApiError`                                                          | HTTP status only. Field errors are not parsed                           |
 | 10  | **Pagination, sorting, and filter conventions.** Query param names, response envelope (`items`/`total`?)                           | Feature services, `DataTable` props                                                                        | `DataTable` is contract-agnostic and controlled                         |
 | 11  | **Date/time format.** ISO 8601 strings? Timezone of exam schedules?                                                                | `utils/date.ts`, `DatePicker`/`TimePicker`                                                                 | Pickers emit `YYYY-MM-DD` / `HH:mm`                                     |
+| 12  | **Public registration fee (OES-26/OES-29).** OES-26 only defines an authenticated config read. A public, read-only fee endpoint, its key, amount and currency format are needed | `services/endpoints/public-site-endpoints.ts` → `registrationFee`; `public-site-service.ts` → `mapRegistrationFee` | `null`: fee shows "To be announced"                                     |
+| 13  | **Public category list (OES-31/OES-39).** Endpoint and shape for active age/grade categories                                       | `public-site-endpoints.ts` → `categories`; `public-site-service.ts` → `mapCategories`                     | `null`: shows "Categories will be announced soon"                       |
+| 14  | **Public content source (OES-30).** CMS or content API for About, FAQ, exam rules and legal pages                                  | `features/public-site/pages/InfoPage.tsx`                                                                  | Pages show a "not published yet" state                                  |
 
 ---
 
