@@ -1,0 +1,47 @@
+import type { Logger } from 'pino';
+
+import type { AppConfig } from '../config/index.js';
+
+import { type EmailProvider, MockEmailProvider } from './email/email-provider.js';
+import { type IdentityProvider, MockIdentityProvider } from './identity/identity-provider.js';
+import { MockPaymentGateway, type PaymentGateway } from './payments/payment-gateway.js';
+import { MockSmsProvider, type SmsProvider } from './sms/sms-provider.js';
+import { InMemoryObjectStorage, type ObjectStorageProvider } from './storage/object-storage.js';
+import { type IdempotencyStore, InMemoryIdempotencyStore } from './webhooks/idempotency.js';
+
+/**
+ * All external-service ports. Modules depend on these interfaces, never on vendor SDKs.
+ * A live adapter is added beside its mock (e.g. `email/ses-email-provider.ts`). It reads
+ * credentials from config, uses `createHttpClient`, and maps vendor errors to
+ * `ProviderError`. It is selected here once `INTEGRATIONS_MODE` gains a `live` value
+ * after approval.
+ */
+export interface Integrations {
+  readonly email: EmailProvider;
+  readonly sms: SmsProvider;
+  readonly storage: ObjectStorageProvider;
+  readonly payments: PaymentGateway;
+  readonly identity: IdentityProvider;
+  readonly idempotency: IdempotencyStore;
+}
+
+export function createIntegrations(config: AppConfig, logger: Logger): Integrations {
+  const log = logger.child({ component: 'integrations' });
+  // `mock` is the only mode until live providers are approved. Branch on
+  // `config.integrations.mode` here when a `live` mode is added to env.schema.ts.
+  log.info(
+    { mode: config.integrations.mode },
+    'using mock integration adapters; no external messages or payments are sent',
+  );
+  return {
+    email: new MockEmailProvider(log),
+    sms: new MockSmsProvider(log),
+    storage: new InMemoryObjectStorage(),
+    payments: new MockPaymentGateway(),
+    identity: new MockIdentityProvider(),
+    idempotency: new InMemoryIdempotencyStore(),
+  };
+}
+
+export { isProviderError, ProviderError } from './errors.js';
+export { createHttpClient, type HttpClient } from './http/http-client.js';

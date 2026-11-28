@@ -1,0 +1,172 @@
+import { z } from 'zod';
+
+/**
+ * Schema for every environment variable the service reads. This file is the single source of
+ * truth: add a variable here, map it in `config/index.ts`, and document it in `.env.example`.
+ *
+ * Values are validated once at startup. The process refuses to start on any violation, so a
+ * misconfigured deployment fails fast instead of failing on the first request.
+ */
+
+export const APP_ENVIRONMENTS = ['local', 'development', 'staging', 'production', 'test'] as const;
+export type AppEnvironment = (typeof APP_ENVIRONMENTS)[number];
+
+/** Environments that run on shared infrastructure and must use production-grade security. */
+export const DEPLOYED_ENVIRONMENTS: ReadonlySet<AppEnvironment> = new Set([
+  'staging',
+  'production',
+]);
+
+const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
+export const DATABASE_SSL_MODES = ['disable', 'require', 'verify-full'] as const;
+
+const MAX_SAFE = Number.MAX_SAFE_INTEGER;
+
+function int(defaultValue: number, min = 0, max = MAX_SAFE) {
+  return z.coerce.number().int().min(min).max(max).default(defaultValue);
+}
+
+function flag(defaultValue: boolean) {
+  return z.stringbool().default(defaultValue);
+}
+
+const csvList = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0),
+  );
+
+/**
+ * Fastify `trustProxy`: `false`, a hop count, or a comma-separated list of proxy IPs/CIDRs.
+ * `true` (trust every hop) is accepted only outside deployed environments because it lets any
+ * client spoof its IP through `X-Forwarded-For`, which defeats rate limiting and audit.
+ */
+const trustProxy = z
+  .string()
+  .default('false')
+  .transform((value): boolean | number | string[] => {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === 'false') return false;
+    if (normalized === 'true') return true;
+    if (/^\d+$/.test(normalized)) return Number(normalized);
+    return normalized
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+  });
+
+const postgresUrl = z
+  .string()
+  .refine((value) => /^postgres(ql)?:\/\//.test(value), {
+    error: 'must be a postgres:// or postgresql:// connection URL',
+  })
+  .refine((value) => !/[?&]ssl(mode)?=/i.test(value), {
+    error: 'must not contain ssl/sslmode parameters; use DATABASE_SSL_MODE instead',
+  });
+
+export const envSchema = z
+  .object({
+    APP_ENV: z.enum(APP_ENVIRONMENTS),
+    APP_NAME: z.string().min(1).default('oes-backend'),
+
+    // HTTP server
+    HOST: z.string().min(1).default('0.0.0.0'),
+    PORT: int(8080, 1, 65_535),
+    API_PREFIX: z
+      .string()
+      .regex(/^\/[a-z0-9/-]*[a-z0-9]$/, 'must start with "/" and have no trailing slash')
+      .default('/api'),
+    TRUST_PROXY: trustProxy,
+    REQUIRE_HTTPS: z.stringbool().optional(),
+    TLS_CERT_FILE: z.string().min(1).optional(),
+    TLS_KEY_FILE: z.string().min(1).optional(),
+    BODY_LIMIT_BYTES: int(1_048_576, 1_024, 52_428_800),
+    REQUEST_TIMEOUT_MS: int(30_000, 1_000, 300_000),
+    KEEP_ALIVE_TIMEOUT_MS: int(72_000, 1_000, 600_000),
+    SHUTDOWN_GRACE_MS: int(10_000, 1_000, 120_000),
+
+    // Browser-facing security
+    CORS_ALLOWED_ORIGINS: csvList,
+    RATE_LIMIT_MAX: int(300, 1),
+    RATE_LIMIT_WINDOW_MS: int(60_000, 1_000),
+    COOKIE_SECRET: z.string().min(32, 'must be at least 32 characters'),
+    SESSION_COOKIE_NAME: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]+$/)
+      .default('oes_session'),
+    SESSION_TTL_MINUTES: int(480, 5, 1_440),
+    SESSION_IDLE_TIMEOUT_MINUTES: int(30, 1, 480),
+
+    // Database
+    DATABASE_URL: postgresUrl,
+    DATABASE_SSL_MODE: z.enum(DATABASE_SSL_MODES).default('verify-full'),
+    DATABASE_SSL_CA_FILE: z.string().min(1).optional(),
+    DATABASE_POOL_MAX: int(10, 1, 200),
+    DATABASE_IDLE_TIMEOUT_MS: int(30_000, 1_000),
+    DATABASE_CONNECT_TIMEOUT_MS: int(5_000, 500, 60_000),
+    DATABASE_STATEMENT_TIMEOUT_MS: int(15_000, 100, 600_000),
+    DATABASE_SLOW_QUERY_MS: int(500, 1),
+    DATABASE_STARTUP_RETRIES: int(5, 0, 30),
+    DATABASE_STARTUP_RETRY_DELAY_MS: int(2_000, 100, 60_000),
+
+    // Observability
+    LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+    LOG_PRETTY: flag(false),
+    AUDIT_LOG_ENABLED: flag(true),
+
+    // API documentation
+    OPENAPI_ENABLED: z.stringbool().optional(),
+
+    // Integrations. Only `mock` exists until live providers are approved.
+    INTEGRATIONS_MODE: z.enum(['mock']).default('mock'),
+    OUTBOUND_HTTP_TIMEOUT_MS: int(10_000, 100, 120_000),
+    OUTBOUND_HTTP_MAX_RETRIES: int(2, 0, 5),
+
+    // Feature flags enabled for the whole deployment (comma-separated keys).
+    FEATURE_FLAGS: csvList,
+
+    // Read only to reject an insecure override; never set this.
+    NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
+  })
+  .superRefine((env, ctx) => {
+    const fail = (path: string, message: string) => {
+      ctx.addIssue({ code: 'custom', path: [path], message });
+    };
+
+    if (Boolean(env.TLS_CERT_FILE) !== Boolean(env.TLS_KEY_FILE)) {
+      fail('TLS_CERT_FILE', 'TLS_CERT_FILE and TLS_KEY_FILE must be set together');
+    }
+    if (env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
+      fail('NODE_TLS_REJECT_UNAUTHORIZED', 'disabling TLS certificate verification is forbidden');
+    }
+
+    if (!DEPLOYED_ENVIRONMENTS.has(env.APP_ENV)) return;
+
+    if (env.DATABASE_SSL_MODE !== 'verify-full') {
+      fail('DATABASE_SSL_MODE', 'must be "verify-full" in staging and production');
+    }
+    if (env.REQUIRE_HTTPS === false) {
+      fail('REQUIRE_HTTPS', 'cannot be disabled in staging and production');
+    }
+    if (env.TRUST_PROXY === true) {
+      fail('TRUST_PROXY', 'must list proxy IPs/CIDRs or a hop count, not "true"');
+    }
+    if (env.LOG_PRETTY) {
+      fail('LOG_PRETTY', 'must be false in staging and production (structured JSON only)');
+    }
+    const insecureOrigin = env.CORS_ALLOWED_ORIGINS.find(
+      (origin) => !origin.startsWith('https://'),
+    );
+    if (insecureOrigin !== undefined) {
+      fail('CORS_ALLOWED_ORIGINS', 'every origin must use https:// in staging and production');
+    }
+    if (/change[-_]?me|placeholder|example/i.test(env.COOKIE_SECRET)) {
+      fail('COOKIE_SECRET', 'must be a generated secret, not the .env.example placeholder');
+    }
+  });
+
+export type RawEnv = z.infer<typeof envSchema>;

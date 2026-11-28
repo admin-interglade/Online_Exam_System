@@ -1,0 +1,60 @@
+import type { FastifyRequest } from 'fastify';
+
+import type { AppConfig } from '../../config/index.js';
+
+import type { Principal } from './principal.js';
+
+/**
+ * Session contracts. The foundation defines them; the identity module implements them. The
+ * frontend uses an HttpOnly session cookie (`withCredentials: true`), so the reference design
+ * is a server-side session with an opaque token:
+ *
+ * - Token: 256-bit random (`generateOpaqueToken`), sent only in the session cookie.
+ * - Storage: only the SHA-256 hash of the token (`hashToken`) is stored, so a database leak
+ *   does not yield usable sessions.
+ * - Expiry: absolute TTL (SESSION_TTL_MINUTES) plus idle timeout (SESSION_IDLE_TIMEOUT_MINUTES).
+ * - Revocation: delete or mark revoked in the store. Takes effect on the next request.
+ * - Rotation: issue a new token on login and on privilege change (prevents session fixation).
+ */
+
+/** Resolves the caller for a request, or `null` when there is no valid session. */
+export interface SessionResolver {
+  resolve(request: FastifyRequest): Promise<Principal | null>;
+}
+
+export interface SessionRecord {
+  readonly id: string;
+  readonly userId: string;
+  readonly tokenHash: string;
+  readonly createdAt: Date;
+  readonly lastSeenAt: Date;
+  readonly expiresAt: Date;
+  readonly revokedAt: Date | null;
+}
+
+/** Persistence contract for server-side sessions. */
+export interface SessionStore {
+  create(record: Omit<SessionRecord, 'revokedAt'>): Promise<void>;
+  findByTokenHash(tokenHash: string): Promise<SessionRecord | null>;
+  touch(sessionId: string, seenAt: Date): Promise<void>;
+  revoke(sessionId: string): Promise<void>;
+  revokeAllForUser(userId: string): Promise<void>;
+}
+
+/** Default until the identity module exists: nobody is authenticated. Fails closed. */
+export class NoSessionResolver implements SessionResolver {
+  resolve(): Promise<Principal | null> {
+    return Promise.resolve(null);
+  }
+}
+
+/** Session cookie attributes. Pass to `reply.setCookie(name, token, options)`. */
+export function sessionCookieOptions(config: AppConfig) {
+  return {
+    httpOnly: true,
+    secure: config.server.requireHttps,
+    sameSite: 'lax' as const,
+    path: '/',
+    maxAge: config.security.session.ttlMinutes * 60,
+  };
+}
