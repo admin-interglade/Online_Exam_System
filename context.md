@@ -1,32 +1,43 @@
 # Project context: Online Examination System (OES)
 
 A short orientation for anyone (people or AI agents) starting work in this repository. The full
-reference is [oes-frontend/README.md](oes-frontend/README.md). This file is the map and the rules
-you must not break. The README covers the details.
+references are [oes-frontend/README.md](oes-frontend/README.md) and
+[oes-backend/README.md](oes-backend/README.md) (plus [oes-backend/docs/](oes-backend/docs/)). This
+file is the map and the rules you must not break. The READMEs cover the details.
 
 ## What this is
 
 OES is a single platform for a central organization, its schools, and every user role (Student,
 School Admin, Portal Admin, Organization Admin).
 
-**Current state (as of 2026-11-27):** the repository holds the **frontend foundation only**:
-project setup, design system, component library, layouts, routing, access control, API layer,
-session scaffolding, and global notifications. **There are no business modules yet** (no exams,
-question banks, results, and so on). There is no backend in this repository, and no backend API
-contract has been confirmed.
+**Current state (as of 2026-11-28):** the repository holds two **foundations** and no business
+modules (no exams, question banks, results, and so on).
+
+- **Frontend (`oes-frontend/`):** project setup, design system, component library, layouts,
+  routing, access control, API layer, session scaffolding, global notifications, and the public
+  website (landing page, exam calendar, eligibility checker, contact / enquiry form).
+- **Backend (`oes-backend/`):** configuration, PostgreSQL connectivity and migrations, API,
+  security, error, logging and audit standards, integration ports with mock adapters, health
+  checks, tests, and Docker setup. `src/modules/index.ts` registers **no modules**, so the only
+  live endpoints are `/health/live`, `/health/ready`, and the OpenAPI UI at `/docs`.
+
+**The two halves are not connected yet.** The backend has no auth, session, or business endpoints,
+so nothing the frontend calls is served. The only frontend call with a specified contract is the
+public enquiry submission from OES-32 (`POST /contact-requests`), and no backend module implements
+it. See "Frontend and backend: gaps to close" below.
 
 ## Repository layout
 
 ```
 Online_Exam_System/
-├── context.md          This file
-├── package-lock.json   Empty stray lockfile (no root package.json); safe to ignore
-└── oes-frontend/       The React app; run every npm command from here
+├── context.md      This file
+├── oes-frontend/   The React app; run its npm commands from here
+└── oes-backend/    The Fastify API; run its npm commands from here
 ```
 
-The app lives in `oes-frontend/` so other services (for example a backend) can sit beside it later.
+There is no root `package.json`. Each project is installed, verified, and run on its own.
 
-## Tech stack
+## Frontend tech stack
 
 | Concern      | Choice                                                           |
 | ------------ | ---------------------------------------------------------------- |
@@ -42,7 +53,24 @@ The app lives in `oes-frontend/` so other services (for example a backend) can s
 
 Node.js 22.12+ is required. The `@/` import alias points to `oes-frontend/src`.
 
-## Running it
+## Backend tech stack
+
+The backend stack is **proposed and pending approval** by the architecture / tech lead
+(`oes-backend/docs/decisions-and-open-questions.md`). Treat it as built, but not as final.
+
+| Concern       | Choice                                                                |
+| ------------- | --------------------------------------------------------------------- |
+| Runtime       | Node.js 22, TypeScript 6 (`strict`, ESM; relative imports end in `.js`) |
+| Framework     | Fastify 5, port 8080                                                  |
+| Database      | PostgreSQL 17 through Kysely + `pg` (no ORM), Kysely migrator         |
+| Validation    | zod 4 + `fastify-type-provider-zod` (requests, responses, and env)    |
+| API docs      | OpenAPI 3.1 generated from route schemas, UI at `/docs`               |
+| Security      | `@fastify/helmet`, `cors`, `rate-limit`, `cookie`; `crypto.scrypt`    |
+| Logging       | pino JSON with `correlationId`, redaction, separate audit service     |
+| Integrations  | Ports for email, SMS, storage, payments, identity; **mock adapters only** |
+| Quality       | ESLint (zero warnings), Prettier, Vitest with `app.inject`            |
+
+## Running the frontend
 
 ```bash
 cd oes-frontend
@@ -59,7 +87,27 @@ production builds.
 Run tests with `npm test`, not `npx vitest`. The wrapper `scripts/vitest.mjs` fixes a Windows
 drive-letter casing bug that otherwise breaks every suite.
 
-## How the app is wired
+## Running the backend
+
+```bash
+cd oes-backend
+npm ci
+cp .env.example .env           # then set DATABASE_URL and COOKIE_SECRET (32+ random characters)
+docker compose up -d           # optional: local PostgreSQL 17 with oes_dev and oes_test
+npm run db:migrate
+npm run dev                    # http://localhost:8080, OpenAPI UI at /docs
+npm run verify                 # typecheck + lint + format:check + test + build
+```
+
+With the bundled compose file, use
+`DATABASE_URL=postgres://oes:oes_local_only@localhost:5432/oes_dev`. The process refuses to start
+when configuration is invalid (it names the variables, never their values) or when the database
+stays unreachable. Tests that need a real database run only when `TEST_DATABASE_URL` is set.
+
+`oes-backend/.env` is git-ignored. Staging and production read variables from the platform's
+secret store, never from a `.env` file.
+
+## How the frontend is wired
 
 ```
 main.tsx
@@ -80,7 +128,32 @@ main.tsx
   and nav filtering. Frontend checks are for usability only. The backend must authorize every
   request itself.
 
-## Rules that matter most
+## How the backend is wired
+
+```
+server.ts   config → logger → database → integrations → audit → buildApp(deps) → listen
+ └─ app.ts  buildApp(deps): Fastify instance, plugins, routes (tests build the same app)
+
+request → middleware (request context → HTTPS → headers → CORS → CSRF origin check → rate limit)
+        → routes/ (/health/*, /api/v1/<module>)
+        → modules/<m>/<m>.controller.ts   HTTP only: schemas, guards, DTO mapping
+        → modules/<m>/<m>.service.ts      business rules, transactions, audit
+        → modules/<m>/<m>.repository.ts   data access only, tenant-scoped queries
+```
+
+- **Routes:** business endpoints are `/api/v1/<kebab-plural>`. Health endpoints are unversioned and
+  sit outside the API prefix.
+- **Envelopes:** success is `{ data, meta? }`. Errors are
+  `{ error: { code, message, correlationId, details? } }`. Pagination is `?page&pageSize` (at most
+  100) with `?sort=-createdAt`.
+- **Auth:** routes are denied by default. `requireAuth` and `requireAccess` resolve the principal
+  through the `SessionResolver` interface. No session store or login flow is implemented yet.
+- **Tenancy:** one organization has many schools. Rows carry `organization_id` (and `school_id`).
+  Services enforce tenant scope, and a cross-tenant read returns 404.
+- **Database:** one foundation migration exists (`202611280001_foundation_helpers.ts`). There are
+  no business tables.
+
+## Frontend rules that matter most
 
 1. **Don't invent API contracts.** Add only endpoints the backend has confirmed. The auth endpoints
    in `services/endpoints/auth-endpoints.ts` are intentionally `null`. Do not build mock APIs that
@@ -102,7 +175,37 @@ main.tsx
 8. **Keep data in the right place.** Server data goes in React Query. Redux is only for global
    client state. Feature slices are injected lazily with `rootReducer.inject(...)`.
 
-## Adding a business module
+## Backend rules that matter most
+
+1. **Keep the layers one-directional.** Controller → service → repository. Controllers never query
+   the database. Repositories never hold business rules.
+2. **Keep modules isolated.** A module imports only what another module exports from its
+   `index.ts`, never its repository or tables.
+3. **Guard every route.** Use `requireAuth` or `requireAccess`, or leave a comment that explains why
+   the route is public. Every route has zod request and response schemas.
+4. **Scope every query to the tenant.** Cross-tenant reads return 404, not 403.
+5. **Read config only through `src/config`.** Nothing else reads `process.env` (lint-enforced).
+   Module-specific variables go into `env.schema.ts` under a `<MODULE>_` prefix.
+6. **Make outbound calls only through `integrations/http`.** Add providers as ports with adapters.
+7. **Use no globals.** Collaborators come from `app.deps`, which tests can replace.
+8. **Throw `AppError` for expected failures.** Anything else becomes a generic 500 and is logged in
+   full. Never log secrets. Record security-relevant and business-significant actions with
+   `app.deps.audit.record(...)`, named `<module>.<entity>.<past-tense-verb>`.
+9. **Follow the naming conventions.** Files are kebab-case with a role suffix. Tables and columns
+   are snake_case. JSON fields are camelCase. Permissions are `<module>:<action>`.
+
+## Adding a backend module
+
+```bash
+cd oes-backend
+npm run module:new -- exam-sessions    # scaffolds src/modules/exam-sessions/ and a migration
+```
+
+Then register the module in `src/modules/index.ts`, run `npm run db:migrate`, and add
+`tests/integration/<module>.test.ts` (happy path, validation, 401, 403, cross-tenant 404). See
+`oes-backend/src/modules/README.md`.
+
+## Adding a frontend business module
 
 A new feature touches only `src/features/<name>/` plus two registration points:
 
@@ -113,16 +216,56 @@ A new feature touches only `src/features/<name>/` plus two registration points:
 
 See README → "Adding a feature module" for a complete worked example.
 
-## Assumptions still to confirm with the backend team
+## Frontend and backend: gaps to close
 
-- Auth uses an HttpOnly session cookie (`withCredentials: true`). The frontend handles no tokens.
-- The role codes `STUDENT`, `SCHOOL_ADMIN`, `PORTAL_ADMIN`, and `ORGANIZATION_ADMIN` are not
-  confirmed yet.
-- The session, login, logout, refresh, CSRF, error envelope, pagination, and date/time formats are
-  all unconfirmed. Until the session endpoint exists, every user is treated as signed out.
-- TypeScript is pinned to `~6.0` and ESLint to 9, for compatibility with the lint plugins.
+Both sides now agree on these points, though the backend's choices still await approval:
+
+- Auth uses an HttpOnly session cookie (`withCredentials: true`). CSRF protection is SameSite plus
+  an origin check. The frontend handles no tokens.
+- The role codes are `STUDENT`, `SCHOOL_ADMIN`, `PORTAL_ADMIN`, and `ORGANIZATION_ADMIN`
+  (`oes-backend/src/common/constants/roles.ts` must match `oes-frontend/src/constants/roles.ts`).
+- Local origins are `http://localhost:5173` (frontend) and `http://localhost:8080/api` (API base),
+  with `CORS_ALLOWED_ORIGINS=http://localhost:5173`.
+
+These are still open:
+
+- **API version prefix.** The backend serves business routes under `/api/v1`. The frontend's
+  `VITE_API_BASE_URL` defaults to `http://localhost:8080/api` and its one wired path is
+  `/contact-requests`, so it would call `/api/contact-requests`. One side has to change before any
+  endpoint can work.
+- **No endpoints exist.** Session, login, logout, and refresh are not built, so the frontend's auth
+  endpoints stay `null` and every user is treated as signed out. The public-site endpoints
+  (registration fee, categories, exam schedules, eligibility) are also `null`, and
+  `POST /contact-requests` has no backend module.
+- **Response shapes.** The backend's envelopes and pagination are now defined (see above). Check
+  that the frontend's API layer parses them before wiring the first real endpoint.
+- **CAPTCHA.** The enquiry form sends a CAPTCHA token (`VITE_CAPTCHA_PROVIDER`,
+  `VITE_CAPTCHA_SITE_KEY`). The backend has no verification adapter or secret-key variable yet.
+- **Backend decisions awaiting approval** (12 in `decisions-and-open-questions.md`), including the
+  stack itself, hosting and secret store, session store (PostgreSQL or Redis), Row-Level Security,
+  whether `PORTAL_ADMIN` is platform-wide, MFA and SSO, live integration providers, and data
+  retention.
+
+TypeScript is pinned to `~6.0` and ESLint to 9 in both projects, for compatibility with the lint
+plugins.
 
 ## Where to look
+
+Backend:
+
+| Need                          | File                                                    |
+| ----------------------------- | ------------------------------------------------------- |
+| Full documentation            | `oes-backend/README.md`, `oes-backend/docs/`            |
+| Decisions and open questions  | `oes-backend/docs/decisions-and-open-questions.md`      |
+| Layers and naming             | `oes-backend/docs/architecture.md`                      |
+| API, database, security rules | `oes-backend/docs/api-conventions.md`, `database-conventions.md`, `security.md` |
+| Environment variables         | `oes-backend/.env.example`, `src/config/env.schema.ts`  |
+| Module registry and scaffold  | `oes-backend/src/modules/index.ts`, `templates/module/` |
+| Auth guards and principal     | `oes-backend/src/middleware/auth.ts`, `src/common/security/` |
+| Errors and envelopes          | `oes-backend/src/common/errors/app-error.ts`, `src/common/http/` |
+| Migrations                    | `oes-backend/src/database/migrations/`                  |
+
+Frontend:
 
 | Need                       | File                                                       |
 | -------------------------- | ---------------------------------------------------------- |

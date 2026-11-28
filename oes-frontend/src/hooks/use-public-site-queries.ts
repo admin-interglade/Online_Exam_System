@@ -5,7 +5,7 @@ import {
   publicSiteService,
   SAMPLE_DATA_SOURCES,
 } from '@/services/public-site/public-site-service';
-import { type EligibilityCheckRequest } from '@/types/public-site';
+import { type EligibilityCheckRequest, type EnquiryRequest } from '@/types/public-site';
 
 /** Whether a public section is showing labelled sample data (see VITE_PUBLIC_SAMPLE_DATA). */
 export const PUBLIC_SAMPLE_DATA = SAMPLE_DATA_SOURCES;
@@ -61,6 +61,14 @@ export function useEligibilityOptions() {
 export function useEligibilityCheck() {
   return useMutation({
     mutationFn: (request: EligibilityCheckRequest) => publicSiteService.checkEligibility(request),
+    meta: SECTION_QUERY_META,
+  });
+}
+
+/** Submits a contact / enquiry request (OES-32). The form renders its own errors inline. */
+export function useSubmitEnquiry() {
+  return useMutation({
+    mutationFn: (request: EnquiryRequest) => publicSiteService.submitEnquiry(request),
     meta: SECTION_QUERY_META,
   });
 }

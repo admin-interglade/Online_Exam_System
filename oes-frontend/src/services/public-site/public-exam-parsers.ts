@@ -3,6 +3,7 @@ import {
   type EligibilityFormOptions,
   type EligibilityOutcome,
   type EligibilityResult,
+  type EnquiryReceipt,
   type ExamPublicStatus,
   type PublicExamSchedule,
   type PublicReference,
@@ -158,4 +159,16 @@ export function parseEligibilityResult(payload: unknown): EligibilityResult {
       : [],
     canRegister: outcome === 'eligible' && payload.canRegister === true,
   };
+}
+
+/**
+ * Confirmation of a saved enquiry (OES-32): `{ success: true, data: { reference_no } }`.
+ * Anything without an explicit `success: true` is treated as not saved.
+ */
+export function parseEnquiryReceipt(payload: unknown): EnquiryReceipt {
+  if (!isRecord(payload) || payload.success !== true) {
+    throw new ApiError('unknown', { cause: 'Enquiry was not confirmed as saved' });
+  }
+  const data = isRecord(payload.data) ? payload.data : {};
+  return { referenceNo: readText(data.reference_no) };
 }

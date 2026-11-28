@@ -85,3 +85,26 @@ export interface EligibilityResult {
   /** True when the visitor can register right now for the checked exam. */
   canRegister: boolean;
 }
+
+/* ---------- Contact / enquiry form (OES-32) ---------- */
+
+export type EnquiryType = 'STUDENT' | 'SCHOOL';
+
+/** A validated, trimmed enquiry ready to send. */
+export interface EnquiryRequest {
+  name: string;
+  email: string;
+  phone: string;
+  /** `null` when the visitor left the optional school name blank. */
+  school: string | null;
+  enquiryType: EnquiryType;
+  message: string;
+  /** Token from the CAPTCHA widget. The backend verifies it; the browser never does. */
+  captchaToken: string;
+}
+
+/** The backend's confirmation that an enquiry was saved. */
+export interface EnquiryReceipt {
+  /** Reference number to quote in follow-ups, e.g. "ENQ-20261029-0001". */
+  referenceNo: string | null;
+}

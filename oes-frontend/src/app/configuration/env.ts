@@ -3,6 +3,8 @@
  * never read import.meta.env directly elsewhere, so configuration stays in one place.
  */
 
+import { CAPTCHA_PROVIDERS, type CaptchaProvider } from '@/components/captcha/captcha-providers';
+
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_APP_NAME = 'Online Examination System';
 
@@ -23,6 +25,20 @@ function readFlag(value: string | undefined): boolean {
   return value?.trim().toLowerCase() === 'true';
 }
 
+export interface CaptchaConfig {
+  provider: CaptchaProvider;
+  /** Public site key. The secret key stays on the backend. */
+  siteKey: string;
+}
+
+/** Both values are needed; a half-configured CAPTCHA is treated as not configured. */
+function readCaptcha(): CaptchaConfig | null {
+  const name = import.meta.env.VITE_CAPTCHA_PROVIDER?.trim().toLowerCase();
+  const siteKey = import.meta.env.VITE_CAPTCHA_SITE_KEY?.trim();
+  const provider = CAPTCHA_PROVIDERS.find((candidate) => candidate === name);
+  return provider && siteKey ? { provider, siteKey } : null;
+}
+
 export const env = {
   apiBaseUrl: readRequired('VITE_API_BASE_URL').replace(/\/+$/, ''),
   apiTimeoutMs: readNumber(import.meta.env.VITE_API_TIMEOUT_MS, DEFAULT_TIMEOUT_MS),
@@ -35,5 +51,10 @@ export const env = {
    * Never enable it on a production deployment.
    */
   publicSampleData: readFlag(import.meta.env.VITE_PUBLIC_SAMPLE_DATA),
+  /**
+   * CAPTCHA shown on public forms (OES-32). `null` until a provider and site key are set, in
+   * which case forms that need a CAPTCHA are not offered at all.
+   */
+  captcha: readCaptcha(),
   isDevelopment: import.meta.env.DEV,
 } as const;

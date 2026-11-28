@@ -11,7 +11,6 @@ const handle = (value: RouteHandle): RouteHandle => value;
 const INFO_ROUTES: ReadonlyArray<{ path: string; pageId: InfoPageId }> = [
   { path: ROUTES.FAQ, pageId: 'faq' },
   { path: ROUTES.EXAM_RULES, pageId: 'exam-rules' },
-  { path: ROUTES.CONTACT, pageId: 'contact' },
   { path: ROUTES.TERMS, pageId: 'terms' },
   { path: ROUTES.PRIVACY_POLICY, pageId: 'privacy-policy' },
   { path: ROUTES.REFUND_POLICY, pageId: 'refund-policy' },
@@ -43,6 +42,11 @@ const publicRoutes: RouteObject[] = [
     handle: handle({ title: 'Exam calendar', fullBleed: true }),
     lazy: async () => ({ Component: (await import('./pages/ProgramPages')).ExamCalendarPage }),
   },
+  {
+    path: ROUTES.CONTACT,
+    handle: handle({ title: 'Contact us', fullBleed: true }),
+    lazy: async () => ({ Component: (await import('./contact/ContactPage')).ContactPage }),
+  },
   ...INFO_ROUTES.map(({ path, pageId }): RouteObject => ({
     path,
     handle: handle({ title: INFO_PAGES[pageId].title }),
@@ -54,8 +58,8 @@ const publicRoutes: RouteObject[] = [
 ];
 
 /**
- * Public website (OES-2): landing, program information, exam calendar, eligibility checker and
- * legal pages. No sign-in needed.
+ * Public website (OES-2): landing, program information, exam calendar, eligibility checker,
+ * contact / enquiry form and legal pages. No sign-in needed.
  */
 export const publicSiteModule: FeatureModule = {
   id: 'public-site',

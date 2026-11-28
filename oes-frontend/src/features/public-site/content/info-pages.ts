@@ -30,12 +30,6 @@ export const INFO_PAGES: Record<InfoPageId, InfoPageContent> = {
     unavailableTitle: 'Exam rules coming soon',
     unavailableText: NOT_YET_PUBLISHED,
   },
-  contact: {
-    title: 'Contact us',
-    description: 'Questions about the program, registration or results? We are here to help.',
-    unavailableTitle: 'Contact details coming soon',
-    unavailableText: 'Contact details for the program office will be published here.',
-  },
   terms: {
     title: 'Terms & conditions',
     description: 'The terms that apply to registration, participation, accounts and results.',

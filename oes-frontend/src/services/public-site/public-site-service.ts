@@ -6,6 +6,8 @@ import {
   type EligibilityCheckRequest,
   type EligibilityFormOptions,
   type EligibilityResult,
+  type EnquiryReceipt,
+  type EnquiryRequest,
   type ExamCategory,
   type PublicExamSchedule,
   type RegistrationFee,
@@ -14,6 +16,7 @@ import {
 import {
   parseEligibilityOptions,
   parseEligibilityResult,
+  parseEnquiryReceipt,
   parseExamSchedules,
 } from './public-exam-parsers';
 
@@ -123,5 +126,26 @@ export const publicSiteService = {
       throw new ApiError('notFound', { cause: 'Eligibility endpoint is not configured' });
     }
     return parseEligibilityResult(payload);
+  },
+
+  /**
+   * Submits a public enquiry (OES-32). Resolves only when the backend confirms it was saved,
+   * and throws ApiError otherwise, including when the backend rejects the CAPTCHA token.
+   */
+  async submitEnquiry(request: EnquiryRequest): Promise<EnquiryReceipt> {
+    const payload = await http.post<unknown>(
+      PUBLIC_SITE_ENDPOINTS.contactRequests,
+      {
+        name: request.name,
+        email: request.email,
+        phone: request.phone,
+        ...(request.school ? { school: request.school } : {}),
+        enquiry_type: request.enquiryType,
+        message: request.message,
+        captcha_token: request.captchaToken,
+      },
+      { skipAuthHandling: true },
+    );
+    return parseEnquiryReceipt(payload);
   },
 };

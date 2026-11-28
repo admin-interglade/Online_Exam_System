@@ -1,6 +1,5 @@
-import { FileText, Mail } from 'lucide-react';
+import { FileText } from 'lucide-react';
 
-import { env } from '@/app/configuration/env';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/feedback/EmptyState';
 
@@ -19,24 +18,15 @@ export interface InfoPageProps {
  */
 export function InfoPage({ pageId }: InfoPageProps) {
   const page = INFO_PAGES[pageId];
-  const showEmail = pageId === 'contact' && env.contactEmail !== undefined;
 
   return (
     <article className={styles.page}>
       <PageHeader title={page.title} description={page.description} />
-      {showEmail ? (
-        <EmptyState
-          icon={Mail}
-          title="Email the program office"
-          description={<a href={`mailto:${env.contactEmail ?? ''}`}>{env.contactEmail}</a>}
-        />
-      ) : (
-        <EmptyState
-          icon={FileText}
-          title={page.unavailableTitle}
-          description={page.unavailableText}
-        />
-      )}
+      <EmptyState
+        icon={FileText}
+        title={page.unavailableTitle}
+        description={page.unavailableText}
+      />
     </article>
   );
 }
