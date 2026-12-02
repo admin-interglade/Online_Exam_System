@@ -41,7 +41,7 @@ const csvList = z
   );
 
 /**
- * Fastify `trustProxy`: `false`, a hop count, or a comma-separated list of proxy IPs/CIDRs.
+ * Express `trust proxy`: `false`, a hop count, or a comma-separated list of proxy IPs/CIDRs.
  * `true` (trust every hop) is accepted only outside deployed environments because it lets any
  * client spoof its IP through `X-Forwarded-For`, which defeats rate limiting and audit.
  */

@@ -7,9 +7,14 @@ import { AppError } from '../../src/common/errors/app-error.js';
 import type { Principal } from '../../src/common/security/principal.js';
 import type { SessionResolver } from '../../src/common/security/session.js';
 import { requireAccess, requireAuth } from '../../src/middleware/auth.js';
-import { ALLOWED_ORIGIN, buildTestApp, type TestAppOptions } from '../helpers/test-app.js';
+import {
+  ALLOWED_ORIGIN,
+  buildTestApp,
+  type TestApp,
+  type TestAppOptions,
+} from '../helpers/test-app.js';
 
-let current: App | undefined;
+let current: TestApp | undefined;
 
 async function start(options: TestAppOptions = {}) {
   const built = await buildTestApp(options);
@@ -24,27 +29,28 @@ afterEach(async () => {
 
 /** Routes that exist only in tests, to exercise the shared pipeline. */
 function probeRoutes(app: App) {
-  app.post(
+  const { api } = app;
+  api.post(
     '/probe/validate',
     { schema: { body: z.object({ name: z.string().min(1), age: z.number().int().min(0) }) } },
     (request) => ({ data: request.body }),
   );
-  app.get('/probe/crash', () => {
+  api.get('/probe/crash', () => {
     throw new Error('relation "secret_table" does not exist');
   });
-  app.get('/probe/conflict', () => {
+  api.get('/probe/conflict', () => {
     throw AppError.conflict('Already exists.');
   });
-  app.post('/probe/write', () => ({ data: { ok: true } }));
-  app.get('/probe/protected', { preHandler: requireAuth }, (request) => ({
+  api.post('/probe/write', () => ({ data: { ok: true } }));
+  api.get('/probe/protected', { preHandler: requireAuth }, (request) => ({
     data: { userId: request.principal?.userId },
   }));
-  app.get(
+  api.get(
     '/probe/admin',
     { preHandler: requireAccess({ anyRole: [ROLES.ORGANIZATION_ADMIN] }) },
     () => ({ data: { ok: true } }),
   );
-  app.get('/probe/audit', { preHandler: requireAuth }, async () => {
+  api.get('/probe/audit', { preHandler: requireAuth }, async () => {
     const event = await app.deps.audit.record({
       action: 'foundation.probe.executed',
       outcome: 'success',
@@ -122,9 +128,11 @@ describe('correlation IDs', () => {
     const replaced = await app.inject({
       method: 'GET',
       url: '/health/live',
-      headers: { 'x-request-id': 'bad id\nInjected: 1' },
+      // Header injection (CR/LF) is refused by Node itself; this value is legal HTTP but not log-safe.
+      headers: { 'x-request-id': 'bad id <script>; Injected=1' },
     });
     expect(replaced.headers['x-request-id']).not.toContain('Injected');
+    expect(replaced.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
   });
 });
 
@@ -263,10 +271,15 @@ describe('HTTPS enforcement', () => {
     expect(viaProxy.statusCode).toBe(409);
     expect(viaProxy.headers['strict-transport-security']).toContain('max-age=31536000');
 
-    const spoofed = await app.inject({
+    // Same header from a peer that is not a trusted proxy: ignored.
+    await app.close();
+    const { app: untrusted } = await start({
+      routes: probeRoutes,
+      env: { REQUIRE_HTTPS: 'true', TRUST_PROXY: '203.0.113.7' },
+    });
+    const spoofed = await untrusted.inject({
       method: 'GET',
       url: '/probe/conflict',
-      remoteAddress: '203.0.113.7',
       headers: { 'x-forwarded-proto': 'https' },
     });
     expect(spoofed.statusCode).toBe(403);

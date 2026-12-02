@@ -17,7 +17,7 @@ business modules** yet. Feature teams add them under `src/modules/`.
 
 ## Stack
 
-Node.js 22 · TypeScript 6 (strict, ESM) · Fastify 5 · PostgreSQL 17 · Kysely · zod 4 · pino ·
+Node.js 22 · TypeScript 6 (strict, ESM) · Express 5 · PostgreSQL 17 · Kysely · zod 4 · pino ·
 OpenAPI 3.1 · Vitest. Reasons, assumptions and **open questions for approval**:
 [docs/decisions-and-open-questions.md](docs/decisions-and-open-questions.md).
 
@@ -74,7 +74,7 @@ The frontend's default `VITE_API_BASE_URL=http://localhost:8080/api` works out o
 ```
 src/
   server.ts            process entry: config → logger → DB → deps → listen → graceful shutdown
-  app.ts               buildApp(deps): Fastify instance, plugins, routes (used by tests too)
+  app.ts               buildApp(deps): Express app, middleware, routes, server (used by tests too)
   config/              env schema (zod), typed AppConfig, feature-flag & tenant-settings interfaces
   database/            pool + TLS + timeouts, migrator, migrations/, seeds/, transaction helper, CLIs
   modules/             feature-module boundary (empty) + AppModule contract + README
@@ -83,8 +83,8 @@ src/
   integrations/        provider ports (email, sms, storage, payments, identity), mocks, HTTP client, webhooks
   observability/       logger, request context, audit, health registry, metrics contract
   routes/              /health/*, /api/v1 registration, OpenAPI
-  types/               Fastify type augmentation
-tests/                 unit/, integration/ (app.inject + real PostgreSQL), helpers/
+  types/               Express Request type augmentation
+tests/                 unit/, integration/ (loopback inject + real PostgreSQL), helpers/
 templates/module/      module scaffold used by `npm run module:new`
 docs/                  architecture and standards
 ```

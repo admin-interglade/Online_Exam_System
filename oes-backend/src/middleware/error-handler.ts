@@ -1,8 +1,4 @@
-import type { FastifyError, FastifyInstance } from 'fastify';
-import {
-  hasZodFastifySchemaValidationErrors,
-  isResponseSerializationError,
-} from 'fastify-type-provider-zod';
+import type { ErrorRequestHandler, RequestHandler } from 'express';
 
 import {
   AppError,
@@ -47,8 +43,12 @@ function body(
   };
 }
 
-function isFastifyError(error: unknown): error is FastifyError {
-  return error instanceof Error && typeof (error as Partial<FastifyError>).statusCode === 'number';
+/** Errors from Express itself and body-parser (malformed JSON, body too large) carry a status. */
+function httpErrorStatus(error: unknown): number | undefined {
+  if (!(error instanceof Error)) return undefined;
+  const { status, statusCode } = error as { status?: unknown; statusCode?: unknown };
+  if (typeof statusCode === 'number') return statusCode;
+  return typeof status === 'number' ? status : undefined;
 }
 
 /**
@@ -65,22 +65,6 @@ export function toErrorResponse(error: unknown, correlationId: string): ErrorRes
     };
   }
 
-  if (hasZodFastifySchemaValidationErrors(error)) {
-    const context = (error as { validationContext?: string }).validationContext;
-    const details = error.validation.map((issue): ErrorDetail => {
-      const path = issue.instancePath.replace(/^\//, '').replaceAll('/', '.');
-      const field = [context, path].filter((part) => part !== undefined && part !== '').join('.');
-      return field === ''
-        ? { issue: issue.message ?? 'Invalid value' }
-        : { field, issue: issue.message ?? 'Invalid value' };
-    });
-    return {
-      statusCode: 400,
-      body: body('VALIDATION_FAILED', DEFAULT_MESSAGES.VALIDATION_FAILED, correlationId, details),
-      headers: {},
-    };
-  }
-
   if (isProviderError(error)) {
     const code: ErrorCode =
       error.kind === 'not_configured' ? 'SERVICE_UNAVAILABLE' : 'UPSTREAM_ERROR';
@@ -91,8 +75,8 @@ export function toErrorResponse(error: unknown, correlationId: string): ErrorRes
     };
   }
 
-  if (!isResponseSerializationError(error) && isFastifyError(error)) {
-    const status = error.statusCode ?? 500;
+  const status = httpErrorStatus(error);
+  if (status !== undefined) {
     if (status >= 400 && status < 500) {
       const code = CODE_BY_STATUS[status] ?? 'BAD_REQUEST';
       return {
@@ -117,23 +101,28 @@ export function toErrorResponse(error: unknown, correlationId: string): ErrorRes
   };
 }
 
-export function registerErrorHandling(app: FastifyInstance): void {
-  app.setErrorHandler((error, request, reply) => {
-    const response = toErrorResponse(error, request.id);
-    if (response.statusCode >= 500) {
-      // Full diagnostics (stack, cause chain) go to protected logs only.
-      request.log.error({ err: error }, 'request failed');
-    } else {
-      request.log.info(
-        { code: response.body.error.code, statusCode: response.statusCode },
-        'request rejected',
-      );
-    }
-    return reply.code(response.statusCode).headers(response.headers).send(response.body);
-  });
+/** Final error middleware: every failure leaves through here as the standard envelope. */
+export const errorHandler: ErrorRequestHandler = (error: unknown, request, response, next) => {
+  if (response.headersSent) {
+    // Too late to send an envelope; let Express abort the connection.
+    next(error);
+    return;
+  }
+  const result = toErrorResponse(error, request.id);
+  if (result.statusCode >= 500) {
+    // Full diagnostics (stack, cause chain) go to protected logs only.
+    request.log.error({ err: error }, 'request failed');
+  } else {
+    request.log.info(
+      { code: result.body.error.code, statusCode: result.statusCode },
+      'request rejected',
+    );
+  }
+  response.status(result.statusCode).set(result.headers).json(result.body);
+};
 
-  app.setNotFoundHandler((request, reply) => {
-    const response = toErrorResponse(new AppError('NOT_FOUND'), request.id);
-    return reply.code(404).send(response.body);
-  });
-}
+/** Runs after every router: nothing matched. */
+export const notFoundHandler: RequestHandler = (request, response) => {
+  const result = toErrorResponse(new AppError('NOT_FOUND'), request.id);
+  response.status(404).json(result.body);
+};

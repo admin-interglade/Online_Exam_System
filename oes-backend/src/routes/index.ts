@@ -1,5 +1,5 @@
-import type { FastifyInstance } from 'fastify';
-
+import type { AppDependencies } from '../app.js';
+import type { ApiRouter } from '../common/http/api-router.js';
 import type { AppConfig } from '../config/index.js';
 import { appModules } from '../modules/index.js';
 
@@ -11,15 +11,14 @@ export const API_VERSION = 'v1';
  * Route registration. Business endpoints live under `<API_PREFIX>/v1/<module-prefix>`, e.g.
  * `/api/v1/schools`. A breaking change ships as `/api/v2` next to v1, never in place.
  */
-export async function registerRoutes(app: FastifyInstance, config: AppConfig): Promise<void> {
-  await app.register(healthRoutes);
+export function registerRoutes(api: ApiRouter, config: AppConfig, deps: AppDependencies): void {
+  healthRoutes(api, deps);
 
-  await app.register(
-    async (api) => {
-      for (const module of appModules) {
-        await api.register(module.routes, { prefix: module.prefix });
-      }
-    },
-    { prefix: `${config.server.apiPrefix}/${API_VERSION}` },
-  );
+  api.mount(`${config.server.apiPrefix}/${API_VERSION}` as `/${string}`, (v1) => {
+    for (const module of appModules) {
+      v1.mount(module.prefix, (moduleApi) => {
+        module.routes(moduleApi, deps);
+      });
+    }
+  });
 }

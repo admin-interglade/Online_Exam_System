@@ -7,7 +7,7 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { buildTestApp } from '../tests/helpers/test-app.js';
 
 const { app } = await buildTestApp({ env: { OPENAPI_ENABLED: 'true' } });
-const spec = app.swagger();
+const spec = app.openApiDocument();
 await mkdir('dist', { recursive: true });
 await writeFile('dist/openapi.json', `${JSON.stringify(spec, null, 2)}\n`);
 await app.close();

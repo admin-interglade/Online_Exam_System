@@ -1,5 +1,7 @@
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
+
+import type { AppDependencies } from '../app.js';
+import type { ApiRouter } from '../common/http/api-router.js';
 
 const liveSchema = z.object({ status: z.literal('ok') });
 const readySchema = z.object({
@@ -11,34 +13,29 @@ const readySchema = z.object({
 
 /**
  * Operational endpoints, unversioned and outside the API prefix. They are public, return
- * no sensitive detail, and are exempt from rate limiting so probes never get throttled.
+ * no sensitive detail, and are exempt from rate limiting (see middleware/security.ts) so
+ * probes never get throttled.
  */
-export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
-  app.get(
+export function healthRoutes(api: ApiRouter, deps: AppDependencies): void {
+  api.get(
     '/health/live',
-    {
-      config: { rateLimit: false },
-      schema: { tags: ['health'], summary: 'Liveness probe', response: { 200: liveSchema } },
-    },
+    { schema: { tags: ['health'], summary: 'Liveness probe', response: { 200: liveSchema } } },
     () => ({ status: 'ok' as const }),
   );
 
-  app.get(
+  api.get(
     '/health/ready',
     {
-      config: { rateLimit: false },
       schema: {
         tags: ['health'],
         summary: 'Readiness probe (dependencies reachable)',
         response: { 200: readySchema, 503: readySchema },
       },
     },
-    async (_request, reply) => {
-      const report = await app.deps.health.readiness();
-      return reply.code(report.status === 'unavailable' ? 503 : 200).send({
-        status: report.status,
-        checks: [...report.checks],
-      });
+    async (_request, response) => {
+      const report = await deps.health.readiness();
+      response.status(report.status === 'unavailable' ? 503 : 200);
+      return { status: report.status, checks: [...report.checks] };
     },
   );
-};
+}

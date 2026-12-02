@@ -53,13 +53,15 @@ Rules:
 
 ## Request lifecycle
 
-1. `genReqId` accepts a safe `X-Request-Id` or mints a UUID; it is echoed on the response and
-   bound to an `AsyncLocalStorage` context (`observability/request-context.ts`).
-2. Security hooks: HTTPS enforcement → helmet headers → CORS → origin check for cookie-bearing
+1. `requestIdentity` accepts a safe `X-Request-Id` or mints a UUID and echoes it on the
+   response; after body parsing, `requestContext` binds it to an `AsyncLocalStorage` context
+   (`observability/request-context.ts`).
+2. Security middleware: HTTPS enforcement → helmet headers → CORS → origin check for cookie-bearing
    writes → rate limit.
-3. Route schema validation (zod). Invalid input never reaches a handler.
+3. JSON body parsing (`BODY_LIMIT_BYTES`), then route schema validation (zod, in
+   `common/http/api-router.ts`). Invalid input never reaches a guard or handler.
 4. Guards (`requireAuth`, `requireAccess`) resolve the principal via `SessionResolver`.
 5. Handler → service → repository. Services enforce tenant scope and ownership.
-6. Response serialized and validated against the response schema (no accidental field leaks).
+6. Response validated and stripped against the response schema (no accidental field leaks).
 7. Any thrown error becomes the standard error envelope (`middleware/error-handler.ts`).
 8. `request completed` log line with status and `responseTime`.

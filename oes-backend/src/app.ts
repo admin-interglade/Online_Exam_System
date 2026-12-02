@@ -2,30 +2,27 @@ import { readFileSync } from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
 
-import Fastify, { LogController } from 'fastify';
-import {
-  serializerCompiler,
-  validatorCompiler,
-  type ZodTypeProvider,
-} from 'fastify-type-provider-zod';
+import express, { type Express } from 'express';
 import type { Kysely } from 'kysely';
 import type { Logger } from 'pino';
 
+import { AppError } from './common/errors/app-error.js';
+import { ApiRouter, type RouteRecord } from './common/http/api-router.js';
 import type { SessionResolver } from './common/security/session.js';
 import type { AppConfig } from './config/index.js';
 import type { FeatureFlagProvider, TenantSettingsProvider } from './config/settings.js';
 import type { Database } from './database/schema.js';
 import type { Integrations } from './integrations/index.js';
-import { registerErrorHandling } from './middleware/error-handler.js';
-import { generateRequestId, registerRequestContext } from './middleware/request-context.js';
+import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
+import { requestContext, requestIdentity } from './middleware/request-context.js';
 import { registerSecurity } from './middleware/security.js';
 import type { Auditor } from './observability/audit/audit-service.js';
 import type { HealthRegistry } from './observability/health.js';
 import type { MetricsRecorder } from './observability/metrics.js';
 import { registerRoutes } from './routes/index.js';
-import { registerOpenApi } from './routes/openapi.js';
+import { buildOpenApiDocument, type OpenApiDocument, registerOpenApi } from './routes/openapi.js';
 
-import './types/fastify.js';
+import './types/express.js';
 
 /** Everything the HTTP layer needs. Built in `server.ts` (or by tests) and injected here. */
 export interface AppDependencies {
@@ -41,60 +38,111 @@ export interface AppDependencies {
   readonly health: HealthRegistry;
 }
 
-function createServerFactory(config: AppConfig) {
+export interface App {
+  readonly express: Express;
+  /** HTTP(S) server wrapping the Express app. Not listening until `listen()`. */
+  readonly server: http.Server;
+  readonly deps: AppDependencies;
+  /** Root router. Routes added here, even after build (tests do), run the full pipeline. */
+  readonly api: ApiRouter;
+  openApiDocument(): OpenApiDocument;
+  /** Registers cleanup that runs after the server stops accepting connections. */
+  onClose(hook: () => Promise<void>): void;
+  listen(options: { readonly host: string; readonly port: number }): Promise<void>;
+  /** Fails readiness, stops accepting requests, drains, then runs `onClose` hooks. Idempotent. */
+  close(): Promise<void>;
+}
+
+function createServer(config: AppConfig, handler: http.RequestListener): http.Server {
   const { tls } = config.server;
-  return (handler: http.RequestListener): http.Server => {
-    if (!tls) return http.createServer(handler);
-    return https.createServer(
-      { cert: readFileSync(tls.certFile), key: readFileSync(tls.keyFile), minVersion: 'TLSv1.2' },
-      handler,
-    );
+  const server = tls
+    ? https.createServer(
+        { cert: readFileSync(tls.certFile), key: readFileSync(tls.keyFile), minVersion: 'TLSv1.2' },
+        handler,
+      )
+    : http.createServer(handler);
+  server.requestTimeout = config.server.requestTimeoutMs;
+  server.headersTimeout = Math.min(60_000, config.server.requestTimeoutMs);
+  server.keepAliveTimeout = config.server.keepAliveTimeoutMs;
+  server.timeout = config.server.requestTimeoutMs;
+  return server;
+}
+
+/** Builds a fully configured, not-yet-listening application. */
+export function buildApp(deps: AppDependencies): App {
+  const { config } = deps;
+  const routes: RouteRecord[] = [];
+  const api = new ApiRouter(routes);
+  const closeHooks: (() => Promise<void>)[] = [];
+  let closing = false;
+  let closed: Promise<void> | undefined;
+
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('etag', false);
+  // `simple` (node:querystring) never builds nested objects from `a[b]=c`.
+  app.set('query parser', 'simple');
+  // false, a hop count, or a list of proxy IPs/CIDRs. Drives `request.ip` and `request.protocol`.
+  app.set('trust proxy', config.server.trustProxy);
+
+  app.use(requestIdentity(deps));
+  app.use((_request, response, next) => {
+    if (!closing) {
+      next();
+      return;
+    }
+    response.setHeader('connection', 'close');
+    throw new AppError('SERVICE_UNAVAILABLE');
+  });
+  registerSecurity(app, config);
+  app.use(express.json({ limit: config.server.bodyLimitBytes }));
+  app.use(requestContext);
+
+  const openApiDocument = () => buildOpenApiDocument(routes, config);
+  registerOpenApi(app, config, openApiDocument);
+  registerRoutes(api, config, deps);
+  app.use(api.router);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  const server = createServer(config, app);
+
+  return {
+    express: app,
+    server,
+    deps,
+    api,
+    openApiDocument,
+    onClose(hook) {
+      closeHooks.push(hook);
+    },
+    listen({ host, port }) {
+      return new Promise((resolve, reject) => {
+        server.once('error', reject);
+        server.listen(port, host, () => {
+          server.off('error', reject);
+          resolve();
+        });
+      });
+    },
+    close() {
+      closed ??= (async () => {
+        // Fail readiness first, so load balancers stop routing before connections close.
+        deps.health.markShuttingDown();
+        closing = true;
+        if (server.listening) {
+          await new Promise<void>((resolve, reject) => {
+            server.close((error) => {
+              if (error) reject(error);
+              else resolve();
+            });
+            server.closeIdleConnections();
+          });
+        }
+        for (const hook of closeHooks) await hook();
+      })();
+      return closed;
+    },
   };
 }
-
-/** Builds a fully configured, not-yet-listening Fastify instance. */
-export async function buildApp(deps: AppDependencies) {
-  const { config } = deps;
-
-  const { trustProxy } = config.server;
-
-  const app = Fastify<http.Server>({
-    loggerInstance: deps.logger,
-    genReqId: generateRequestId,
-    logController: new LogController({ requestIdLogLabel: 'correlationId' }),
-    serverFactory: createServerFactory(config),
-    // A hop count becomes a function: Fastify's types only model the boolean/list forms.
-    trustProxy:
-      typeof trustProxy === 'number'
-        ? (_address: string, hop: number) => hop < trustProxy
-        : trustProxy,
-    bodyLimit: config.server.bodyLimitBytes,
-    requestTimeout: config.server.requestTimeoutMs,
-    keepAliveTimeout: config.server.keepAliveTimeoutMs,
-    connectionTimeout: config.server.requestTimeoutMs,
-    forceCloseConnections: 'idle',
-    return503OnClosing: true,
-    routerOptions: { ignoreTrailingSlash: true, maxParamLength: 200 },
-  }).withTypeProvider<ZodTypeProvider>();
-
-  app.setValidatorCompiler(validatorCompiler);
-  app.setSerializerCompiler(serializerCompiler);
-
-  app.decorate('deps', deps);
-  app.decorateRequest('principal', null);
-
-  registerRequestContext(app);
-  registerErrorHandling(app);
-  await registerSecurity(app, config);
-  await registerOpenApi(app, config);
-  await registerRoutes(app, config);
-
-  // Fail readiness first, so load balancers stop routing before connections close.
-  app.addHook('preClose', async () => {
-    deps.health.markShuttingDown();
-  });
-
-  return app;
-}
-
-export type App = Awaited<ReturnType<typeof buildApp>>;

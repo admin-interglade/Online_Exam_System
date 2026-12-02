@@ -35,7 +35,7 @@ export default tseslint.config(
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_', destructuredArrayIgnorePattern: '^_' },
       ],
       // Logs go through pino so they stay structured and redacted.
-      // Fastify treats `async` hooks/plugins as "no done callback"; they need not await.
+      // Express 5 awaits async middleware/handlers for error handling; they need not await.
       '@typescript-eslint/require-await': 'off',
       'no-console': 'error',
       'no-restricted-imports': [

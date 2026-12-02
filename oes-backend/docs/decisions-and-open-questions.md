@@ -7,20 +7,20 @@ Status: **proposed, pending approval** by the architecture/tech lead.
 No backend stack was pre-approved, so these are recommendations, chosen to match the
 frontend's conventions (TypeScript 6 strict, ESLint 9 strictTypeChecked, Prettier, Vitest).
 
-| Concern             | Choice                                        | Why                                                                                                      |
-| ------------------- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Runtime / language  | Node.js 22 LTS, TypeScript 6 (strict, ESM)    | One language across frontend and backend; shared conventions and hiring pool                             |
-| Framework           | Fastify 5                                     | Schema-first validation and serialization, encapsulated plugins, fast, first-party security plugins      |
-| Database            | PostgreSQL 17                                 | Relational integrity for exams/results, transactions, RLS for tenant isolation, mature managed offerings |
-| Data access         | Kysely + `pg`                                 | Type-safe SQL builder (parameterized), built-in migrator, no ORM magic hiding query cost                 |
-| Validation / config | zod 4 (+ fastify-type-provider-zod)           | One schema for validation, types and OpenAPI; also validates env                                         |
-| Logging             | pino (Fastify native)                         | Structured JSON, low overhead, built-in redaction                                                        |
-| HTTP client         | Native `fetch` (undici) wrapper               | No dependency; TLS verification by default; timeouts, retries, error normalization added in one place    |
-| API docs            | @fastify/swagger + swagger-ui (OpenAPI 3.1)   | Generated from route schemas, so it cannot drift                                                         |
-| Security            | @fastify/helmet, cors, rate-limit, cookie     | Maintained by the Fastify team                                                                           |
-| Password hashing    | Node `crypto.scrypt` (OWASP params)           | No native dependency; swap to Argon2id if preferred (interface ready)                                    |
-| Testing             | Vitest + `app.inject` + real PostgreSQL in CI | Same runner as the frontend; fast HTTP tests without sockets                                             |
-| Shutdown            | close-with-grace                              | Small, handles signals and fatal errors uniformly                                                        |
+| Concern             | Choice                                          | Why                                                                                                      |
+| ------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Runtime / language  | Node.js 22 LTS, TypeScript 6 (strict, ESM)      | One language across frontend and backend; shared conventions and hiring pool                             |
+| Framework           | Express 5                                       | Most widely known Node framework, large middleware ecosystem, native async error handling                |
+| Database            | PostgreSQL 17                                   | Relational integrity for exams/results, transactions, RLS for tenant isolation, mature managed offerings |
+| Data access         | Kysely + `pg`                                   | Type-safe SQL builder (parameterized), built-in migrator, no ORM magic hiding query cost                 |
+| Validation / config | zod 4 (+ in-house `ApiRouter`)                  | One schema for validation, types and OpenAPI; also validates env                                         |
+| Logging             | pino (per-request child logger)                 | Structured JSON, low overhead, built-in redaction                                                        |
+| HTTP client         | Native `fetch` (undici) wrapper                 | No dependency; TLS verification by default; timeouts, retries, error normalization added in one place    |
+| API docs            | zod `toJSONSchema` + swagger-ui-express (3.1)   | Generated from route schemas, so it cannot drift                                                         |
+| Security            | helmet, cors, express-rate-limit, cookie-parser | De-facto standard Express security middleware, widely maintained                                         |
+| Password hashing    | Node `crypto.scrypt` (OWASP params)             | No native dependency; swap to Argon2id if preferred (interface ready)                                    |
+| Testing             | Vitest + loopback `inject` + real PostgreSQL    | Same runner as the frontend; real HTTP against an ephemeral port                                         |
+| Shutdown            | close-with-grace                                | Small, handles signals and fatal errors uniformly                                                        |
 
 Runtime dependencies: 13. Dev dependencies: 14.
 

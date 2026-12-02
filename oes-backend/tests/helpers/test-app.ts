@@ -1,3 +1,6 @@
+import http from 'node:http';
+import type { AddressInfo } from 'node:net';
+
 import { pino } from 'pino';
 
 import { type App, buildApp } from '../../src/app.js';
@@ -30,12 +33,69 @@ export function testConfig(overrides: Readonly<Record<string, string>> = {}): Ap
   return loadConfig({ ...TEST_ENV, ...overrides }, '0.0.0-test');
 }
 
+export interface InjectOptions {
+  readonly method: string;
+  readonly url: string;
+  readonly headers?: Readonly<Record<string, string>>;
+  /** Objects are sent as JSON; strings are sent as-is. */
+  readonly payload?: unknown;
+}
+
+export interface InjectResponse {
+  readonly statusCode: number;
+  readonly headers: http.IncomingHttpHeaders;
+  readonly body: string;
+  /** Parses the body; `T` is an unchecked assertion for test readability. */
+  // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+  json<T = unknown>(): T;
+}
+
+export interface TestApp extends App {
+  /** Sends a real HTTP request to the app over loopback (127.0.0.1). */
+  inject(options: InjectOptions): Promise<InjectResponse>;
+}
+
 export interface TestAppOptions {
   readonly env?: Readonly<Record<string, string>>;
   readonly sessionResolver?: SessionResolver;
   readonly healthChecks?: readonly HealthCheck[];
-  /** Registers extra routes (e.g. a probe route) before the app is sealed. */
+  /** Registers extra routes (e.g. a probe route) on the root router. */
   readonly routes?: (app: App) => void;
+}
+
+function request(port: number, options: InjectOptions): Promise<InjectResponse> {
+  const headers: Record<string, string> = { ...options.headers };
+  let body: string | undefined;
+  if (typeof options.payload === 'string') {
+    body = options.payload;
+  } else if (options.payload !== undefined) {
+    body = JSON.stringify(options.payload);
+    headers['content-type'] ??= 'application/json';
+  }
+  if (body !== undefined) headers['content-length'] = String(Buffer.byteLength(body));
+
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      { host: '127.0.0.1', port, method: options.method, path: options.url, headers, agent: false },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('error', reject);
+        res.on('end', () => {
+          const text = Buffer.concat(chunks).toString('utf8');
+          resolve({
+            statusCode: res.statusCode ?? 0,
+            headers: res.headers,
+            body: text,
+            // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
+            json: <T>() => JSON.parse(text) as T,
+          });
+        });
+      },
+    );
+    req.on('error', reject);
+    req.end(body);
+  });
 }
 
 export async function buildTestApp(options: TestAppOptions = {}) {
@@ -50,7 +110,7 @@ export async function buildTestApp(options: TestAppOptions = {}) {
     health.register(check);
   }
 
-  const app = await buildApp({
+  const app = buildApp({
     config,
     logger,
     db: database.db,
@@ -63,9 +123,17 @@ export async function buildTestApp(options: TestAppOptions = {}) {
     health,
   });
   options.routes?.(app);
-  app.addHook('onClose', async () => {
-    await database.db.destroy();
+  app.onClose(() => database.db.destroy());
+
+  let port: number | undefined;
+  const testApp: TestApp = Object.assign(app, {
+    async inject(injectOptions: InjectOptions) {
+      if (port === undefined) {
+        await app.listen({ host: '127.0.0.1', port: 0 });
+        port = (app.server.address() as AddressInfo).port;
+      }
+      return request(port, injectOptions);
+    },
   });
-  await app.ready();
-  return { app, config, auditSink };
+  return { app: testApp, config, auditSink };
 }

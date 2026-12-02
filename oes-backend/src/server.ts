@@ -33,7 +33,7 @@ async function main(): Promise<void> {
   });
   health.register({ name: 'database', critical: true, check: () => database.ping() });
 
-  const app = await buildApp({
+  const app = buildApp({
     config,
     logger,
     db: database.db,
@@ -45,9 +45,7 @@ async function main(): Promise<void> {
     metrics: new NoopMetricsRecorder(),
     health,
   });
-  app.addHook('onClose', async () => {
-    await database.close();
-  });
+  app.onClose(() => database.close());
 
   closeWithGrace({ delay: config.server.shutdownGraceMs, logger }, async ({ signal, err }) => {
     if (err) logger.fatal({ err }, 'fatal error, shutting down');

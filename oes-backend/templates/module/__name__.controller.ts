@@ -1,5 +1,5 @@
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-
+import type { AppDependencies } from '../../app.js';
+import type { ApiRouter } from '../../common/http/api-router.js';
 import {
   dataResponseSchema,
   ok,
@@ -21,19 +21,19 @@ import { __Name__Service } from './__name__.service.js';
  * HTTP layer: routes, schemas, guards, and the request → service → response mapping.
  * No business logic and no database access here.
  */
-export const __nameCamel__Controller: FastifyPluginAsyncZod = async (app) => {
-  const service = new __Name__Service({ db: app.deps.db, audit: app.deps.audit });
+export function __nameCamel__Controller(api: ApiRouter, deps: AppDependencies): void {
+  const service = new __Name__Service({ db: deps.db, audit: deps.audit });
   const tags = ['__name__'];
   const security = [{ sessionCookie: [] }];
 
-  app.get(
+  api.get(
     '/',
     {
       preHandler: requireAccess({ allPermissions: [__Name__Permissions.READ] }),
       schema: {
         tags,
         security,
-        querystring: list__Name__QuerySchema,
+        query: list__Name__QuerySchema,
         response: { 200: paginatedResponseSchema(__nameCamel__Schema), ...standardErrorResponses },
       },
     },
@@ -43,7 +43,7 @@ export const __nameCamel__Controller: FastifyPluginAsyncZod = async (app) => {
     },
   );
 
-  app.get(
+  api.get(
     '/:id',
     {
       preHandler: requireAccess({ allPermissions: [__Name__Permissions.READ] }),
@@ -57,7 +57,7 @@ export const __nameCamel__Controller: FastifyPluginAsyncZod = async (app) => {
     async (request) => ok(await service.get(await authenticate(request), request.params.id)),
   );
 
-  app.post(
+  api.post(
     '/',
     {
       preHandler: requireAccess({ allPermissions: [__Name__Permissions.CREATE] }),
@@ -68,9 +68,10 @@ export const __nameCamel__Controller: FastifyPluginAsyncZod = async (app) => {
         response: { 201: dataResponseSchema(__nameCamel__Schema), ...standardErrorResponses },
       },
     },
-    async (request, reply) => {
+    async (request, response) => {
       const created = await service.create(await authenticate(request), request.body);
-      return reply.code(201).send(ok(created));
+      response.status(201);
+      return ok(created);
     },
   );
-};
+}

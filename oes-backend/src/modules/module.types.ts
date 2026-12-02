@@ -1,4 +1,5 @@
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import type { AppDependencies } from '../app.js';
+import type { ApiRouter } from '../common/http/api-router.js';
 
 /**
  * A feature module's public surface. A module is registered by adding it to `appModules`
@@ -9,5 +10,6 @@ export interface AppModule {
   readonly name: string;
   /** Route prefix under `/api/v1`, e.g. `/schools`. */
   readonly prefix: `/${string}`;
-  readonly routes: FastifyPluginAsyncZod;
+  /** Declares the module's routes on a router already mounted at its prefix. */
+  readonly routes: (api: ApiRouter, deps: AppDependencies) => void;
 }

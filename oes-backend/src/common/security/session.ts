@@ -1,4 +1,4 @@
-import type { FastifyRequest } from 'fastify';
+import type { Request } from 'express';
 
 import type { AppConfig } from '../../config/index.js';
 
@@ -17,9 +17,18 @@ import type { Principal } from './principal.js';
  * - Rotation: issue a new token on login and on privilege change (prevents session fixation).
  */
 
+/**
+ * The parts of a request that authentication reads. Every route's request satisfies it,
+ * whatever its validated params/query/body types are.
+ */
+export type RequestLike = Pick<
+  Request,
+  'headers' | 'cookies' | 'signedCookies' | 'ip' | 'log' | 'deps' | 'principal'
+>;
+
 /** Resolves the caller for a request, or `null` when there is no valid session. */
 export interface SessionResolver {
-  resolve(request: FastifyRequest): Promise<Principal | null>;
+  resolve(request: RequestLike): Promise<Principal | null>;
 }
 
 export interface SessionRecord {
@@ -48,13 +57,14 @@ export class NoSessionResolver implements SessionResolver {
   }
 }
 
-/** Session cookie attributes. Pass to `reply.setCookie(name, token, options)`. */
+/** Session cookie attributes. Pass to `response.cookie(name, token, options)`. */
 export function sessionCookieOptions(config: AppConfig) {
   return {
     httpOnly: true,
     secure: config.server.requireHttps,
     sameSite: 'lax' as const,
     path: '/',
-    maxAge: config.security.session.ttlMinutes * 60,
+    // Express takes milliseconds here (Set-Cookie Max-Age is still emitted in seconds).
+    maxAge: config.security.session.ttlMinutes * 60_000,
   };
 }

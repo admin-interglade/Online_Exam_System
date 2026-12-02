@@ -3,8 +3,8 @@ import { z, type ZodType } from 'zod';
 import { AppError, type ErrorDetail } from '../errors/app-error.js';
 
 /**
- * Shared validation building blocks. Every route declares zod schemas for params, query,
- * headers and body, and Fastify rejects anything that doesn't match before the handler runs.
+ * Shared validation building blocks. Every route declares zod schemas for params, query and
+ * body, and `ApiRouter` rejects anything that doesn't match before the handler runs.
  * Prefer allowlists (enums, regexes, max lengths) over blocklists.
  */
 

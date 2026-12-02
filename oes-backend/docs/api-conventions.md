@@ -52,8 +52,8 @@ Clients branch on `error.code`, show their own copy (the frontend does), and quo
 
 ## Validation
 
-Every route declares zod schemas for `params`, `querystring`, `headers`, `body` and
-`response`. Use `z.strictObject` for bodies (unknown fields rejected, which blocks mass
+Every route is declared through `ApiRouter` (`common/http/api-router.ts`) with zod schemas
+for `params`, `query`, `body` and `response`. Use `z.strictObject` for bodies (unknown fields rejected, which blocks mass
 assignment), bound every string (`text(max)`), and prefer enums and UUIDs. Response schemas
 strip anything not declared, so internal columns cannot leak.
 
@@ -80,7 +80,7 @@ strip anything not declared, so internal columns cannot leak.
 
 ## OpenAPI
 
-Generated from route schemas (`@fastify/swagger` + `fastify-type-provider-zod`). Interactive UI
+Generated from route schemas (`routes/openapi.ts`, using zod's `z.toJSONSchema`). Swagger UI
 at `/docs`, JSON at `/docs/json` (disabled in production by default). `npm run openapi:export`
 writes `dist/openapi.json`, and CI uploads it as an artifact for contract review. Give shared
 DTO schemas an id with `.meta({ id: 'Name' })` so they appear as reusable components.
