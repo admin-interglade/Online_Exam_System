@@ -90,6 +90,7 @@
   --font-weight-bold: 700;
   --line-height-base: 1.5;
   --line-height-tight: 1.25;
+  --letter-spacing-otp: 0.3em;
 
   /* ---------- Spacing (4px base) ---------- */
   --space-1: 4px;
@@ -146,6 +147,8 @@
   --size-modal-lg: 800px;
   --size-content-max: 1280px;
   --size-auth-card: 420px;
+  --size-auth-card-wide: 760px;
+  --size-otp-input: 200px;
   --size-dropdown-max-height: 280px;
   --size-tooltip-max: 240px;
   --size-toast: 360px;

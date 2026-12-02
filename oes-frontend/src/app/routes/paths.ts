@@ -7,6 +7,8 @@ export const ROUTES = {
   HOME: '/',
   LOGIN: '/login',
   REGISTER: '/register',
+  /** Contact verification (OES-34); also where login sends unverified students (OES-35). */
+  REGISTER_VERIFY: '/register/verify',
   // Public information pages (OES-2). Content source pending approval (OES-30).
   ABOUT: '/about',
   EXAM_LEVELS: '/exam-levels',

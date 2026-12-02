@@ -1,6 +1,9 @@
 import { LayoutDashboard } from 'lucide-react';
 
+import { authenticationModule } from '@/features/authentication/routes';
+import { dashboardsModule } from '@/features/dashboards/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
+import { registrationModule } from '@/features/registration/routes';
 
 import { ROUTES } from './paths';
 import { type FeatureModule, type NavigationItem } from './route-handle';
@@ -11,7 +14,12 @@ import { type FeatureModule, type NavigationItem } from './route-handle';
  *   2. Import it here and append it to FEATURE_MODULES.
  * This is the only shared file a new feature needs to touch (plus the endpoint registry).
  */
-export const FEATURE_MODULES: readonly FeatureModule[] = [publicSiteModule];
+export const FEATURE_MODULES: readonly FeatureModule[] = [
+  publicSiteModule,
+  registrationModule,
+  authenticationModule,
+  dashboardsModule,
+];
 
 /** Shell-level navigation that exists independently of any feature. */
 const CORE_NAVIGATION: readonly NavigationItem[] = [

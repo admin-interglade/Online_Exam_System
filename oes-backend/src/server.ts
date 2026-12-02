@@ -1,11 +1,12 @@
 import closeWithGrace from 'close-with-grace';
 
 import { buildApp } from './app.js';
-import { NoSessionResolver } from './common/security/session.js';
+import { ScryptPasswordHasher } from './common/security/password.js';
 import { ConfigValidationError, loadConfig } from './config/index.js';
 import { EmptyTenantSettingsProvider, StaticFeatureFlagProvider } from './config/settings.js';
 import { createDatabase } from './database/client.js';
 import { createIntegrations } from './integrations/index.js';
+import { DbSessionResolver } from './modules/auth/index.js';
 import { AuditService, LogAuditSink } from './observability/audit/audit-service.js';
 import { HealthRegistry } from './observability/health.js';
 import { createLogger } from './observability/logger.js';
@@ -39,7 +40,8 @@ async function main(): Promise<void> {
     db: database.db,
     integrations: createIntegrations(config, logger),
     audit: new AuditService(new LogAuditSink(logger), config.audit.enabled),
-    sessionResolver: new NoSessionResolver(),
+    sessionResolver: new DbSessionResolver({ db: database.db, config }),
+    passwordHasher: new ScryptPasswordHasher(),
     featureFlags: new StaticFeatureFlagProvider(config.featureFlags),
     tenantSettings: new EmptyTenantSettingsProvider(),
     metrics: new NoopMetricsRecorder(),

@@ -39,6 +39,10 @@ export interface SessionRecord {
   readonly lastSeenAt: Date;
   readonly expiresAt: Date;
   readonly revokedAt: Date | null;
+  /** "Remember me" sessions use the extended TTL and idle timeout (OES-35). */
+  readonly rememberMe: boolean;
+  /** Idle timeout that applies to this session, fixed when it is created. */
+  readonly idleTimeoutMinutes: number;
 }
 
 /** Persistence contract for server-side sessions. */

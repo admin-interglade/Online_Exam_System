@@ -3,6 +3,7 @@ import swaggerUi from 'swagger-ui-express';
 import { z, type ZodType } from 'zod';
 
 import type { RouteRecord } from '../common/http/api-router.js';
+import { REGISTRATION_FLOW_COOKIE } from '../common/security/cookies.js';
 import type { AppConfig } from '../config/index.js';
 import { DOCS_PREFIX } from '../middleware/security.js';
 
@@ -118,6 +119,7 @@ export function buildOpenApiDocument(
       schemas: converter.components,
       securitySchemes: {
         sessionCookie: { type: 'apiKey', in: 'cookie', name: config.security.session.cookieName },
+        registrationFlowCookie: { type: 'apiKey', in: 'cookie', name: REGISTRATION_FLOW_COOKIE },
       },
     },
   };

@@ -5,6 +5,10 @@ export default defineConfig({
     environment: 'node',
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/setup.ts'],
+    // Database suites share one database (and one migrates down and up again), so they must
+    // not run concurrently. Without TEST_DATABASE_URL they are skipped and files run in parallel.
+    // eslint-disable-next-line no-restricted-properties -- test-runner config, not app config
+    fileParallelism: !process.env.TEST_DATABASE_URL,
     restoreMocks: true,
     coverage: {
       provider: 'v8',

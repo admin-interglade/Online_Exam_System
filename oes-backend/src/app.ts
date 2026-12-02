@@ -8,6 +8,7 @@ import type { Logger } from 'pino';
 
 import { AppError } from './common/errors/app-error.js';
 import { ApiRouter, type RouteRecord } from './common/http/api-router.js';
+import type { PasswordHasher } from './common/security/password.js';
 import type { SessionResolver } from './common/security/session.js';
 import type { AppConfig } from './config/index.js';
 import type { FeatureFlagProvider, TenantSettingsProvider } from './config/settings.js';
@@ -32,6 +33,7 @@ export interface AppDependencies {
   readonly integrations: Integrations;
   readonly audit: Auditor;
   readonly sessionResolver: SessionResolver;
+  readonly passwordHasher: PasswordHasher;
   readonly featureFlags: FeatureFlagProvider;
   readonly tenantSettings: TenantSettingsProvider;
   readonly metrics: MetricsRecorder;

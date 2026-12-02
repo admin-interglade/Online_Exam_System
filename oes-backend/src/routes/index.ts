@@ -3,6 +3,7 @@ import type { ApiRouter } from '../common/http/api-router.js';
 import type { AppConfig } from '../config/index.js';
 import { appModules } from '../modules/index.js';
 
+import { devOutboxRoutes } from './dev-outbox.routes.js';
 import { healthRoutes } from './health.routes.js';
 
 export const API_VERSION = 'v1';
@@ -13,6 +14,7 @@ export const API_VERSION = 'v1';
  */
 export function registerRoutes(api: ApiRouter, config: AppConfig, deps: AppDependencies): void {
   healthRoutes(api, deps);
+  if (config.env === 'local') devOutboxRoutes(api, deps);
 
   api.mount(`${config.server.apiPrefix}/${API_VERSION}` as `/${string}`, (v1) => {
     for (const module of appModules) {

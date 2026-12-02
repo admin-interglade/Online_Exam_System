@@ -8,15 +8,25 @@ import { type Role } from '@/constants/roles';
 export type Permission = string;
 
 /**
- * The signed-in user as the frontend models it. The mapping from the backend session
- * payload is PENDING BACKEND CONFIRMATION (see services/endpoints/auth-endpoints.ts).
- * This data drives UI only; the backend authorizes every request independently.
+ * The signed-in user as the frontend models it, parsed from the backend's session payload
+ * (`GET /auth/me`, `POST /auth/login`). This data drives UI only; the backend authorizes every
+ * request independently.
  */
 export interface SessionUser {
   id: string;
   displayName: string;
+  /** Server-assigned roles. Unknown role codes are dropped when parsing. */
   roles: Role[];
   permissions: Permission[];
+  /** Which dashboard the server says to open; null when no supported role was returned. */
+  dashboard: Role | null;
+}
+
+/** What the login form sends. The identifier is trimmed; the password never is. */
+export interface LoginRequest {
+  identifier: string;
+  password: string;
+  rememberMe: boolean;
 }
 
 /**

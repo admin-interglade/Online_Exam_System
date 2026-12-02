@@ -21,7 +21,7 @@ export default defineConfig({
     css: { modules: { classNameStrategy: 'non-scoped' } },
     // Tests never call a real backend; this only satisfies env validation at import time.
     env: {
-      VITE_API_BASE_URL: 'http://localhost/api',
+      VITE_API_BASE_URL: 'http://localhost/api/v1',
     },
   },
 });

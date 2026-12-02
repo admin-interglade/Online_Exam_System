@@ -18,13 +18,30 @@ modules (no exams, question banks, results, and so on).
   website (landing page, exam calendar, eligibility checker, contact / enquiry form).
 - **Backend (`oes-backend/`):** configuration, PostgreSQL connectivity and migrations, API,
   security, error, logging and audit standards, integration ports with mock adapters, health
-  checks, tests, and Docker setup. `src/modules/index.ts` registers **no modules**, so the only
-  live endpoints are `/health/live`, `/health/ready`, and the OpenAPI UI at `/docs`.
+  checks, tests, and Docker setup. Modules: `auth` (registration routes), plus service-only
+  `schools` and `student-categories` (no routes yet; Portal Admin management comes later).
 
-**The two halves are not connected yet.** The backend has no auth, session, or business endpoints,
-so nothing the frontend calls is served. The only frontend call with a specified contract is the
-public enquiry submission from OES-32 (`POST /contact-requests`), and no backend module implements
-it. See "Frontend and backend: gaps to close" below.
+**First connected feature: student self-registration (OES-33).** The backend `auth` module serves
+`GET /api/v1/auth/registration-options` and `POST /api/v1/auth/register`, and the frontend
+`registration` feature calls them from `/register`. Login and sessions do not exist yet, so a
+registered student cannot sign in. Everything else the frontend calls is still unserved; see
+"Frontend and backend: gaps to close" below.
+
+**Login (OES-35).** `POST /api/v1/auth/login` (email, mobile or username + password, optional
+"Remember me"), `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`. The session is an opaque token
+in the HttpOnly `oes_session` cookie, stored hashed in `auth_sessions`; every request re-reads
+roles and permissions from `user_roles` / `role_permissions`. The frontend's `/login` signs in and
+`/app/dashboard` opens the role's dashboard (`/app/student`, `/app/school-admin`,
+`/app/portal-admin`, `/app/organization-admin`). Admin accounts are created with
+`npm run auth:create-user` in `oes-backend` (there is no admin screen yet).
+
+**Contact verification (OES-34).** After registering, the student lands on `/register/verify` and
+verifies email and mobile with 6-digit codes (`send-otp`, `resend-otp`, `verify-otp`,
+`verification-status` under `/api/v1/auth`). These endpoints identify the student by the signed,
+HttpOnly `oes_registration` cookie set by `register`, never by an id in the request. Future login
+and payment routes must add the `requireVerifiedContacts` guard from `modules/auth`. Locally, the
+mock email/SMS adapters keep messages in memory: read the code at
+`http://localhost:8080/__dev/outbox` (only when `APP_ENV=local`).
 
 ## Repository layout
 
@@ -150,8 +167,8 @@ request → middleware (request context → HTTPS → headers → CORS → CSRF 
   through the `SessionResolver` interface. No session store or login flow is implemented yet.
 - **Tenancy:** one organization has many schools. Rows carry `organization_id` (and `school_id`).
   Services enforce tenant scope, and a cross-tenant read returns 404.
-- **Database:** one foundation migration exists (`202611280001_foundation_helpers.ts`). There are
-  no business tables.
+- **Database:** tables `schools`, `student_categories`, `users`, `student_profiles` (OES-33).
+  `npm run db:seed` adds fictional demo schools and categories for local/development only.
 
 ## Frontend rules that matter most
 
@@ -227,18 +244,20 @@ Both sides now agree on these points, though the backend's choices still await a
 - Local origins are `http://localhost:5173` (frontend) and `http://localhost:8080/api` (API base),
   with `CORS_ALLOWED_ORIGINS=http://localhost:5173`.
 
+Resolved by OES-33:
+
+- **API version prefix.** `VITE_API_BASE_URL` now includes the version
+  (`http://localhost:8080/api/v1`); frontend endpoint paths are relative to it.
+- **Response shapes.** Frontend services unwrap `{ data }`, and `normalizeApiError` reads the error
+  envelope's `code` and field-level `details` into `ApiError.code` / `ApiError.fieldErrors`.
+- **Backend config for registration:** `AUTH_REGISTRATION_ORGANIZATION_ID` (registration returns
+  503 while unset), `AUTH_REGISTER_RATE_LIMIT_MAX`, `AUTH_REGISTER_RATE_LIMIT_WINDOW_MS`.
+
 These are still open:
 
-- **API version prefix.** The backend serves business routes under `/api/v1`. The frontend's
-  `VITE_API_BASE_URL` defaults to `http://localhost:8080/api` and its one wired path is
-  `/contact-requests`, so it would call `/api/contact-requests`. One side has to change before any
-  endpoint can work.
-- **No endpoints exist.** Session, login, logout, and refresh are not built, so the frontend's auth
-  endpoints stay `null` and every user is treated as signed out. The public-site endpoints
-  (registration fee, categories, exam schedules, eligibility) are also `null`, and
-  `POST /contact-requests` has no backend module.
-- **Response shapes.** The backend's envelopes and pagination are now defined (see above). Check
-  that the frontend's API layer parses them before wiring the first real endpoint.
+- **Public-site endpoints.** Registration fee, categories, exam schedules and eligibility are still
+  `null`, and `POST /contact-requests` has no backend module. (Login, session and logout now
+  exist; see OES-35 above.)
 - **CAPTCHA.** The enquiry form sends a CAPTCHA token (`VITE_CAPTCHA_PROVIDER`,
   `VITE_CAPTCHA_SITE_KEY`). The backend has no verification adapter or secret-key variable yet.
 - **Backend decisions awaiting approval** (12 in `decisions-and-open-questions.md`), including the

@@ -57,3 +57,34 @@ describe('normalizeApiError', () => {
     expect(normalizeApiError(httpError(404)).requestLabel).toBe('GET /things');
   });
 });
+
+describe('backend error envelope', () => {
+  it('reads the error code and field errors without the location prefix', () => {
+    const error = normalizeApiError(
+      httpError(409, {
+        error: {
+          code: 'CONFLICT',
+          message: 'An account with these details already exists.',
+          correlationId: 'abc',
+          details: [
+            { field: 'body.email', issue: 'Already registered.' },
+            { field: 'query.page', issue: 'Too large.' },
+            { issue: 'No field.' },
+          ],
+        },
+      }),
+    );
+    expect(error.code).toBe('CONFLICT');
+    expect(error.fieldErrors).toEqual([
+      { field: 'email', issue: 'Already registered.' },
+      { field: 'page', issue: 'Too large.' },
+    ]);
+    expect(error.userMessage).toBe(API_ERROR_MESSAGES.conflict);
+  });
+
+  it('ignores bodies in any other shape', () => {
+    const error = normalizeApiError(httpError(400, { message: 'Bad', details: 'x' }));
+    expect(error.code).toBeUndefined();
+    expect(error.fieldErrors).toEqual([]);
+  });
+});

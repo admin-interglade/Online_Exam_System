@@ -129,6 +129,47 @@ export const envSchema = z
     // Feature flags enabled for the whole deployment (comma-separated keys).
     FEATURE_FLAGS: csvList,
 
+    // Auth module: public student self-registration (OES-33).
+    // Organization that self-registered students join. Registration is closed while unset.
+    AUTH_REGISTRATION_ORGANIZATION_ID: z.uuid().optional(),
+    // Stricter per-IP limit for POST /auth/register (a school lab may share one IP).
+    AUTH_REGISTER_RATE_LIMIT_MAX: int(20, 1, 10_000),
+    AUTH_REGISTER_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
+    // How long the registration-flow cookie (set by POST /auth/register) stays valid.
+    AUTH_REGISTRATION_FLOW_TTL_MINUTES: int(120, 5, 10_080),
+
+    // Auth module: contact verification by OTP (OES-34). Defaults; an organization's
+    // `auth.otp` tenant setting overrides them.
+    AUTH_OTP_REQUIRED_CHANNELS: z
+      .string()
+      .default('email,mobile')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((item) => item.trim().toLowerCase())
+          .filter((item) => item.length > 0),
+      )
+      .pipe(z.array(z.enum(['email', 'mobile'])).min(1)),
+    AUTH_OTP_TTL_SECONDS: int(600, 60, 3_600),
+    AUTH_OTP_MAX_ATTEMPTS: int(3, 1, 10),
+    AUTH_OTP_MAX_RESENDS: int(3, 0, 10),
+    AUTH_OTP_RESEND_COOLDOWN_SECONDS: int(60, 0, 3_600),
+    // Per-IP limit for each of send-otp, resend-otp and verify-otp.
+    AUTH_OTP_RATE_LIMIT_MAX: int(20, 1, 10_000),
+    AUTH_OTP_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
+
+    // Auth module: login (OES-35). Standard sessions use SESSION_TTL_MINUTES and
+    // SESSION_IDLE_TIMEOUT_MINUTES; "Remember me" sessions use these.
+    AUTH_REMEMBER_ME_TTL_MINUTES: int(43_200, 60, 525_600),
+    AUTH_REMEMBER_ME_IDLE_TIMEOUT_MINUTES: int(10_080, 5, 525_600),
+    // Lockout: this many consecutive failures within the reset window lock the account.
+    AUTH_LOCKOUT_MAX_ATTEMPTS: int(5, 1, 100),
+    AUTH_LOCKOUT_DURATION_MINUTES: int(15, 1, 10_080),
+    AUTH_LOCKOUT_RESET_WINDOW_MINUTES: int(15, 1, 10_080),
+    // Per-IP limit for POST /auth/login (schools may share one IP).
+    AUTH_LOGIN_RATE_LIMIT_MAX: int(20, 1, 10_000),
+    AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
+
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   })

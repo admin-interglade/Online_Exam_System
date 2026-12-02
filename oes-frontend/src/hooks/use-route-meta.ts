@@ -14,6 +14,8 @@ export interface RouteMeta {
   title: string | undefined;
   /** True when the deepest route that sets `fullBleed` asks for a full-width page. */
   fullBleed: boolean;
+  /** True when the deepest route that sets `wideCard` asks for the wide auth card. */
+  wideCard: boolean;
 }
 
 export function useRouteMeta(): RouteMeta {
@@ -23,13 +25,15 @@ export function useRouteMeta(): RouteMeta {
     const breadcrumbs: BreadcrumbItem[] = [];
     let title: string | undefined;
     let fullBleed = false;
+    let wideCard = false;
     for (const match of matches) {
       const handle = getRouteHandle(match);
       if (handle?.breadcrumb) breadcrumbs.push({ label: handle.breadcrumb, to: match.pathname });
       if (handle?.title) title = handle.title;
       if (handle?.fullBleed !== undefined) fullBleed = handle.fullBleed;
+      if (handle?.wideCard !== undefined) wideCard = handle.wideCard;
     }
-    return { breadcrumbs, title, fullBleed };
+    return { breadcrumbs, title, fullBleed, wideCard };
   }, [matches]);
 
   useEffect(() => {

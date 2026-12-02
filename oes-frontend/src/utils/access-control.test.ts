@@ -8,6 +8,7 @@ const user: SessionUser = {
   displayName: 'Test',
   roles: [ROLES.SCHOOL_ADMIN],
   permissions: ['a', 'b'],
+  dashboard: ROLES.SCHOOL_ADMIN,
 };
 
 describe('hasAccess', () => {

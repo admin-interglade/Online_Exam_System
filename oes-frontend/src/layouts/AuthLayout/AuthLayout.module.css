@@ -34,6 +34,10 @@
   box-shadow: var(--shadow-md);
 }
 
+.wide {
+  max-width: var(--size-auth-card-wide);
+}
+
 @media (min-width: 768px) {
   .main {
     align-items: center;

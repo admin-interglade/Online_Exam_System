@@ -14,6 +14,8 @@ export interface RouteHandle {
   breadcrumb?: string;
   /** Public layout only: let the page span the full viewport width (e.g. the landing page). */
   fullBleed?: boolean;
+  /** Auth layout only: use the wide card for long forms (e.g. registration). */
+  wideCard?: boolean;
 }
 
 /** A sidebar entry contributed by a feature module. */
@@ -31,12 +33,15 @@ export interface NavigationItem {
 /**
  * The contract a feature module implements to plug into the app: register it once in
  * app/routes/feature-registry.ts. `routes` nest under the authenticated admin shell;
- * `publicRoutes` nest under PublicLayout and are reachable by anonymous visitors.
+ * `publicRoutes` nest under PublicLayout and are reachable by anonymous visitors;
+ * `guestRoutes` nest under AuthLayout for signed-out users only (signed-in users are
+ * redirected away), e.g. registration.
  */
 export interface FeatureModule {
   id: string;
   routes: RouteObject[];
   publicRoutes?: RouteObject[];
+  guestRoutes?: RouteObject[];
   navigation?: NavigationItem[];
 }
 

@@ -1,0 +1,37 @@
+import { Link, useLocation } from 'react-router';
+
+import { SESSION_EXPIRED_MESSAGE } from '@/app/providers/app-services';
+import { type LoginRedirectState, ROUTES } from '@/app/routes/paths';
+import { Alert } from '@/components/alerts/Alert';
+import { useLogin } from '@/hooks/use-login';
+
+import { LoginForm } from '../components/LoginForm';
+
+import styles from '../Authentication.module.css';
+
+/**
+ * Sign-in page (OES-35). After a successful login the guest route redirects on its own: back to
+ * the page the user was going to, or to the dashboard for the role the backend assigned.
+ */
+export function LoginPage() {
+  const state = useLocation().state as LoginRedirectState | null;
+  const login = useLogin();
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <h1 className={styles.title}>Sign in</h1>
+        <p className={styles.muted}>
+          Students, school admins, portal admins and organization admins.
+        </p>
+      </header>
+      {state?.reason === 'expired' && <Alert status="warning">{SESSION_EXPIRED_MESSAGE}</Alert>}
+      <LoginForm onLogin={login.mutateAsync} />
+      <p className={styles.footer}>
+        New student? <Link to={ROUTES.REGISTER}>Register</Link>
+        <span aria-hidden="true"> · </span>
+        Need help? <Link to={ROUTES.CONTACT}>Contact support</Link>
+      </p>
+    </div>
+  );
+}

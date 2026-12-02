@@ -16,7 +16,8 @@ const handle = (value: RouteHandle): RouteHandle => value;
 /**
  * Central route tree. Pages load lazily so each route ships as its own chunk.
  *   Public  → PublicLayout (landing + public site pages from features, 403, 404)
- *   Guest   → AuthLayout   (login, register; signed-in users are redirected away)
+ *   Guest   → AuthLayout   (login + feature guest routes such as registration; signed-in
+ *                             users are redirected away)
  *   Private → AdminLayout  (requires a session; features nest here)
  */
 export const routes: RouteObject[] = [
@@ -42,20 +43,7 @@ export const routes: RouteObject[] = [
         children: [
           {
             element: <AuthLayout />,
-            children: [
-              {
-                path: ROUTES.LOGIN,
-                handle: handle({ title: 'Sign in' }),
-                lazy: async () => ({ Component: (await import('./pages/LoginPage')).LoginPage }),
-              },
-              {
-                path: ROUTES.REGISTER,
-                handle: handle({ title: 'Register' }),
-                lazy: async () => ({
-                  Component: (await import('./pages/RegisterPage')).RegisterPage,
-                }),
-              },
-            ],
+            children: [...FEATURE_MODULES.flatMap((feature) => feature.guestRoutes ?? [])],
           },
         ],
       },
@@ -68,13 +56,6 @@ export const routes: RouteObject[] = [
             handle: handle({ breadcrumb: 'Home' }),
             children: [
               { index: true, element: <Navigate to={ROUTES.DASHBOARD} replace /> },
-              {
-                path: ROUTES.DASHBOARD,
-                handle: handle({ title: 'Dashboard', breadcrumb: 'Dashboard' }),
-                lazy: async () => ({
-                  Component: (await import('./pages/DashboardPage')).DashboardPage,
-                }),
-              },
               ...FEATURE_MODULES.flatMap((feature) => feature.routes),
               {
                 path: '*',

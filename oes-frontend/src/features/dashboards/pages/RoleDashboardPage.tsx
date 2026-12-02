@@ -3,23 +3,27 @@ import { LayoutDashboard } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { PageHeader } from '@/components/common/PageHeader';
 import { EmptyState } from '@/components/feedback/EmptyState';
+import { type Role, ROLE_LABELS } from '@/constants/roles';
 import { useAppSelector } from '@/store/hooks';
 import { selectCurrentUser } from '@/store/slices/auth-slice';
 
-/** Dashboard PLACEHOLDER demonstrating AdminLayout. Role dashboards are out of scope. */
-export function DashboardPage() {
+import { DASHBOARDS } from '../dashboard-config';
+
+/** A role's dashboard. Its modules arrive with their own tickets; this is the landing page. */
+export function RoleDashboardPage({ role }: { role: Role }) {
   const user = useAppSelector(selectCurrentUser);
+  const dashboard = DASHBOARDS[role];
   return (
     <>
       <PageHeader
-        title="Dashboard"
-        description={user ? `Signed in as ${user.displayName}.` : undefined}
+        title={dashboard.title}
+        description={user ? `Signed in as ${user.displayName} (${ROLE_LABELS[role]}).` : undefined}
       />
       <Card>
         <EmptyState
           icon={LayoutDashboard}
-          title="No modules yet"
-          description="Feature modules registered in app/routes/feature-registry.ts appear in the sidebar."
+          title="Nothing here yet"
+          description={dashboard.description}
         />
       </Card>
     </>

@@ -26,6 +26,7 @@
     "db:migration:create": "tsx src/database/cli/migrate.ts create",
     "db:migrate:prod": "node dist/database/cli/migrate.js latest",
     "db:seed": "tsx --env-file-if-exists=.env src/database/cli/seed.ts",
+    "auth:create-user": "tsx --env-file-if-exists=.env src/modules/auth/cli/create-user.ts",
     "module:new": "node scripts/new-module.mjs",
     "openapi:export": "tsx scripts/export-openapi.ts",
     "audit:deps": "npm audit --omit=dev --audit-level=high",

@@ -33,10 +33,26 @@ export const API_ERROR_MESSAGES: Record<ApiErrorKind, string> = {
   unknown: 'Something went wrong. Please try again.',
 };
 
+/**
+ * A field-level problem reported by the backend. `field` is the request field name with the
+ * backend's location prefix removed (`body.email` → `email`). `issue` is backend text: map it
+ * to your own copy rather than showing it verbatim.
+ */
+export interface ApiFieldError {
+  readonly field: string;
+  readonly issue: string;
+}
+
 /** Normalized error thrown by every API call. Components only ever see this type. */
 export class ApiError extends Error {
   readonly kind: ApiErrorKind;
   readonly status: number | undefined;
+  /** Backend error code (e.g. `CONFLICT`, `VALIDATION_FAILED`) when the body carried one. */
+  readonly code: string | undefined;
+  /** Field-level details from the backend error body; empty when there were none. */
+  readonly fieldErrors: readonly ApiFieldError[];
+  /** Seconds from the `Retry-After` response header (429, 423, 503), when present. */
+  readonly retryAfterSeconds: number | undefined;
   /** Safe, user-facing message. */
   readonly userMessage: string;
   /** Request method + URL, for development logs only. */
@@ -44,7 +60,14 @@ export class ApiError extends Error {
 
   constructor(
     kind: ApiErrorKind,
-    options: { status?: number; requestLabel?: string; cause?: unknown } = {},
+    options: {
+      status?: number;
+      requestLabel?: string;
+      cause?: unknown;
+      code?: string;
+      fieldErrors?: readonly ApiFieldError[];
+      retryAfterSeconds?: number;
+    } = {},
   ) {
     super(API_ERROR_MESSAGES[kind], { cause: options.cause });
     this.name = 'ApiError';
@@ -52,6 +75,9 @@ export class ApiError extends Error {
     this.status = options.status;
     this.userMessage = API_ERROR_MESSAGES[kind];
     this.requestLabel = options.requestLabel;
+    this.code = options.code;
+    this.fieldErrors = options.fieldErrors ?? [];
+    this.retryAfterSeconds = options.retryAfterSeconds;
   }
 
   /** Errors the user can't fix by retrying the same request. */
@@ -80,12 +106,33 @@ function kindFromStatus(status: number): ApiErrorKind {
   }
 }
 
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+const FIELD_LOCATION_PREFIX = /^(body|query|params|headers)\./;
+
 /**
- * Converts anything thrown during a request into an ApiError.
- *
- * The backend error-body format is PENDING BACKEND CONFIRMATION, so field-level validation
- * details are not parsed yet; only the HTTP status is used.
+ * Reads the backend error envelope (oes-backend docs/api-conventions.md):
+ * `{ "error": { "code", "message", "correlationId", "details"?: [{ "field"?, "issue" }] } }`.
+ * Anything else yields no code and no field errors. `message` is deliberately ignored.
  */
+function readErrorBody(data: unknown): { code?: string; fieldErrors: ApiFieldError[] } {
+  const error = isRecord(data) ? data.error : undefined;
+  if (!isRecord(error)) return { fieldErrors: [] };
+  const code = typeof error.code === 'string' ? error.code : undefined;
+  const details = Array.isArray(error.details) ? error.details : [];
+  const fieldErrors = details.flatMap((detail): ApiFieldError[] => {
+    if (!isRecord(detail) || typeof detail.field !== 'string') return [];
+    const issue = typeof detail.issue === 'string' ? detail.issue : '';
+    return [{ field: detail.field.replace(FIELD_LOCATION_PREFIX, ''), issue }];
+  });
+  return { code, fieldErrors };
+}
+
+/** Converts anything thrown during a request into an ApiError. */
 export function normalizeApiError(error: unknown): ApiError {
   if (error instanceof ApiError) return error;
   if (!isAxiosError(error)) return new ApiError('unknown', { cause: error });
@@ -102,7 +149,14 @@ export function normalizeApiError(error: unknown): ApiError {
   if (!error.response) return new ApiError('network', base);
 
   const { status } = error.response;
-  return new ApiError(kindFromStatus(status), { ...base, status });
+  const body: unknown = error.response.data;
+  const retryAfter = Number(error.response.headers['retry-after']);
+  return new ApiError(kindFromStatus(status), {
+    ...base,
+    status,
+    ...readErrorBody(body),
+    ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfterSeconds: retryAfter } : {}),
+  });
 }
 
 export function isApiError(error: unknown): error is ApiError {

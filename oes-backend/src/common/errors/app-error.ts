@@ -18,6 +18,19 @@ export const ERROR_CODES = {
   INTERNAL_ERROR: 'INTERNAL_ERROR',
   UPSTREAM_ERROR: 'UPSTREAM_ERROR',
   SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+  // Contact verification (OES-34)
+  OTP_INVALID: 'OTP_INVALID',
+  OTP_EXPIRED: 'OTP_EXPIRED',
+  OTP_ALREADY_USED: 'OTP_ALREADY_USED',
+  OTP_ATTEMPTS_EXCEEDED: 'OTP_ATTEMPTS_EXCEEDED',
+  OTP_RESEND_COOLDOWN: 'OTP_RESEND_COOLDOWN',
+  OTP_RESEND_LIMIT: 'OTP_RESEND_LIMIT',
+  OTP_DELIVERY_FAILED: 'OTP_DELIVERY_FAILED',
+  CONTACT_VERIFICATION_REQUIRED: 'CONTACT_VERIFICATION_REQUIRED',
+  // Login (OES-35)
+  INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
+  ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
+  ACCOUNT_DISABLED: 'ACCOUNT_DISABLED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -38,6 +51,17 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   INTERNAL_ERROR: 500,
   UPSTREAM_ERROR: 502,
   SERVICE_UNAVAILABLE: 503,
+  OTP_INVALID: 400,
+  OTP_EXPIRED: 400,
+  OTP_ALREADY_USED: 409,
+  OTP_ATTEMPTS_EXCEEDED: 429,
+  OTP_RESEND_COOLDOWN: 429,
+  OTP_RESEND_LIMIT: 429,
+  OTP_DELIVERY_FAILED: 502,
+  CONTACT_VERIFICATION_REQUIRED: 403,
+  INVALID_CREDENTIALS: 401,
+  ACCOUNT_LOCKED: 423,
+  ACCOUNT_DISABLED: 403,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -57,6 +81,17 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   INTERNAL_ERROR: 'An unexpected error occurred.',
   UPSTREAM_ERROR: 'A dependent service failed to respond correctly.',
   SERVICE_UNAVAILABLE: 'The service is temporarily unavailable.',
+  OTP_INVALID: 'The verification code is incorrect.',
+  OTP_EXPIRED: 'The verification code has expired. Request a new code.',
+  OTP_ALREADY_USED: 'This contact detail has already been verified.',
+  OTP_ATTEMPTS_EXCEEDED: 'Too many incorrect attempts. Request a new code.',
+  OTP_RESEND_COOLDOWN: 'Please wait before requesting another code.',
+  OTP_RESEND_LIMIT: 'The maximum number of new codes has been reached.',
+  OTP_DELIVERY_FAILED: 'The verification code could not be sent. Please try again.',
+  CONTACT_VERIFICATION_REQUIRED: 'Verify your email address and mobile number to continue.',
+  INVALID_CREDENTIALS: 'The sign-in details are incorrect.',
+  ACCOUNT_LOCKED: 'The account is temporarily locked after too many failed sign-in attempts.',
+  ACCOUNT_DISABLED: 'This account cannot sign in. Contact support.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

@@ -20,7 +20,7 @@ export const PUBLIC_SITE_ENDPOINTS: {
   readonly eligibilityOptions: string | null;
   /** POST: evaluates eligibility for a date of birth, grade and (optional) exam. */
   readonly eligibilityCheck: string | null;
-  /** POST: submits a contact / enquiry request (OES-32). Relative to the `/api` base URL. */
+  /** POST: submits a contact / enquiry request (OES-32). Relative to the API base URL (`…/api/v1`). */
   readonly contactRequests: string;
 } = {
   registrationFee: null,

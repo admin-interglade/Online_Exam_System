@@ -4,6 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { pino } from 'pino';
 
 import { type App, buildApp } from '../../src/app.js';
+import { type PasswordHasher, ScryptPasswordHasher } from '../../src/common/security/password.js';
 import { NoSessionResolver, type SessionResolver } from '../../src/common/security/session.js';
 import { type AppConfig, loadConfig } from '../../src/config/index.js';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../../src/config/settings.js';
 import { createDatabase } from '../../src/database/client.js';
 import { createIntegrations } from '../../src/integrations/index.js';
+import { DbSessionResolver } from '../../src/modules/auth/index.js';
 import { AuditService, InMemoryAuditSink } from '../../src/observability/audit/audit-service.js';
 import { type HealthCheck, HealthRegistry } from '../../src/observability/health.js';
 import { NoopMetricsRecorder } from '../../src/observability/metrics.js';
@@ -39,12 +41,25 @@ export interface InjectOptions {
   readonly headers?: Readonly<Record<string, string>>;
   /** Objects are sent as JSON; strings are sent as-is. */
   readonly payload?: unknown;
+  /** Sent as a `Cookie` header (values are sent as given; signed cookies stay signed). */
+  readonly cookies?: Readonly<Record<string, string>>;
+}
+
+/** One parsed `Set-Cookie` header. `maxAge` is in seconds, as on the wire. */
+export interface ResponseCookie {
+  readonly name: string;
+  readonly value: string;
+  readonly httpOnly: boolean;
+  readonly sameSite: string | undefined;
+  readonly path: string | undefined;
+  readonly maxAge: number | undefined;
 }
 
 export interface InjectResponse {
   readonly statusCode: number;
   readonly headers: http.IncomingHttpHeaders;
   readonly body: string;
+  readonly cookies: readonly ResponseCookie[];
   /** Parses the body; `T` is an unchecked assertion for test readability. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
   json<T = unknown>(): T;
@@ -58,13 +73,40 @@ export interface TestApp extends App {
 export interface TestAppOptions {
   readonly env?: Readonly<Record<string, string>>;
   readonly sessionResolver?: SessionResolver;
+  /** Use the real PostgreSQL session resolver (login tests). Ignored when `sessionResolver` is set. */
+  readonly dbSessions?: boolean;
+  /** Defaults to scrypt with low cost parameters, so tests stay fast. */
+  readonly passwordHasher?: PasswordHasher;
   readonly healthChecks?: readonly HealthCheck[];
   /** Registers extra routes (e.g. a probe route) on the root router. */
   readonly routes?: (app: App) => void;
 }
 
+function parseSetCookie(header: string): ResponseCookie {
+  const [pair = '', ...attributes] = header.split(';').map((part) => part.trim());
+  const separator = pair.indexOf('=');
+  const attribute = (name: string) =>
+    attributes
+      .find((item) => item.toLowerCase().startsWith(`${name.toLowerCase()}=`))
+      ?.slice(name.length + 1);
+  const maxAge = attribute('Max-Age');
+  return {
+    name: pair.slice(0, separator),
+    value: decodeURIComponent(pair.slice(separator + 1)),
+    httpOnly: attributes.some((item) => item.toLowerCase() === 'httponly'),
+    sameSite: attribute('SameSite'),
+    path: attribute('Path'),
+    maxAge: maxAge === undefined ? undefined : Number(maxAge),
+  };
+}
+
 function request(port: number, options: InjectOptions): Promise<InjectResponse> {
   const headers: Record<string, string> = { ...options.headers };
+  if (options.cookies) {
+    headers.cookie = Object.entries(options.cookies)
+      .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+      .join('; ');
+  }
   let body: string | undefined;
   if (typeof options.payload === 'string') {
     body = options.payload;
@@ -87,6 +129,7 @@ function request(port: number, options: InjectOptions): Promise<InjectResponse> 
             statusCode: res.statusCode ?? 0,
             headers: res.headers,
             body: text,
+            cookies: (res.headers['set-cookie'] ?? []).map(parseSetCookie),
             // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
             json: <T>() => JSON.parse(text) as T,
           });
@@ -116,7 +159,12 @@ export async function buildTestApp(options: TestAppOptions = {}) {
     db: database.db,
     integrations: createIntegrations(config, logger),
     audit: new AuditService(auditSink),
-    sessionResolver: options.sessionResolver ?? new NoSessionResolver(),
+    sessionResolver:
+      options.sessionResolver ??
+      (options.dbSessions
+        ? new DbSessionResolver({ db: database.db, config })
+        : new NoSessionResolver()),
+    passwordHasher: options.passwordHasher ?? new ScryptPasswordHasher({ logN: 10 }),
     featureFlags: new StaticFeatureFlagProvider(config.featureFlags),
     tenantSettings: new EmptyTenantSettingsProvider(),
     metrics: new NoopMetricsRecorder(),

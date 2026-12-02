@@ -6,6 +6,7 @@ import helmet from 'helmet';
 
 import { HEADERS } from '../common/constants/headers.js';
 import { AppError } from '../common/errors/app-error.js';
+import { REGISTRATION_FLOW_COOKIE } from '../common/security/cookies.js';
 import type { AppConfig } from '../config/index.js';
 
 /** Paths exempt from HTTPS enforcement and rate limiting: probes hit the pod directly. */
@@ -71,6 +72,7 @@ export function createRateLimiter(options: RateLimitOptions): RequestHandler {
 export function registerSecurity(app: Express, config: AppConfig): void {
   const allowedOrigins: ReadonlySet<string> = new Set(config.security.corsAllowedOrigins);
   const sessionCookie = config.security.session.cookieName;
+  const credentialCookies = [sessionCookie, REGISTRATION_FLOW_COOKIE].map((name) => `${name}=`);
 
   // 1. HTTPS. TLS terminates either in this process (TLS_CERT_FILE) or at a trusted proxy,
   //    in which case `request.protocol` comes from X-Forwarded-Proto (honoured only from
@@ -120,7 +122,7 @@ export function registerSecurity(app: Express, config: AppConfig): void {
   );
 
   // 4. CSRF for cookie-authenticated requests: a state-changing request that carries the
-  //    session cookie must come from an allowlisted origin. Combined with SameSite=Lax
+  //    session (or registration-flow) cookie must come from an allowlisted origin. Combined with SameSite=Lax
   //    cookies, this is the OWASP "verify origin with standard headers" defence. Requests
   //    without the cookie (server-to-server, webhooks) are unaffected.
   app.use((request, _response, next) => {
@@ -129,7 +131,8 @@ export function registerSecurity(app: Express, config: AppConfig): void {
       return;
     }
     const cookieHeader = request.headers.cookie;
-    if (!cookieHeader?.split(';').some((part) => part.trim().startsWith(`${sessionCookie}=`))) {
+    const parts = cookieHeader?.split(';').map((part) => part.trim()) ?? [];
+    if (!parts.some((part) => credentialCookies.some((prefix) => part.startsWith(prefix)))) {
       next();
       return;
     }

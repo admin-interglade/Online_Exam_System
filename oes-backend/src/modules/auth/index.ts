@@ -1,0 +1,44 @@
+import type { RequestHandler } from 'express';
+
+import { authenticate } from '../../middleware/auth.js';
+import type { AppModule } from '../module.types.js';
+
+import { authController } from './auth.controller.js';
+import { ContactVerificationService } from './contact-verification.service.js';
+
+/** Public surface of the auth module: `/api/v1/auth/*`. */
+export const authModule: AppModule = {
+  name: 'auth',
+  prefix: '/auth',
+  routes: authController,
+};
+
+export {
+  type ContactVerificationCheck,
+  ContactVerificationService,
+} from './contact-verification.service.js';
+export { DbSessionResolver } from './session-resolver.js';
+export { DbSessionStore } from './session-store.js';
+
+/**
+ * Route guard for protected STUDENT workflows (OES-34 §5): registration-fee payment and
+ * student-only features. Use it as a preHandler (it authenticates first):
+ *
+ *   api.post('/payments', { preHandler: requireVerifiedContacts }, handler)
+ *
+ * It answers 403 CONTACT_VERIFICATION_REQUIRED until every required contact method is verified,
+ * whatever the frontend shows. Login already refuses unverified students (OES-35).
+ */
+export const requireVerifiedContacts: RequestHandler = async (request, _response, next) => {
+  const principal = await authenticate(request);
+  const { db, audit, integrations, tenantSettings, config, logger } = request.deps;
+  await new ContactVerificationService({
+    db,
+    audit,
+    integrations,
+    tenantSettings,
+    config,
+    logger,
+  }).assertContactVerified(principal.userId);
+  next();
+};

@@ -1,17 +1,16 @@
 /**
- * Authentication endpoints — ALL PENDING BACKEND CONFIRMATION.
+ * Authentication endpoints (OES-35). CONFIRMED: implemented by the oes-backend `auth` module
+ * (approved API references R2, R7, R6). Paths are relative to VITE_API_BASE_URL (`…/api/v1`).
  *
- * Paths are deliberately `null` rather than guessed. Until the backend team confirms each
- * contract (path, method, request and response shape), the session layer treats the user as
- * signed out. Fill these in, then implement the mapping in services/auth/auth-service.ts.
- * See README → "Pending API contracts".
+ * The session is an HttpOnly cookie set by `login` and cleared by `logout`; the frontend never
+ * sees or stores a token. There is no refresh endpoint: the approved design is a server-side
+ * session with absolute and idle expiry (oes-backend docs/security.md).
  */
-export const AUTH_ENDPOINTS: {
-  /** Returns the current session user, or 401 when there is no session. */
-  readonly session: string | null;
-  /** Ends the server session and clears the session cookie. */
-  readonly logout: string | null;
-} = {
-  session: null,
-  logout: null,
-};
+export const AUTH_ENDPOINTS = {
+  /** POST { identifier, password, rememberMe }: signs in (email, mobile number or username). */
+  login: '/auth/login',
+  /** GET: the current user, roles, permissions and dashboard; 401 without a session. */
+  session: '/auth/me',
+  /** POST: ends the server session and clears the session cookie. */
+  logout: '/auth/logout',
+} as const;

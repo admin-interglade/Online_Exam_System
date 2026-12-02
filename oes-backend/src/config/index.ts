@@ -62,6 +62,32 @@ export interface AppConfig {
     readonly http: { readonly timeoutMs: number; readonly maxRetries: number };
   };
   readonly featureFlags: readonly string[];
+  readonly auth: {
+    readonly registration: {
+      /** Organization that self-registered students join; `null` keeps registration closed. */
+      readonly organizationId: string | null;
+      readonly rateLimit: { readonly max: number; readonly windowMs: number };
+      /** Lifetime of the signed registration-flow cookie. */
+      readonly flowTtlMinutes: number;
+    };
+    readonly otp: {
+      readonly requiredChannels: readonly ('email' | 'mobile')[];
+      readonly ttlSeconds: number;
+      readonly maxAttempts: number;
+      readonly maxResends: number;
+      readonly resendCooldownSeconds: number;
+      readonly rateLimit: { readonly max: number; readonly windowMs: number };
+    };
+    readonly login: {
+      readonly rememberMe: { readonly ttlMinutes: number; readonly idleTimeoutMinutes: number };
+      readonly lockout: {
+        readonly maxAttempts: number;
+        readonly durationMinutes: number;
+        readonly resetWindowMinutes: number;
+      };
+      readonly rateLimit: { readonly max: number; readonly windowMs: number };
+    };
+  };
 }
 
 /** Thrown when the environment is invalid. Lists variable names only, never their values. */
@@ -163,5 +189,41 @@ export function loadConfig(
       http: { timeoutMs: env.OUTBOUND_HTTP_TIMEOUT_MS, maxRetries: env.OUTBOUND_HTTP_MAX_RETRIES },
     },
     featureFlags: env.FEATURE_FLAGS,
+    auth: {
+      registration: {
+        organizationId: env.AUTH_REGISTRATION_ORGANIZATION_ID ?? null,
+        rateLimit: {
+          max: env.AUTH_REGISTER_RATE_LIMIT_MAX,
+          windowMs: env.AUTH_REGISTER_RATE_LIMIT_WINDOW_MS,
+        },
+        flowTtlMinutes: env.AUTH_REGISTRATION_FLOW_TTL_MINUTES,
+      },
+      otp: {
+        requiredChannels: [...new Set(env.AUTH_OTP_REQUIRED_CHANNELS)],
+        ttlSeconds: env.AUTH_OTP_TTL_SECONDS,
+        maxAttempts: env.AUTH_OTP_MAX_ATTEMPTS,
+        maxResends: env.AUTH_OTP_MAX_RESENDS,
+        resendCooldownSeconds: env.AUTH_OTP_RESEND_COOLDOWN_SECONDS,
+        rateLimit: {
+          max: env.AUTH_OTP_RATE_LIMIT_MAX,
+          windowMs: env.AUTH_OTP_RATE_LIMIT_WINDOW_MS,
+        },
+      },
+      login: {
+        rememberMe: {
+          ttlMinutes: env.AUTH_REMEMBER_ME_TTL_MINUTES,
+          idleTimeoutMinutes: env.AUTH_REMEMBER_ME_IDLE_TIMEOUT_MINUTES,
+        },
+        lockout: {
+          maxAttempts: env.AUTH_LOCKOUT_MAX_ATTEMPTS,
+          durationMinutes: env.AUTH_LOCKOUT_DURATION_MINUTES,
+          resetWindowMinutes: env.AUTH_LOCKOUT_RESET_WINDOW_MINUTES,
+        },
+        rateLimit: {
+          max: env.AUTH_LOGIN_RATE_LIMIT_MAX,
+          windowMs: env.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS,
+        },
+      },
+    },
   };
 }
