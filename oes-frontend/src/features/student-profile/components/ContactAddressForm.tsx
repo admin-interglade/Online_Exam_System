@@ -26,7 +26,8 @@ import styles from '../StudentProfile.module.css';
 export interface ContactAddressFormProps {
   profile: StudentProfile;
   /** Resolves with the backend's updated profile; rejects with an ApiError. */
-  onSave: (request: UpdateStudentProfileRequest) => Promise<StudentProfile>;
+  /** Null without `student-profile:update`: details are shown read-only. */
+  onSave: ((request: UpdateStudentProfileRequest) => Promise<StudentProfile>) | null;
 }
 
 function VerifiedBadge({ verified }: { verified: boolean | null }) {
@@ -51,7 +52,7 @@ export function ContactAddressForm({ profile, onSave }: ContactAddressFormProps)
     onSubmit: async (values) => {
       setSaved(false);
       const request = toContactUpdate(values, profile);
-      if (!request) return;
+      if (!request || !onSave) return;
       try {
         const updated = await onSave(request);
         form.reset(toContactValues(updated));
@@ -88,6 +89,7 @@ export function ContactAddressForm({ profile, onSave }: ContactAddressFormProps)
             suffix={<VerifiedBadge verified={profile.contact.emailVerified} />}
             maxLength={CONTACT_LIMITS.email}
             required
+            readOnly={!onSave}
             {...form.getInputProps('email')}
           />
           <TextInput
@@ -99,6 +101,7 @@ export function ContactAddressForm({ profile, onSave }: ContactAddressFormProps)
             suffix={<VerifiedBadge verified={profile.contact.mobileVerified} />}
             maxLength={CONTACT_LIMITS.mobile}
             required
+            readOnly={!onSave}
             {...form.getInputProps('mobile')}
           />
           <TextInput
@@ -108,6 +111,7 @@ export function ContactAddressForm({ profile, onSave }: ContactAddressFormProps)
             maxLength={CONTACT_LIMITS.parentGuardianName}
             required
             className={styles.full}
+            readOnly={!onSave}
             {...form.getInputProps('parentGuardianName')}
           />
           <Textarea
@@ -117,6 +121,7 @@ export function ContactAddressForm({ profile, onSave }: ContactAddressFormProps)
             maxLength={CONTACT_LIMITS.address}
             required
             className={styles.full}
+            readOnly={!onSave}
             {...form.getInputProps('address')}
           />
         </div>
@@ -129,22 +134,26 @@ export function ContactAddressForm({ profile, onSave }: ContactAddressFormProps)
           </Alert>
         )}
         {saved && <Alert status="success">Your contact details and address were updated.</Alert>}
-        <div className={styles.actions}>
-          <Button
-            type="submit"
-            loading={form.isSubmitting}
-            disabled={unchanged && !form.isSubmitting}
-            leadingIcon={<Save aria-hidden="true" />}
-            aria-describedby={unchanged ? 'contact-unchanged' : undefined}
-          >
-            {form.isSubmitting ? 'Saving…' : 'Save changes'}
-          </Button>
-          {unchanged && (
-            <span id="contact-unchanged" className={styles.note}>
-              {PROFILE_MESSAGES.nothingChanged}
-            </span>
-          )}
-        </div>
+        {onSave ? (
+          <div className={styles.actions}>
+            <Button
+              type="submit"
+              loading={form.isSubmitting}
+              disabled={unchanged && !form.isSubmitting}
+              leadingIcon={<Save aria-hidden="true" />}
+              aria-describedby={unchanged ? 'contact-unchanged' : undefined}
+            >
+              {form.isSubmitting ? 'Saving…' : 'Save changes'}
+            </Button>
+            {unchanged && (
+              <span id="contact-unchanged" className={styles.note}>
+                {PROFILE_MESSAGES.nothingChanged}
+              </span>
+            )}
+          </div>
+        ) : (
+          <p className={styles.note}>You can't change these details here. Ask your School Admin.</p>
+        )}
       </form>
     </Card>
   );

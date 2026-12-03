@@ -1,6 +1,5 @@
 /**
- * Student Dashboard Overview (R18 — `GET /student/dashboard`). The response shape is PROPOSED
- * by the frontend and PENDING BACKEND CONFIRMATION: see docs/api-contracts/student-dashboard.md.
+ * Student Dashboard Overview (R18 — `GET /student/dashboard`). CONFIRMED by the backend (oes-backend docs/student-portal-api.md): see docs/api-contracts/student-dashboard.md.
  * Status values reuse the backend's existing enums where a table already exists (users.status,
  * payments.status, results.outcome/status, study_materials.material_type).
  *
@@ -13,7 +12,7 @@ export type RegistrationStatus = 'PENDING_PAYMENT' | 'ACTIVE' | 'SUSPENDED' | 'D
 
 /** The registration fee's state as the backend decides it from `payments`. */
 export type PaymentStatus =
-  'NOT_APPLICABLE' | 'PENDING' | 'PROCESSING' | 'PAID' | 'FAILED' | 'REFUNDED';
+  'NOT_APPLICABLE' | 'SPONSORED' | 'PENDING' | 'PROCESSING' | 'PAID' | 'FAILED' | 'REFUNDED';
 
 /** Integer minor units + ISO 4217 currency (oes-backend docs/api-conventions.md). */
 export interface Money {

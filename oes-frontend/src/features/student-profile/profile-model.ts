@@ -1,3 +1,4 @@
+import { env } from '@/app/configuration/env';
 import { type ValidationSchema } from '@/hooks/use-form';
 import { normalizeApiError } from '@/services/api/api-error';
 import {
@@ -203,9 +204,22 @@ export function readFileAsBase64(file: Blob): Promise<string> {
 }
 
 /** A photo URL the page may display: an https URL or an in-app path. */
-export function safePhotoSrc(url: string | undefined | null): string | undefined {
+const BACKSLASH = String.fromCharCode(92);
+
+export function safePhotoSrc(
+  url: string | undefined | null,
+  apiBaseUrl: string = env.apiBaseUrl,
+): string | undefined {
   if (!url) return undefined;
-  if (url.startsWith('/') && !url.startsWith('//')) return url;
+  // The backend returns an API path (`/api/v1/student/profile/photo?v=…`): load it from the API
+  // server, not the frontend's own origin, so the session cookie reaches it.
+  if (url.startsWith('/') && !url.startsWith('//') && !url.includes(BACKSLASH)) {
+    try {
+      return new URL(url, new URL(apiBaseUrl).origin).href;
+    } catch {
+      return undefined;
+    }
+  }
   try {
     return new URL(url).protocol === 'https:' ? url : undefined;
   } catch {

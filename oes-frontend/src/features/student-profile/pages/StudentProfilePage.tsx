@@ -1,6 +1,7 @@
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
+import { useAccess } from '@/hooks/use-access';
 import {
   useChangePassword,
   useStudentProfile,
@@ -19,8 +20,11 @@ import styles from '../StudentProfile.module.css';
  * address, photo and password can be changed. Everything shown comes from the backend.
  */
 export function StudentProfilePage() {
+  const can = useAccess();
   const profile = useStudentProfile();
   const update = useUpdateStudentProfile();
+  // Backend guard for R9: `student-profile:update`.
+  const save = can({ allPermissions: ['student-profile:update'] }) ? update.mutateAsync : null;
   const changePassword = useChangePassword();
 
   const header = (
@@ -62,9 +66,9 @@ export function StudentProfilePage() {
     <>
       {header}
       <div className={styles.layout}>
-        <ProfilePhotoSection profile={data} onSave={update.mutateAsync} />
+        <ProfilePhotoSection profile={data} onSave={save} />
         <PersonalInfoSection personal={data.personal} />
-        <ContactAddressForm profile={data} onSave={update.mutateAsync} />
+        <ContactAddressForm profile={data} onSave={save} />
         <ChangePasswordForm policy={data.policy.password} onChange={changePassword.mutateAsync} />
       </div>
     </>

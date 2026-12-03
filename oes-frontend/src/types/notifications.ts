@@ -1,5 +1,5 @@
 /**
- * Student notifications. Contract PROPOSED by the frontend, PENDING BACKEND CONFIRMATION
+ * Student notifications. CONFIRMED by the backend (oes-backend docs/student-portal-api.md)
  * (docs/api-contracts/student-notifications.md).
  */
 

@@ -1,6 +1,6 @@
 /**
- * Student profile: R8 `GET /student/profile` and R9 `PUT /student/profile`. The shapes are
- * PROPOSED by the frontend and PENDING BACKEND CONFIRMATION (docs/api-contracts/student-profile.md).
+ * Student profile: R8 `GET /student/profile` and R9 `PUT /student/profile`. CONFIRMED by the
+ * backend (oes-backend docs/student-portal-api.md; contract in docs/api-contracts/student-profile.md).
  * Field names follow registration (OES-33).
  */
 

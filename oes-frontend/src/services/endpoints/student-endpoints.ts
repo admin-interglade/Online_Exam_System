@@ -2,7 +2,8 @@
  * Student endpoints. Paths are relative to VITE_API_BASE_URL (`…/api/v1`). The student is
  * identified by the session cookie only: no student id is ever sent.
  *
- * Response shapes are PENDING BACKEND CONFIRMATION (docs/api-contracts/).
+ * CONFIRMED: implemented by the oes-backend `student-dashboard`, `student-profile` and
+ * `student-notifications` modules (oes-backend docs/student-portal-api.md).
  */
 export const STUDENT_ENDPOINTS = {
   /** R18 GET: the consolidated dashboard. */

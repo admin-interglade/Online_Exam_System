@@ -69,7 +69,9 @@ describe('Landing page', () => {
     expect(within(levels).getByText('In person')).toBeInTheDocument();
   });
 
-  it('shows the fee as "to be announced" while the configuration endpoint is unconfirmed', async () => {
+  it('shows the fee as "to be announced" when the backend publishes none', async () => {
+    vi.spyOn(publicSiteService, 'fetchRegistrationFee').mockResolvedValue(null);
+    vi.spyOn(publicSiteService, 'fetchCategories').mockResolvedValue(null);
     await renderAt('/');
     expect(await screen.findByText('To be announced')).toBeInTheDocument();
     expect(await screen.findByText('Categories will be announced soon')).toBeInTheDocument();

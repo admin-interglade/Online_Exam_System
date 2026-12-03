@@ -18,21 +18,52 @@ import {
   parseEligibilityResult,
   parseEnquiryReceipt,
   parseExamSchedules,
+  unwrapData,
 } from './public-exam-parsers';
 
-/**
- * Response mappers are PENDING BACKEND CONFIRMATION. Once the public configuration and
- * category contracts are agreed, replace these with narrowing parsers for the real payloads.
- * They are intentionally strict: an unconfirmed shape must never surface a guessed fee or
- * category to visitors.
- */
-function mapRegistrationFee(_payload: unknown): RegistrationFee | null {
-  return null;
+type UnknownRecord = Record<string, unknown>;
+
+function isRecord(value: unknown): value is UnknownRecord {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function mapCategories(_payload: unknown): ExamCategory[] | null {
-  return null;
+function readText(value: unknown): string | null {
+  return typeof value === 'string' && value.trim() !== '' ? value.trim() : null;
 }
+
+/**
+ * `GET /public/registration-fee` → `{ data: { amount, currency } | null }` (amount in major
+ * units). Strict: anything malformed is treated as "not published", never shown as a fee.
+ */
+export function mapRegistrationFee(payload: unknown): RegistrationFee | null {
+  const fee = unwrapData(payload);
+  if (!isRecord(fee)) return null;
+  const { amount } = fee;
+  const currency = readText(fee.currency);
+  return typeof amount === 'number' &&
+    Number.isFinite(amount) &&
+    amount >= 0 &&
+    currency &&
+    /^[A-Z]{3}$/.test(currency)
+    ? { amount, currency }
+    : null;
+}
+
+/** `GET /public/categories` → `{ data: [{ id, name, appliesTo }] }`; malformed items dropped. */
+export function mapCategories(payload: unknown): ExamCategory[] | null {
+  const list = unwrapData(payload);
+  if (!Array.isArray(list)) return null;
+  return list.flatMap((item): ExamCategory[] => {
+    if (!isRecord(item)) return [];
+    const id = readText(item.id);
+    const name = readText(item.name);
+    const appliesTo = readText(item.appliesTo);
+    return id && name && appliesTo ? [{ id, name, appliesTo }] : [];
+  });
+}
+
+/** The backend pages schedules; the calendar shows them all (the backend caps a page at 100). */
+const EXAM_SCHEDULE_PAGE_SIZE = 100;
 
 /** React Query keys for public-site data. */
 export const PUBLIC_SITE_QUERY_KEYS = {
@@ -86,6 +117,7 @@ export const publicSiteService = {
     let payload: unknown;
     if (PUBLIC_SITE_ENDPOINTS.examSchedules) {
       payload = await http.get<unknown>(PUBLIC_SITE_ENDPOINTS.examSchedules, {
+        params: { pageSize: EXAM_SCHEDULE_PAGE_SIZE },
         signal,
         skipAuthHandling: true,
       });

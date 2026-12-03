@@ -14,6 +14,8 @@ export interface NotificationItemProps {
   /** Safe in-app destination, or null when the notification has no valid link. */
   href: string | null;
   busy: boolean;
+  /** False without `notifications:update`: the item is shown but cannot be marked read here. */
+  canMarkRead: boolean;
   onMarkRead: () => void;
   onOpen: (href: string) => void;
 }
@@ -23,6 +25,7 @@ export function NotificationItem({
   notification,
   href,
   busy,
+  canMarkRead,
   onMarkRead,
   onOpen,
 }: NotificationItemProps) {
@@ -44,7 +47,7 @@ export function NotificationItem({
         {category && <span>{CATEGORY_LABELS[category]} · </span>}
         <time dateTime={createdAt}>{formatNotificationTime(createdAt)}</time>
       </p>
-      {(href || !read) && (
+      {(href || (!read && canMarkRead)) && (
         <div className={styles.itemActions}>
           {href && (
             <Button
@@ -60,7 +63,7 @@ export function NotificationItem({
               Open
             </Button>
           )}
-          {!read && (
+          {!read && canMarkRead && (
             <Button
               size="sm"
               variant="tertiary"

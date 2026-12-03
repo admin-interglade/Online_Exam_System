@@ -9,11 +9,29 @@ describe('publicSiteService', () => {
     vi.restoreAllMocks();
   });
 
-  it('makes no request and reports nothing published while endpoints are unconfirmed', async () => {
-    const request = vi.spyOn(apiClient, 'request');
+  it('reads the fee and categories from the confirmed /public endpoints', async () => {
+    const request = vi
+      .spyOn(apiClient, 'request')
+      .mockResolvedValueOnce({ data: { data: { amount: 499, currency: 'INR' } } })
+      .mockResolvedValueOnce({
+        data: { data: [{ id: 'c1', name: 'Junior', appliesTo: 'Grades 1–4' }] },
+      });
+    await expect(publicSiteService.fetchRegistrationFee()).resolves.toEqual({
+      amount: 499,
+      currency: 'INR',
+    });
+    await expect(publicSiteService.fetchCategories()).resolves.toEqual([
+      { id: 'c1', name: 'Junior', appliesTo: 'Grades 1–4' },
+    ]);
+    expect(request.mock.calls.map(([config]) => config.url)).toEqual([
+      '/public/registration-fee',
+      '/public/categories',
+    ]);
+  });
+
+  it('treats an unpublished fee (data: null) as not published', async () => {
+    vi.spyOn(apiClient, 'request').mockResolvedValue({ data: { data: null } });
     await expect(publicSiteService.fetchRegistrationFee()).resolves.toBeNull();
-    await expect(publicSiteService.fetchCategories()).resolves.toBeNull();
-    expect(request).not.toHaveBeenCalled();
   });
 
   it('posts an enquiry in the OES-32 shape and returns the saved reference', async () => {

@@ -33,6 +33,7 @@ const REGISTRATION_STATUSES: readonly RegistrationStatus[] = [
 ];
 const PAYMENT_STATUSES: readonly PaymentStatus[] = [
   'NOT_APPLICABLE',
+  'SPONSORED',
   'PENDING',
   'PROCESSING',
   'PAID',

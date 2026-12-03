@@ -14,7 +14,12 @@ import { store } from '@/store';
 import { sessionCleared, sessionEstablished } from '@/store/slices/auth-slice';
 import { type StudentProfile } from '@/types/student-profile';
 
-import { PASSWORD_MESSAGES, PROFILE_MESSAGES, toContactUpdate } from '../profile-model';
+import {
+  PASSWORD_MESSAGES,
+  PROFILE_MESSAGES,
+  safePhotoSrc,
+  toContactUpdate,
+} from '../profile-model';
 
 const PROFILE: StudentProfile = {
   id: 'u1',
@@ -71,7 +76,7 @@ describe('Student profile page', () => {
         id: 'u1',
         displayName: 'Kavya Rao',
         roles: ['STUDENT'],
-        permissions: ['student-dashboard:view', 'students:read'],
+        permissions: ['student-dashboard:view', 'students:read', 'student-profile:update'],
         dashboard: 'STUDENT',
       }),
     );
@@ -281,9 +286,37 @@ describe('Student profile page', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
     queryClient.setDefaultOptions({ queries: { retry: undefined } });
   });
+  it('shows details read-only without the student-profile:update permission', async () => {
+    store.dispatch(sessionCleared());
+    store.dispatch(
+      sessionEstablished({
+        id: 'u1',
+        displayName: 'Kavya Rao',
+        roles: ['STUDENT'],
+        permissions: ['student-dashboard:view', 'students:read'],
+        dashboard: 'STUDENT',
+      }),
+    );
+    vi.spyOn(studentProfileService, 'fetchProfile').mockResolvedValue(PROFILE);
+    await renderProfile();
+    const contact = await region('Contact details and address');
+    expect(within(contact).getByLabelText(/^Address/)).toHaveAttribute('readonly');
+    expect(within(contact).queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+    const photo = await region('Profile photo');
+    expect(within(photo).queryByRole('button', { name: /Choose/ })).not.toBeInTheDocument();
+  });
 });
 
 describe('profile model and parser', () => {
+  it('loads an API photo path from the API server, not the frontend origin', () => {
+    expect(safePhotoSrc('/api/v1/student/profile/photo?v=17', 'http://localhost:8080/api/v1')).toBe(
+      'http://localhost:8080/api/v1/student/profile/photo?v=17',
+    );
+    expect(safePhotoSrc('https://cdn.example.org/p.jpg')).toBe('https://cdn.example.org/p.jpg');
+    expect(safePhotoSrc('//evil.example/p.jpg')).toBeUndefined();
+    expect(safePhotoSrc('javascript:alert(1)')).toBeUndefined();
+  });
+
   it('drops sensitive or unknown fields from the profile response', () => {
     const parsed = parseStudentProfile({
       data: { ...PROFILE, passwordHash: '$scrypt$…', sessionToken: 'abc' },

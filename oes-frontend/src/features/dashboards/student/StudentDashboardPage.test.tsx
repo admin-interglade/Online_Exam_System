@@ -147,8 +147,11 @@ describe('Student dashboard', () => {
     const card = await screen.findByRole('region', { name: 'Registration and payment' });
     expect(within(card).getByText('Pending payment')).toBeInTheDocument();
     expect(within(card).getByText('₹499.00')).toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: 'Pay Now' })).toBeDisabled();
-    expect(within(card).getByText('Online payment opens here soon.')).toBeInTheDocument();
+    // Pay Now leads to the registration-fee payment page (OES payments feature).
+    expect(within(card).getByRole('link', { name: /Pay Now/ })).toHaveAttribute(
+      'href',
+      '/app/student/payment',
+    );
   });
 
   it('never shows Pay Now once paid', async () => {
@@ -160,7 +163,7 @@ describe('Student dashboard', () => {
     await renderDashboard();
     const card = await screen.findByRole('region', { name: 'Registration and payment' });
     expect(within(card).getByText('Paid')).toBeInTheDocument();
-    expect(within(card).queryByRole('button', { name: 'Pay Now' })).not.toBeInTheDocument();
+    expect(within(card).queryByRole('link', { name: /Pay Now/ })).not.toBeInTheDocument();
   });
 
   it('counts down to an exam that is not open, without a Start Exam action', async () => {

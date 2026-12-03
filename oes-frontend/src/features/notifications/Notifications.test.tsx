@@ -46,7 +46,12 @@ function signIn(role: 'STUDENT' | 'PORTAL_ADMIN' = 'STUDENT') {
       roles: [role],
       permissions:
         role === 'STUDENT'
-          ? ['student-dashboard:view', 'students:read']
+          ? [
+              'student-dashboard:view',
+              'students:read',
+              'notifications:read',
+              'notifications:update',
+            ]
           : ['portal-admin-dashboard:view'],
       dashboard: role,
     }),
@@ -278,6 +283,39 @@ describe('Student notifications', () => {
     expect(fetchPage).toHaveBeenCalledTimes(3);
     queryClient.setDefaultOptions({ queries: { retry: undefined } });
   });
+  it('hides the bell without notifications:read and read actions without notifications:update', async () => {
+    store.dispatch(
+      sessionEstablished({
+        id: 'u1',
+        displayName: 'Kavya Rao',
+        roles: ['STUDENT'],
+        permissions: ['student-dashboard:view'],
+        dashboard: 'STUDENT',
+      }),
+    );
+    const count = vi.spyOn(notificationsService, 'fetchUnreadCount').mockResolvedValue(1);
+    await renderPortal();
+    expect(await screen.findByRole('heading', { name: 'Student dashboard' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument();
+    expect(count).not.toHaveBeenCalled();
+    store.dispatch(sessionCleared());
+
+    store.dispatch(
+      sessionEstablished({
+        id: 'u1',
+        displayName: 'Kavya Rao',
+        roles: ['STUDENT'],
+        permissions: ['student-dashboard:view', 'notifications:read'],
+        dashboard: 'STUDENT',
+      }),
+    );
+    vi.spyOn(notificationsService, 'fetchPage').mockResolvedValue(page([notification('n1')]));
+    const user = userEvent.setup();
+    const centre = await openCentre(user);
+    expect(await within(centre).findByText('Notification n1')).toBeInTheDocument();
+    expect(within(centre).queryByRole('button', { name: /Mark as read/ })).toBeNull();
+    expect(within(centre).queryByRole('button', { name: 'Mark all as read' })).toBeNull();
+  }, 20_000);
 });
 
 describe('notification model', () => {

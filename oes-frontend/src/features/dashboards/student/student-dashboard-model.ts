@@ -35,6 +35,11 @@ export const REGISTRATION_LABELS: Readonly<Record<RegistrationStatus, StatusLabe
 
 export const PAYMENT_LABELS: Readonly<Record<PaymentStatus, StatusLabel>> = {
   NOT_APPLICABLE: { label: 'Not required', tone: 'neutral', description: 'No payment is due.' },
+  SPONSORED: {
+    label: 'Sponsored',
+    tone: 'success',
+    description: 'Your registration fee is paid by your school.',
+  },
   PENDING: { label: 'Pending', tone: 'warning', description: 'The registration fee is due.' },
   PROCESSING: {
     label: 'Processing',

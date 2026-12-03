@@ -8,6 +8,7 @@
 export { ADMIN_DASHBOARD_ENDPOINTS } from './admin-dashboard-endpoints';
 export { AUTH_ENDPOINTS } from './auth-endpoints';
 export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
+export { PAYMENT_ENDPOINTS } from './payment-endpoints';
 export { PUBLIC_SITE_ENDPOINTS } from './public-site-endpoints';
 export { REGISTRATION_ENDPOINTS } from './registration-endpoints';
 export { SCHOOL_ADMIN_ENDPOINTS } from './school-admin-endpoints';

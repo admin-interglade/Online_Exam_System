@@ -12,7 +12,8 @@ export const notificationsModule: FeatureModule = {
   headerActions: [
     {
       id: 'notification-bell',
-      access: { anyRole: [ROLES.STUDENT] },
+      // Backend guards: role STUDENT + `notifications:read` (list, count).
+      access: { anyRole: [ROLES.STUDENT], allPermissions: ['notifications:read'] },
       load: async () => ({
         default: (await import('./components/NotificationBell')).NotificationBell,
       }),

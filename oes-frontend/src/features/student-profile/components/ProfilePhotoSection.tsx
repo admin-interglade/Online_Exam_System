@@ -23,7 +23,8 @@ import styles from '../StudentProfile.module.css';
 
 export interface ProfilePhotoSectionProps {
   profile: StudentProfile;
-  onSave: (request: UpdateStudentProfileRequest) => Promise<StudentProfile>;
+  /** Null without `student-profile:update`: the photo is shown but cannot be changed. */
+  onSave: ((request: UpdateStudentProfileRequest) => Promise<StudentProfile>) | null;
 }
 
 type Status = { kind: 'idle' } | { kind: 'saved' } | { kind: 'error'; message: string };
@@ -57,7 +58,7 @@ export function ProfilePhotoSection({ profile, onSave }: ProfilePhotoSectionProp
   };
 
   const save = async () => {
-    if (!file || saving) return;
+    if (!file || saving || !onSave) return;
     setSaving(true);
     setStatus({ kind: 'idle' });
     try {
@@ -92,56 +93,62 @@ export function ProfilePhotoSection({ profile, onSave }: ProfilePhotoSectionProp
             Use a clear, recent photo of your face. It is used to confirm your identity during
             exams. {describePhotoTypes(policy.allowedTypes)}, up to {formatBytes(policy.maxBytes)}.
           </p>
-          <input
-            ref={inputRef}
-            type="file"
-            accept={policy.allowedTypes.join(',')}
-            className="srOnly"
-            tabIndex={-1}
-            aria-hidden="true"
-            onChange={(event) => {
-              const chosen = event.target.files?.[0] ?? null;
-              setStatus({ kind: 'idle' });
-              if (!chosen) return;
-              const problem = validatePhoto(chosen, policy);
-              if (problem) {
-                clearSelection();
-                setStatus({ kind: 'error', message: problem });
-                return;
-              }
-              setFile(chosen);
-            }}
-          />
-          <div className={styles.actions}>
-            <Button
-              variant="secondary"
-              leadingIcon={<ImageUp aria-hidden="true" />}
-              aria-describedby={hintId}
-              disabled={saving}
-              onClick={() => inputRef.current?.click()}
-            >
-              {current || file ? 'Choose a different photo' : 'Choose a photo'}
-            </Button>
-            {file && (
-              <>
+          {onSave ? (
+            <>
+              <input
+                ref={inputRef}
+                type="file"
+                accept={policy.allowedTypes.join(',')}
+                className="srOnly"
+                tabIndex={-1}
+                aria-hidden="true"
+                onChange={(event) => {
+                  const chosen = event.target.files?.[0] ?? null;
+                  setStatus({ kind: 'idle' });
+                  if (!chosen) return;
+                  const problem = validatePhoto(chosen, policy);
+                  if (problem) {
+                    clearSelection();
+                    setStatus({ kind: 'error', message: problem });
+                    return;
+                  }
+                  setFile(chosen);
+                }}
+              />
+              <div className={styles.actions}>
                 <Button
-                  loading={saving}
-                  leadingIcon={<Save aria-hidden="true" />}
-                  onClick={() => void save()}
-                >
-                  {saving ? 'Saving…' : 'Save photo'}
-                </Button>
-                <Button
-                  variant="tertiary"
-                  leadingIcon={<X aria-hidden="true" />}
+                  variant="secondary"
+                  leadingIcon={<ImageUp aria-hidden="true" />}
+                  aria-describedby={hintId}
                   disabled={saving}
-                  onClick={clearSelection}
+                  onClick={() => inputRef.current?.click()}
                 >
-                  Cancel
+                  {current || file ? 'Choose a different photo' : 'Choose a photo'}
                 </Button>
-              </>
-            )}
-          </div>
+                {file && (
+                  <>
+                    <Button
+                      loading={saving}
+                      leadingIcon={<Save aria-hidden="true" />}
+                      onClick={() => void save()}
+                    >
+                      {saving ? 'Saving…' : 'Save photo'}
+                    </Button>
+                    <Button
+                      variant="tertiary"
+                      leadingIcon={<X aria-hidden="true" />}
+                      disabled={saving}
+                      onClick={clearSelection}
+                    >
+                      Cancel
+                    </Button>
+                  </>
+                )}
+              </div>
+            </>
+          ) : (
+            <p className={styles.note}>You can't change your photo here. Ask your School Admin.</p>
+          )}
         </div>
       </div>
       {status.kind === 'error' && (

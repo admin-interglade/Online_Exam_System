@@ -10,6 +10,7 @@ import { ErrorState } from '@/components/feedback/ErrorState';
 import { Checkbox } from '@/components/inputs/Checkbox';
 import { Select } from '@/components/inputs/Select';
 import { Skeleton } from '@/components/loaders/Skeleton';
+import { useAccess } from '@/hooks/use-access';
 import {
   useMarkAllNotificationsRead,
   useMarkNotificationRead,
@@ -44,6 +45,9 @@ export interface NotificationCenterProps {
 /** Filterable, paged notification history with mark-read actions. Lives in the bell's drawer. */
 export function NotificationCenter({ unreadCount, onNavigate }: NotificationCenterProps) {
   const navigate = useNavigate();
+  const can = useAccess();
+  // Backend guard for mark-read routes: `notifications:update`.
+  const canMarkRead = can({ allPermissions: ['notifications:update'] });
   const [filters, setFilters] = useState<NotificationFilters>({
     category: null,
     unreadOnly: false,
@@ -60,11 +64,11 @@ export function NotificationCenter({ unreadCount, onNavigate }: NotificationCent
 
   const open = useCallback(
     (id: string, read: boolean, href: string) => {
-      if (!read) markRead.mutate(id);
+      if (!read && canMarkRead) markRead.mutate(id);
       onNavigate();
       void navigate(href);
     },
-    [markRead, navigate, onNavigate],
+    [canMarkRead, markRead, navigate, onNavigate],
   );
 
   return (
@@ -94,19 +98,21 @@ export function NotificationCenter({ unreadCount, onNavigate }: NotificationCent
               ? 'No unread notifications'
               : `${String(unreadCount)} unread`}
         </p>
-        <Button
-          size="sm"
-          variant="tertiary"
-          leadingIcon={<CheckCheck aria-hidden="true" />}
-          loading={markAll.isPending}
-          disabled={!unreadCount || markAll.isPending}
-          onClick={() => {
-            markRead.reset();
-            markAll.mutate();
-          }}
-        >
-          Mark all as read
-        </Button>
+        {canMarkRead && (
+          <Button
+            size="sm"
+            variant="tertiary"
+            leadingIcon={<CheckCheck aria-hidden="true" />}
+            loading={markAll.isPending}
+            disabled={!unreadCount || markAll.isPending}
+            onClick={() => {
+              markRead.reset();
+              markAll.mutate();
+            }}
+          >
+            Mark all as read
+          </Button>
+        )}
       </div>
       {readError && <Alert status="error">{readErrorMessage(readError)}</Alert>}
 
@@ -142,6 +148,7 @@ export function NotificationCenter({ unreadCount, onNavigate }: NotificationCent
                 notification={item}
                 href={safeNotificationLink(item.link, isKnownPath)}
                 busy={markRead.isPending && markRead.variables === item.id}
+                canMarkRead={canMarkRead}
                 onMarkRead={() => {
                   markAll.reset();
                   if (!markRead.isPending) markRead.mutate(item.id);

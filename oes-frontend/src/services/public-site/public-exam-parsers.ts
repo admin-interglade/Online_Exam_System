@@ -61,9 +61,15 @@ function readReferences(value: unknown): PublicReference[] {
   return value.map(readReference).filter((item): item is PublicReference => item !== null);
 }
 
+/** The backend's `{ data: … }` envelope, or the payload itself (labelled sample data). */
+export function unwrapData(payload: unknown): unknown {
+  return isRecord(payload) && 'data' in payload ? payload.data : payload;
+}
+
 function readItems(payload: unknown): unknown[] | null {
-  if (Array.isArray(payload)) return payload as unknown[];
-  if (isRecord(payload) && Array.isArray(payload.items)) return payload.items as unknown[];
+  const body = unwrapData(payload);
+  if (Array.isArray(body)) return body as unknown[];
+  if (isRecord(body) && Array.isArray(body.items)) return body.items as unknown[];
   return null;
 }
 
@@ -123,7 +129,8 @@ export function parseExamSchedules(payload: unknown): PublicExamSchedule[] {
   return schedules;
 }
 
-export function parseEligibilityOptions(payload: unknown): EligibilityFormOptions {
+export function parseEligibilityOptions(response: unknown): EligibilityFormOptions {
+  const payload = unwrapData(response);
   if (!isRecord(payload)) {
     throw new ApiError('unknown', { cause: 'Unexpected eligibility options payload' });
   }
@@ -138,7 +145,8 @@ export function parseEligibilityOptions(payload: unknown): EligibilityFormOption
  * The backend's decision, as-is. An "eligible" answer without a category is treated as a
  * broken response rather than shown with an invented category.
  */
-export function parseEligibilityResult(payload: unknown): EligibilityResult {
+export function parseEligibilityResult(response: unknown): EligibilityResult {
+  const payload = unwrapData(response);
   const invalid = () => new ApiError('unknown', { cause: 'Unexpected eligibility payload' });
   if (!isRecord(payload)) throw invalid();
   const outcome = OUTCOMES.find((candidate) => candidate === payload.outcome);

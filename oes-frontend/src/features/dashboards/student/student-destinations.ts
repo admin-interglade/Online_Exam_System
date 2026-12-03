@@ -16,7 +16,7 @@ export interface StudentDestinations {
 }
 
 export const STUDENT_DESTINATIONS: StudentDestinations = {
-  payment: null,
+  payment: '/app/student/payment',
   examStart: null,
   result: null,
   notifications: null,

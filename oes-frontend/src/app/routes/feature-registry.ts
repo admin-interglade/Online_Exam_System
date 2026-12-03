@@ -3,6 +3,7 @@ import { LayoutDashboard } from 'lucide-react';
 import { authenticationModule } from '@/features/authentication/routes';
 import { dashboardsModule } from '@/features/dashboards/routes';
 import { notificationsModule } from '@/features/notifications/routes';
+import { paymentsModule } from '@/features/payments/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
 import { registrationModule } from '@/features/registration/routes';
 import { schoolAdminsModule } from '@/features/school-admins/routes';
@@ -31,6 +32,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   systemSettingsModule,
   studentProfileModule,
   notificationsModule,
+  paymentsModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */
