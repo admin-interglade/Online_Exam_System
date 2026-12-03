@@ -1,3 +1,4 @@
+import { type ComponentType } from 'react';
 import { type RouteObject, type UIMatch } from 'react-router';
 import { type LucideIcon } from 'lucide-react';
 
@@ -37,12 +38,26 @@ export interface NavigationItem {
  * `guestRoutes` nest under AuthLayout for signed-out users only (signed-in users are
  * redirected away), e.g. registration.
  */
+/**
+ * A control a feature adds to the signed-in header (e.g. a notification bell). Loaded lazily, so
+ * it may import the router and other app modules without an import cycle.
+ */
+export interface HeaderAction {
+  id: string;
+  /** Hidden when the current user does not satisfy it. Backend must still enforce. */
+  access?: AccessRequirement;
+  load: () => Promise<{ default: ComponentType }>;
+  /** Lower numbers render first (left of the theme and account menus). */
+  order?: number;
+}
+
 export interface FeatureModule {
   id: string;
   routes: RouteObject[];
   publicRoutes?: RouteObject[];
   guestRoutes?: RouteObject[];
   navigation?: NavigationItem[];
+  headerActions?: HeaderAction[];
 }
 
 export function getRouteHandle(match: UIMatch): RouteHandle | undefined {

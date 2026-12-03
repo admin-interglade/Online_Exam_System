@@ -149,6 +149,9 @@
   --size-auth-card: 420px;
   --size-auth-card-wide: 760px;
   --size-otp-input: 200px;
+  --size-dashboard-card-min: 180px;
+  --size-dashboard-fact-min: 120px;
+  --size-profile-photo: 96px;
   --size-dropdown-max-height: 280px;
   --size-tooltip-max: 240px;
   --size-toast: 360px;

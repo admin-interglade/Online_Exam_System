@@ -17,6 +17,12 @@ function dashboardRoute(role: Role): RouteObject {
         path,
         handle: { title, breadcrumb: title },
         lazy: async () => {
+          // The student dashboard is the R18 overview; other roles keep their landing page
+          // until their own dashboard tickets.
+          if (role === ROLES.STUDENT) {
+            const { StudentDashboardPage } = await import('./student/StudentDashboardPage');
+            return { Component: StudentDashboardPage };
+          }
           const { RoleDashboardPage } = await import('./pages/RoleDashboardPage');
           return { element: <RoleDashboardPage role={role} /> };
         },

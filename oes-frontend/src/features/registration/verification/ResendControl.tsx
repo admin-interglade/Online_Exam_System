@@ -1,8 +1,8 @@
 import { RotateCw } from 'lucide-react';
 
 import { Button } from '@/components/buttons/Button';
+import { useSecondsLeft } from '@/hooks/use-seconds-left';
 
-import { useSecondsLeft } from './use-seconds-left';
 import { formatDuration } from './verification-model';
 
 import styles from '../Registration.module.css';

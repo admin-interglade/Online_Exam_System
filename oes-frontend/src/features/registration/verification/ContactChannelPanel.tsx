@@ -7,11 +7,11 @@ import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
 import { Badge } from '@/components/common/Badge';
 import { useResendOtp, useSendOtp, useVerifyOtp } from '@/hooks/use-contact-verification-queries';
+import { useSecondsLeft } from '@/hooks/use-seconds-left';
 import { type OtpPolicySummary, type VerificationChannel } from '@/types/contact-verification';
 
 import { OtpForm } from './OtpForm';
 import { ResendControl } from './ResendControl';
-import { useSecondsLeft } from './use-seconds-left';
 import {
   CONTACT_LABELS,
   describeValidity,

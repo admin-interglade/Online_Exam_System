@@ -16,6 +16,7 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { selectSidebarCollapsed, sidebarToggled } from '@/store/slices/ui-slice';
 import { cn } from '@/utils/class-names';
 
+import { HeaderActions } from './HeaderActions';
 import { SidebarNav } from './SidebarNav';
 import { UserMenu } from './UserMenu';
 
@@ -64,6 +65,7 @@ export function AdminLayout() {
         )}
         <BrandMark to={ROUTES.DASHBOARD} />
         <div className={styles.headerActions}>
+          <HeaderActions />
           <ThemeMenu />
           <UserMenu />
         </div>

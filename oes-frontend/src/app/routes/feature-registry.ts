@@ -2,11 +2,13 @@ import { LayoutDashboard } from 'lucide-react';
 
 import { authenticationModule } from '@/features/authentication/routes';
 import { dashboardsModule } from '@/features/dashboards/routes';
+import { notificationsModule } from '@/features/notifications/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
 import { registrationModule } from '@/features/registration/routes';
+import { studentProfileModule } from '@/features/student-profile/routes';
 
 import { ROUTES } from './paths';
-import { type FeatureModule, type NavigationItem } from './route-handle';
+import { type FeatureModule, type HeaderAction, type NavigationItem } from './route-handle';
 
 /**
  * Feature modules registered with the app. To add one:
@@ -19,6 +21,9 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   registrationModule,
   authenticationModule,
   dashboardsModule,
+
+  studentProfileModule,
+  notificationsModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */
@@ -30,3 +35,8 @@ export const NAVIGATION_ITEMS: readonly NavigationItem[] = [
   ...CORE_NAVIGATION,
   ...FEATURE_MODULES.flatMap((feature) => feature.navigation ?? []),
 ].sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER));
+
+/** Header controls contributed by features, in display order. */
+export const HEADER_ACTIONS: readonly HeaderAction[] = FEATURE_MODULES.flatMap(
+  (feature) => feature.headerActions ?? [],
+).sort((a, b) => (a.order ?? Number.MAX_SAFE_INTEGER) - (b.order ?? Number.MAX_SAFE_INTEGER));

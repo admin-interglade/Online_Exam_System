@@ -8,3 +8,4 @@
 export { AUTH_ENDPOINTS } from './auth-endpoints';
 export { PUBLIC_SITE_ENDPOINTS } from './public-site-endpoints';
 export { REGISTRATION_ENDPOINTS } from './registration-endpoints';
+export { STUDENT_ENDPOINTS } from './student-endpoints';
