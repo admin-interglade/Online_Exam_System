@@ -1,11 +1,21 @@
 import { authModule } from './auth/index.js';
+import { contactRequestsAdminModule, contactRequestsModule } from './contact-requests/index.js';
 import type { AppModule } from './module.types.js';
+import { publicSiteModule } from './public-site/index.js';
+import { systemSettingsModule } from './system-settings/index.js';
 
 /**
  * Registered feature modules (modules with HTTP routes). Scaffold a module with
  * `npm run module:new -- <name>`, then add it here. See src/modules/README.md.
- * Service-only modules (`schools`, `student-categories`) are used through their `index.ts`.
+ * Service-only modules (`organizations`, `schools`, `student-categories`) are used through their
+ * `index.ts`.
  */
-export const appModules: readonly AppModule[] = [authModule];
+export const appModules: readonly AppModule[] = [
+  authModule,
+  publicSiteModule,
+  contactRequestsModule,
+  contactRequestsAdminModule,
+  systemSettingsModule,
+];
 
 export type { AppModule } from './module.types.js';

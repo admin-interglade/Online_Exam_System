@@ -1,0 +1,61 @@
+import type { ColumnType, Generated, Selectable } from 'kysely';
+
+/** `exam_levels` (migration 202612020008). */
+export interface ExamLevelsTable {
+  id: Generated<string>;
+  organization_id: string;
+  code: string;
+  name: string;
+  sequence: number;
+  description: string | null;
+  is_active: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  created_by: string | null;
+  updated_by: string | null;
+}
+
+export const EXAM_STATUSES = ['DRAFT', 'SCHEDULED', 'PUBLISHED', 'CLOSED', 'ARCHIVED'] as const;
+export type ExamStatus = (typeof EXAM_STATUSES)[number];
+
+/** `exams` (migration 202612020008). Money and marks are `numeric`: pg returns them as strings. */
+export interface ExamsTable {
+  id: Generated<string>;
+  organization_id: string;
+  category_id: string;
+  exam_level_id: string;
+  code: string;
+  title: string;
+  description: string | null;
+  status: Generated<ExamStatus>;
+  registration_opens_at: Date | null;
+  registration_closes_at: Date | null;
+  starts_at: Date | null;
+  ends_at: Date | null;
+  duration_minutes: number;
+  total_marks: ColumnType<string, string | number, string | number>;
+  pass_marks: ColumnType<string | null, string | number | null, string | number | null>;
+  fee_amount: ColumnType<string, string | number | undefined, string | number>;
+  currency: Generated<string>;
+  max_attempts: Generated<number>;
+  shuffle_questions: Generated<boolean>;
+  shuffle_options: Generated<boolean>;
+  proctoring_enabled: Generated<boolean>;
+  snapshot_interval_seconds: number | null;
+  settings: ColumnType<Record<string, unknown>, string | undefined, string>;
+  published_at: Date | null;
+  published_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+  created_by: string | null;
+  updated_by: string | null;
+}
+
+export type ExamRow = Selectable<ExamsTable>;
+
+declare module '../../database/schema.js' {
+  interface Database {
+    exam_levels: ExamLevelsTable;
+    exams: ExamsTable;
+  }
+}

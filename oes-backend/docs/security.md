@@ -45,7 +45,11 @@ Contracts only (`common/security/session.ts`); the identity module implements th
 - Deny by default. Every non-public route uses `requireAuth` or `requireAccess({ anyRole, allPermissions })`.
 - Prefer permissions (`<module>:<action>`) over role checks. Roles map to permissions in the identity module.
 - **Module rule:** object-level checks in services: `requireTenant`, `assertWithinTenant`
-  (404 across tenants), `isOwner` for user-owned records. Repositories scope every query by tenant.
+  (404 across tenants for resources loaded by id), `isOwner` for user-owned records. Repositories
+  scope every query by tenant.
+- Client-supplied `schoolId` / `studentId` values are checked with `requireScope` (modules/auth)
+  before the controller runs: 403 when outside the caller's scope. Every 403 is audited as
+  `auth.access.denied`. Matrix and rules: [rbac.md](rbac.md), [ADR 0003](adr/0003-rbac-permission-matrix-and-data-scope.md).
 - The frontend's role checks are UX only; the backend authorizes every request.
 
 ## Input and data access

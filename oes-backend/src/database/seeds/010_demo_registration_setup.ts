@@ -50,6 +50,12 @@ const CATEGORIES = [
 
 export async function run(db: Kysely<Database>): Promise<void> {
   await db
+    .insertInto('organizations')
+    .values({ id: DEMO_ORGANIZATION_ID, code: 'DEMO', name: 'Demo Organization' })
+    .onConflict((oc) => oc.doNothing())
+    .execute();
+
+  await db
     .insertInto('schools')
     .values(SCHOOLS.map((school) => ({ ...school, organization_id: DEMO_ORGANIZATION_ID })))
     .onConflict((oc) => oc.doNothing())

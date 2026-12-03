@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { CAPTCHA_PROVIDERS } from '../integrations/captcha/captcha-verifier.js';
+
 /**
  * Schema for every environment variable the service reads. This file is the single source of
  * truth: add a variable here, map it in `config/index.ts`, and document it in `.env.example`.
@@ -21,6 +23,15 @@ const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'
 export const DATABASE_SSL_MODES = ['disable', 'require', 'verify-full'] as const;
 
 const MAX_SAFE = Number.MAX_SAFE_INTEGER;
+
+function isTimeZone(value: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function int(defaultValue: number, min = 0, max = MAX_SAFE) {
   return z.coerce.number().int().min(min).max(max).default(defaultValue);
@@ -117,6 +128,9 @@ export const envSchema = z
     LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
     LOG_PRETTY: flag(false),
     AUDIT_LOG_ENABLED: flag(true),
+    // Where audit events go: `log` (the audit log channel) or `database` (the append-only
+    // audit_events table, plus the log channel). Defaults to `database` in staging/production.
+    AUDIT_SINK: z.enum(['log', 'database']).optional(),
 
     // API documentation
     OPENAPI_ENABLED: z.stringbool().optional(),
@@ -170,6 +184,27 @@ export const envSchema = z
     AUTH_LOGIN_RATE_LIMIT_MAX: int(20, 1, 10_000),
     AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
 
+    // Public website (OES-29/30/31/32). The organization whose exams, categories and fee the
+    // public site shows; defaults to AUTH_REGISTRATION_ORGANIZATION_ID.
+    PUBLIC_SITE_ORGANIZATION_ID: z.uuid().optional(),
+    // IANA time zone public schedules are published in and eligibility ages are computed in.
+    PUBLIC_SITE_TIME_ZONE: z
+      .string()
+      .refine(isTimeZone, { error: 'must be an IANA time zone, e.g. Asia/Kolkata' })
+      .default('Asia/Kolkata'),
+    // Per-IP limit for POST /public/eligibility-check.
+    PUBLIC_ELIGIBILITY_RATE_LIMIT_MAX: int(30, 1, 10_000),
+    PUBLIC_ELIGIBILITY_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
+
+    // Contact / enquiry form (OES-32).
+    CAPTCHA_PROVIDER: z.enum(CAPTCHA_PROVIDERS).default('mock'),
+    CAPTCHA_SECRET_KEY: z.string().min(1).optional(),
+    // Who is emailed about each new enquiry (comma-separated). Empty = no notification.
+    CONTACT_NOTIFY_EMAILS: csvList.pipe(z.array(z.email())),
+    // Per-IP limit for POST /contact-requests.
+    CONTACT_RATE_LIMIT_MAX: int(5, 1, 10_000),
+    CONTACT_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
+
     // Auth module: password recovery (R3, R4) and change (R5).
     // Recovery methods offered (comma-separated: email = reset link, mobile = SMS code).
     AUTH_PASSWORD_RESET_METHODS: z
@@ -213,7 +248,15 @@ export const envSchema = z
       fail('NODE_TLS_REJECT_UNAUTHORIZED', 'disabling TLS certificate verification is forbidden');
     }
 
+    if (env.CAPTCHA_PROVIDER !== 'mock' && !env.CAPTCHA_SECRET_KEY) {
+      fail('CAPTCHA_SECRET_KEY', `is required when CAPTCHA_PROVIDER is ${env.CAPTCHA_PROVIDER}`);
+    }
+
     if (!DEPLOYED_ENVIRONMENTS.has(env.APP_ENV)) return;
+
+    if (env.CAPTCHA_PROVIDER === 'mock') {
+      fail('CAPTCHA_PROVIDER', 'must be a real provider in staging and production');
+    }
 
     if (env.DATABASE_SSL_MODE !== 'verify-full') {
       fail('DATABASE_SSL_MODE', 'must be "verify-full" in staging and production');
@@ -223,6 +266,9 @@ export const envSchema = z
     }
     if (env.TRUST_PROXY === true) {
       fail('TRUST_PROXY', 'must list proxy IPs/CIDRs or a hop count, not "true"');
+    }
+    if (env.AUDIT_SINK === 'log') {
+      fail('AUDIT_SINK', 'must be "database" in staging and production (durable audit trail)');
     }
     if (env.LOG_PRETTY) {
       fail('LOG_PRETTY', 'must be false in staging and production (structured JSON only)');

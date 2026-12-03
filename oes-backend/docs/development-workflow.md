@@ -11,7 +11,7 @@
 ## Pull request checklist
 
 - [ ] `npm run verify` passes locally (typecheck, lint, format, tests, build).
-- [ ] New endpoints have request + response schemas, guards, and tests for 401/403/404-cross-tenant.
+- [ ] New endpoints have request + response schemas, guards, and tests for 401, 403 (missing permission, out-of-scope school/student), and 404 cross-tenant. New permissions go into `permission-matrix.ts` plus a migration (docs/rbac.md).
 - [ ] Repository queries are tenant-scoped; services audit sensitive actions.
 - [ ] Migrations are forward-safe (expand/contract), indexed, and named by convention.
 - [ ] No secrets, personal data or `console.*`; new env vars added to `env.schema.ts` and `.env.example`.

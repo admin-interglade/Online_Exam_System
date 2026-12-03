@@ -1,4 +1,4 @@
-import type { ErrorRequestHandler, RequestHandler } from 'express';
+import type { ErrorRequestHandler, Request, RequestHandler } from 'express';
 
 import {
   AppError,
@@ -101,6 +101,30 @@ export function toErrorResponse(error: unknown, correlationId: string): ErrorRes
   };
 }
 
+/**
+ * Every authorization failure (403 FORBIDDEN) is written to the audit trail as
+ * `auth.access.denied`: who (actor, session and roles come from the request context), which
+ * API (method + route template, so no ids or query strings), when, and the internal reason.
+ * Never awaited and never allowed to change the response: a failing audit sink is logged.
+ */
+function recordDenial(error: unknown, request: Request): void {
+  const route = (request.route as { path?: unknown } | undefined)?.path;
+  const api = typeof route === 'string' ? `${request.baseUrl}${route}` : request.path;
+  const reason = error instanceof AppError ? (error.reason ?? 'forbidden') : 'forbidden';
+  const principal = request.principal;
+  request.log.warn({ userId: principal?.userId ?? null, api, reason }, 'access denied');
+  request.deps.audit
+    .record({
+      action: 'auth.access.denied',
+      outcome: 'denied',
+      resource: { type: 'api', id: `${request.method} ${api}` },
+      metadata: { reason, roles: principal?.roles ?? [], method: request.method, api },
+    })
+    .catch((auditError: unknown) => {
+      request.log.error({ err: auditError }, 'failed to record access denial');
+    });
+}
+
 /** Final error middleware: every failure leaves through here as the standard envelope. */
 export const errorHandler: ErrorRequestHandler = (error: unknown, request, response, next) => {
   if (response.headersSent) {
@@ -109,6 +133,7 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, request, respo
     return;
   }
   const result = toErrorResponse(error, request.id);
+  if (result.body.error.code === 'FORBIDDEN') recordDenial(error, request);
   if (result.statusCode >= 500) {
     // Full diagnostics (stack, cause chain) go to protected logs only.
     request.log.error({ err: error }, 'request failed');

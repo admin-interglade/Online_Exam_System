@@ -7,6 +7,7 @@ import { createDatabase, type DatabaseHandle } from '../../src/database/client.j
 import { createMigrator } from '../../src/database/migrator.js';
 import { todayInTimeZone } from '../../src/modules/auth/registration.rules.js';
 import type { InMemoryAuditSink } from '../../src/observability/audit/audit-service.js';
+import { createTestOrganization } from '../helpers/database.js';
 import {
   ALLOWED_ORIGIN,
   buildTestApp,
@@ -90,6 +91,7 @@ describe.skipIf(!url)('student registration (PostgreSQL)', () => {
     await database.waitUntilReady();
     const migrated = await createMigrator(database.db).migrateToLatest();
     expect(migrated.error).toBeUndefined();
+    await createTestOrganization(database.db, organizationId);
 
     const schools = await database.db
       .insertInto('schools')

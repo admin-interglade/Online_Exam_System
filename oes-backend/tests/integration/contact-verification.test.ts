@@ -11,6 +11,7 @@ import { MockEmailProvider } from '../../src/integrations/email/email-provider.j
 import { ProviderError } from '../../src/integrations/errors.js';
 import { MockSmsProvider } from '../../src/integrations/sms/sms-provider.js';
 import { requireVerifiedContacts } from '../../src/modules/auth/index.js';
+import { createTestOrganization } from '../helpers/database.js';
 import {
   ALLOWED_ORIGIN,
   buildTestApp,
@@ -59,6 +60,7 @@ describe.skipIf(!url)('contact verification (PostgreSQL)', () => {
     database = createDatabase(testConfig(env()), pino({ level: 'silent' }));
     await database.waitUntilReady();
     expect((await createMigrator(database.db).migrateToLatest()).error).toBeUndefined();
+    await createTestOrganization(database.db, organizationId);
 
     ({ app } = await buildTestApp({
       env: { ...env(), AUTH_OTP_RESEND_COOLDOWN_SECONDS: '0' },

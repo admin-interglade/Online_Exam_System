@@ -24,6 +24,8 @@ src/database/migrations/<stamp>_create_exam_sessions.ts
 
 Then register it in `src/modules/index.ts`, migrate, and write tests in
 `tests/integration/<module>.test.ts` (happy path, validation, 401, 403, cross-tenant 404).
+New permission codes go into `src/modules/auth/permission-matrix.ts` plus a migration
+(see docs/rbac.md).
 
 ## Rules
 
@@ -31,6 +33,7 @@ Then register it in `src/modules/index.ts`, migrate, and write tests in
 - Other modules may import only what a module exports from its `index.ts` (usually a service).
   Never import another module's repository or tables.
 - Every route has guards (or a comment explaining why it is public) and request + response schemas.
-- Every query is tenant-scoped. Cross-tenant reads return 404.
+- Every query is tenant-scoped. Cross-tenant reads by id return 404; client-supplied `schoolId` /
+  `studentId` are checked with `requireScope` from `modules/auth` (403, audited).
 - Audit security-relevant and business-significant actions (`<module>.<entity>.<verb>`).
 - Module-specific config goes into `env.schema.ts` under a `<MODULE>_` prefix.

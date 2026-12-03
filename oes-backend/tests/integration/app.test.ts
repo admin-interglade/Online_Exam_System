@@ -372,6 +372,9 @@ describe('OpenAPI', () => {
         COOKIE_SECRET: 'Zq8v1n4Lk2Rt7Yw9Pm3Xc6Bd0Hs5Jf8Ga2Ue4Wi7Oo',
         REQUIRE_HTTPS: 'true',
         TRUST_PROXY: '127.0.0.1',
+        CAPTCHA_PROVIDER: 'turnstile',
+        CAPTCHA_SECRET_KEY: 'test-captcha-secret',
+        AUTH_PASSWORD_RESET_URL: 'https://exams.test/reset-password',
       },
     });
     const response = await app.inject({

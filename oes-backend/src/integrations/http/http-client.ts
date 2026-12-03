@@ -47,6 +47,8 @@ export interface HttpRequest<T> {
   readonly headers?: Readonly<Record<string, string>>;
   /** Serialized as JSON. */
   readonly body?: unknown;
+  /** Sent as `application/x-www-form-urlencoded` instead of `body` (e.g. CAPTCHA siteverify). */
+  readonly form?: Readonly<Record<string, string>>;
   /** Makes a POST/PATCH safe to retry and lets the provider de-duplicate it. */
   readonly idempotencyKey?: string;
   /** Validates the JSON response. Strongly recommended: never trust a provider's payload shape. */
@@ -111,7 +113,10 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         ...(request.idempotencyKey ? { [HEADERS.IDEMPOTENCY_KEY]: request.idempotencyKey } : {}),
       };
       let body: string | undefined;
-      if (request.body !== undefined) {
+      if (request.form !== undefined) {
+        headers['content-type'] = 'application/x-www-form-urlencoded';
+        body = new URLSearchParams(request.form).toString();
+      } else if (request.body !== undefined) {
         headers['content-type'] = 'application/json';
         body = JSON.stringify(request.body);
       }

@@ -9,3 +9,4 @@ docs
 templates
 *.log
 .git
+deploy

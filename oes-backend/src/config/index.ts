@@ -55,13 +55,27 @@ export interface AppConfig {
     readonly startup: { readonly retries: number; readonly retryDelayMs: number };
   };
   readonly logging: { readonly level: LogLevel; readonly pretty: boolean };
-  readonly audit: { readonly enabled: boolean };
+  readonly audit: { readonly enabled: boolean; readonly sink: 'log' | 'database' };
   readonly docs: { readonly openApiEnabled: boolean };
   readonly integrations: {
     readonly mode: RawEnv['INTEGRATIONS_MODE'];
     readonly http: { readonly timeoutMs: number; readonly maxRetries: number };
   };
   readonly featureFlags: readonly string[];
+  readonly publicSite: {
+    /** Organization shown on the public website; `null` = nothing published yet. */
+    readonly organizationId: string | null;
+    readonly timeZone: string;
+    readonly eligibilityRateLimit: { readonly max: number; readonly windowMs: number };
+  };
+  readonly contact: {
+    readonly captcha: {
+      readonly provider: RawEnv['CAPTCHA_PROVIDER'];
+      readonly secretKey: string | null;
+    };
+    readonly notifyEmails: readonly string[];
+    readonly rateLimit: { readonly max: number; readonly windowMs: number };
+  };
   readonly auth: {
     readonly registration: {
       /** Organization that self-registered students join; `null` keeps registration closed. */
@@ -195,13 +209,30 @@ export function loadConfig(
       },
     },
     logging: { level: env.LOG_LEVEL, pretty: env.LOG_PRETTY },
-    audit: { enabled: env.AUDIT_LOG_ENABLED },
+    audit: {
+      enabled: env.AUDIT_LOG_ENABLED,
+      sink: env.AUDIT_SINK ?? (isDeployed ? 'database' : 'log'),
+    },
     docs: { openApiEnabled: env.OPENAPI_ENABLED ?? env.APP_ENV !== 'production' },
     integrations: {
       mode: env.INTEGRATIONS_MODE,
       http: { timeoutMs: env.OUTBOUND_HTTP_TIMEOUT_MS, maxRetries: env.OUTBOUND_HTTP_MAX_RETRIES },
     },
     featureFlags: env.FEATURE_FLAGS,
+    publicSite: {
+      organizationId:
+        env.PUBLIC_SITE_ORGANIZATION_ID ?? env.AUTH_REGISTRATION_ORGANIZATION_ID ?? null,
+      timeZone: env.PUBLIC_SITE_TIME_ZONE,
+      eligibilityRateLimit: {
+        max: env.PUBLIC_ELIGIBILITY_RATE_LIMIT_MAX,
+        windowMs: env.PUBLIC_ELIGIBILITY_RATE_LIMIT_WINDOW_MS,
+      },
+    },
+    contact: {
+      captcha: { provider: env.CAPTCHA_PROVIDER, secretKey: env.CAPTCHA_SECRET_KEY ?? null },
+      notifyEmails: env.CONTACT_NOTIFY_EMAILS,
+      rateLimit: { max: env.CONTACT_RATE_LIMIT_MAX, windowMs: env.CONTACT_RATE_LIMIT_WINDOW_MS },
+    },
     auth: {
       registration: {
         organizationId: env.AUTH_REGISTRATION_ORGANIZATION_ID ?? null,

@@ -7,6 +7,7 @@ import { loadConfig } from '../../../config/index.js';
 import { createDatabase } from '../../../database/client.js';
 import { withTransaction } from '../../../database/transaction.js';
 import { createLogger } from '../../../observability/logger.js';
+import { OrganizationsService } from '../../organizations/index.js';
 import { USERNAME_PATTERN } from '../login-identifier.js';
 import { isValidMobile, normalizeMobile } from '../registration.rules.js';
 
@@ -90,6 +91,9 @@ async function main(): Promise<void> {
   const logger = createLogger(config);
   const database = createDatabase(config, logger);
   try {
+    if (!(await new OrganizationsService(database.db).isActive(organizationId))) {
+      fail(`No active organization ${organizationId}. Create one with npm run org:create.`);
+    }
     let schoolId: string | null = null;
     if (role === ROLES.SCHOOL_ADMIN && values.school) {
       const lookup = values.school;

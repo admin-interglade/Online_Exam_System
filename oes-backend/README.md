@@ -67,6 +67,9 @@ The frontend's default `VITE_API_BASE_URL=http://localhost:8080/api` works out o
 | `npm run db:seed`                                                                | Environment-aware, idempotent seeds                              |
 | `npm run module:new -- <name>`                                                   | Scaffold a feature module                                        |
 | `npm run openapi:export`                                                         | Write `dist/openapi.json`                                        |
+| `npm run org:create -- --code <CODE> --name <name>`                              | Create an organization (bootstrap a new environment)             |
+| `npm run auth:create-user -- --role … --email …`                                 | Create an admin account                                          |
+| `npm run rbac:matrix`                                                            | Print the permission matrix (Markdown) for docs/rbac.md          |
 | `npm run audit:deps`                                                             | `npm audit` for production deps (high+)                          |
 
 ## Project structure
@@ -94,8 +97,10 @@ docs/                  architecture and standards
 - **Endpoints:** `/api/v1/<kebab-plural>`. Success `{ data, meta? }`. Errors
   `{ error: { code, message, correlationId, details? } }`. Pagination `?page&pageSize` (≤ 100), `?sort=-createdAt`.
 - **Layers:** controller (HTTP) → service (rules, transactions, audit) → repository (tenant-scoped SQL).
-- **Security:** deny by default (`requireAuth`/`requireAccess`), tenant checks in services
-  (cross-tenant → 404), zod on every input and output, no secrets in code or logs.
+- **Security:** deny by default (`requireAuth`/`requireAccess` + the permission matrix),
+  `requireScope` for client-supplied school/student ids (403, audited), tenant checks in services
+  (cross-tenant by id → 404), zod on every input and output, no secrets in code or logs.
+  See [docs/rbac.md](docs/rbac.md).
 - **Errors:** throw `AppError` for expected failures. Anything else becomes a generic 500 and is logged in full.
 - **Logs:** pino JSON with `correlationId`. Audit via `app.deps.audit.record(...)`.
 - **Config:** only `src/config` reads `process.env`. Only `integrations/http` makes outbound calls.
@@ -113,3 +118,8 @@ docs/                  architecture and standards
 | [development-workflow.md](docs/development-workflow.md)                 | Branching, PR checklist, CI gates, dependency hygiene, deployment                                    |
 | [decisions-and-open-questions.md](docs/decisions-and-open-questions.md) | Stack rationale, assumptions, items needing approval                                                 |
 | [src/modules/README.md](src/modules/README.md)                          | How to build a feature module                                                                        |
+| [rbac.md](docs/rbac.md)                                                 | Roles, permission matrix, data scope, audited denials                                                |
+| [data-model.md](docs/data-model.md)                                     | Every table and relationship (ER diagram)                                                            |
+| [public-site-api.md](docs/public-site-api.md)                           | Public website endpoints (fee, calendar, eligibility, enquiries) and frontend wiring                 |
+| [deployment.md](docs/deployment.md)                                     | Environments, configuration sources, CD pipeline, bootstrapping                                      |
+| [adr/](docs/adr/README.md)                                              | Architecture decision records                                                                        |

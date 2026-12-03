@@ -14,6 +14,7 @@ import {
 import { createDatabase } from '../../src/database/client.js';
 import { createIntegrations } from '../../src/integrations/index.js';
 import { DbSessionResolver } from '../../src/modules/auth/index.js';
+import { DbTenantSettingsProvider } from '../../src/modules/system-settings/index.js';
 import { AuditService, InMemoryAuditSink } from '../../src/observability/audit/audit-service.js';
 import { type HealthCheck, HealthRegistry } from '../../src/observability/health.js';
 import { NoopMetricsRecorder } from '../../src/observability/metrics.js';
@@ -75,6 +76,8 @@ export interface TestAppOptions {
   readonly sessionResolver?: SessionResolver;
   /** Use the real PostgreSQL session resolver (login tests). Ignored when `sessionResolver` is set. */
   readonly dbSessions?: boolean;
+  /** Read tenant settings from `system_settings` (PostgreSQL suites). Default: no settings. */
+  readonly dbSettings?: boolean;
   /** Defaults to scrypt with low cost parameters, so tests stay fast. */
   readonly passwordHasher?: PasswordHasher;
   readonly healthChecks?: readonly HealthCheck[];
@@ -166,7 +169,9 @@ export async function buildTestApp(options: TestAppOptions = {}) {
         : new NoSessionResolver()),
     passwordHasher: options.passwordHasher ?? new ScryptPasswordHasher({ logN: 10 }),
     featureFlags: new StaticFeatureFlagProvider(config.featureFlags),
-    tenantSettings: new EmptyTenantSettingsProvider(),
+    tenantSettings: options.dbSettings
+      ? new DbTenantSettingsProvider({ db: database.db, logger })
+      : new EmptyTenantSettingsProvider(),
     metrics: new NoopMetricsRecorder(),
     health,
   });

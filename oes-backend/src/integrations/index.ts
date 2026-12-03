@@ -2,6 +2,7 @@ import type { Logger } from 'pino';
 
 import type { AppConfig } from '../config/index.js';
 
+import { type CaptchaVerifier, createCaptchaVerifier } from './captcha/captcha-verifier.js';
 import { type EmailProvider, MockEmailProvider } from './email/email-provider.js';
 import { type IdentityProvider, MockIdentityProvider } from './identity/identity-provider.js';
 import { MockPaymentGateway, type PaymentGateway } from './payments/payment-gateway.js';
@@ -23,6 +24,7 @@ export interface Integrations {
   readonly payments: PaymentGateway;
   readonly identity: IdentityProvider;
   readonly idempotency: IdempotencyStore;
+  readonly captcha: CaptchaVerifier;
 }
 
 export function createIntegrations(config: AppConfig, logger: Logger): Integrations {
@@ -40,8 +42,20 @@ export function createIntegrations(config: AppConfig, logger: Logger): Integrati
     payments: new MockPaymentGateway(),
     identity: new MockIdentityProvider(),
     idempotency: new InMemoryIdempotencyStore(),
+    // CAPTCHA has a live adapter (OES-32): staging and production must not accept mock tokens.
+    captcha: createCaptchaVerifier({
+      provider: config.contact.captcha.provider,
+      secretKey: config.contact.captcha.secretKey,
+      timeoutMs: config.integrations.http.timeoutMs,
+      logger: log,
+    }),
   };
 }
 
+export {
+  type CaptchaVerifier,
+  MOCK_CAPTCHA_PASS_TOKEN,
+  MockCaptchaVerifier,
+} from './captcha/captcha-verifier.js';
 export { isProviderError, ProviderError } from './errors.js';
 export { createHttpClient, type HttpClient } from './http/http-client.js';

@@ -1,0 +1,141 @@
+import { type Role, ROLES } from '../../common/constants/roles.js';
+
+/**
+ * Role → permission matrix (OES-1 RBAC story). This is the single source of truth:
+ * docs/rbac.md shows it as a table, migration 202612020007 seeds it into `role_permissions`, and
+ * the PostgreSQL test suite checks that the database matches it. To change a grant, edit this
+ * file AND add a migration that applies the same change (a test fails until both agree).
+ *
+ * A permission says WHICH ACTION a role may perform. The DATA SCOPE it applies to comes from the
+ * role (see `DATA_SCOPE_BY_ROLE`) and is enforced by `requireScope` and tenant-scoped services:
+ * a SCHOOL_ADMIN with `students:read` reads only their school's students, and a STUDENT with
+ * `results:read` reads only their own results.
+ *
+ * Visitor is not a role: anonymous requests reach only routes marked `// PUBLIC:`.
+ */
+export interface PermissionDefinition {
+  readonly code: `${string}:${string}`;
+  readonly description: string;
+  readonly roles: readonly Role[];
+}
+
+const { STUDENT, SCHOOL_ADMIN, PORTAL_ADMIN, ORGANIZATION_ADMIN } = ROLES;
+const ADMINS = [ORGANIZATION_ADMIN, PORTAL_ADMIN, SCHOOL_ADMIN] as const;
+const CENTRAL = [ORGANIZATION_ADMIN, PORTAL_ADMIN] as const;
+const EVERYONE = [...ADMINS, STUDENT] as const;
+
+export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
+  // Dashboards (OES-35)
+  { code: 'student-dashboard:view', description: 'Open the student dashboard', roles: [STUDENT] },
+  {
+    code: 'school-admin-dashboard:view',
+    description: 'Open the school admin dashboard',
+    roles: [SCHOOL_ADMIN],
+  },
+  {
+    code: 'portal-admin-dashboard:view',
+    description: 'Open the portal admin dashboard',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'organization-admin-dashboard:view',
+    description: 'Open the organization admin dashboard',
+    roles: [ORGANIZATION_ADMIN],
+  },
+  // Organization and schools
+  { code: 'organization:read', description: 'View organization details', roles: CENTRAL },
+  {
+    code: 'organization:manage',
+    description: 'Change organization details',
+    roles: [ORGANIZATION_ADMIN],
+  },
+  { code: 'schools:read', description: 'View schools', roles: ADMINS },
+  { code: 'schools:manage', description: 'Create, change and deactivate schools', roles: CENTRAL },
+  // Users and students
+  { code: 'users:read', description: 'View user accounts', roles: ADMINS },
+  {
+    code: 'users:manage',
+    description: 'Create, change and disable admin accounts and roles',
+    roles: [ORGANIZATION_ADMIN],
+  },
+  { code: 'students:read', description: 'View student profiles', roles: EVERYONE },
+  { code: 'students:manage', description: 'Change student profiles and status', roles: ADMINS },
+  { code: 'student-categories:read', description: 'View student categories', roles: ADMINS },
+  {
+    code: 'student-categories:manage',
+    description: 'Create and change student categories',
+    roles: CENTRAL,
+  },
+  // Exams
+  { code: 'exams:read', description: 'View exams and exam levels', roles: EVERYONE },
+  {
+    code: 'exams:manage',
+    description: 'Create, schedule and publish exams and exam levels',
+    roles: CENTRAL,
+  },
+  { code: 'questions:read', description: 'View question banks', roles: CENTRAL },
+  { code: 'questions:manage', description: 'Create and change questions', roles: CENTRAL },
+  { code: 'attempts:take', description: 'Start and submit exam attempts', roles: [STUDENT] },
+  { code: 'attempts:read', description: 'View exam attempts', roles: EVERYONE },
+  { code: 'results:read', description: 'View results and performance', roles: EVERYONE },
+  { code: 'results:publish', description: 'Compute, override and publish results', roles: CENTRAL },
+  // Payments
+  { code: 'payments:create', description: 'Pay registration and exam fees', roles: [STUDENT] },
+  { code: 'payments:read', description: 'View payments and transactions', roles: EVERYONE },
+  {
+    code: 'payments:refund',
+    description: 'Refund payments',
+    roles: [ORGANIZATION_ADMIN],
+  },
+  // Study materials
+  { code: 'study-materials:read', description: 'View study materials', roles: EVERYONE },
+  {
+    code: 'study-materials:manage',
+    description: 'Upload and change study materials',
+    roles: CENTRAL,
+  },
+  // Proctoring
+  { code: 'proctoring:read', description: 'View proctoring snapshots and events', roles: ADMINS },
+  {
+    code: 'proctoring:review',
+    description: 'Review and decide on proctoring flags',
+    roles: CENTRAL,
+  },
+  // Public website enquiries (OES-32, migration 202612020012)
+  {
+    code: 'contact-requests:read',
+    description: 'View contact and enquiry requests',
+    roles: CENTRAL,
+  },
+  {
+    code: 'contact-requests:manage',
+    description: 'Change the follow-up status of enquiries',
+    roles: CENTRAL,
+  },
+  // Reporting, audit, configuration
+  { code: 'reports:read', description: 'View reports', roles: ADMINS },
+  { code: 'audit-logs:read', description: 'View the audit trail', roles: [ORGANIZATION_ADMIN] },
+  {
+    code: 'system-settings:read',
+    description: 'View system settings',
+    roles: [ORGANIZATION_ADMIN],
+  },
+  {
+    code: 'system-settings:manage',
+    description: 'Create, change and delete system settings',
+    roles: [ORGANIZATION_ADMIN],
+  },
+];
+
+/** The data each role may reach, whatever the permission. Enforced by `requireScope`. */
+export const DATA_SCOPE_BY_ROLE: Readonly<Record<Role, 'organization' | 'school' | 'self'>> = {
+  ORGANIZATION_ADMIN: 'organization',
+  PORTAL_ADMIN: 'organization',
+  SCHOOL_ADMIN: 'school',
+  STUDENT: 'self',
+};
+
+/** Permission codes granted to a role, from the matrix. */
+export function permissionsForRole(role: Role): string[] {
+  return PERMISSION_MATRIX.filter((entry) => entry.roles.includes(role)).map((entry) => entry.code);
+}

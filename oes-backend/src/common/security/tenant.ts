@@ -32,6 +32,6 @@ export function assertWithinTenant(actor: TenantRef, resource: TenantRef, resour
 
 /** The caller's tenant. Throws FORBIDDEN for platform-level principals on tenant-owned data. */
 export function requireTenant(principal: { readonly tenant: TenantRef | null }): TenantRef {
-  if (!principal.tenant) throw AppError.forbidden();
+  if (!principal.tenant) throw AppError.forbidden(undefined, 'no-tenant-scope');
   return principal.tenant;
 }

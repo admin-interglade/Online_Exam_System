@@ -26,4 +26,13 @@ export class SchoolsRepository {
       .where('id', '=', id)
       .executeTakeFirst();
   }
+
+  /** Owning organization of a school, whatever its status. For tenant guards. */
+  findTenant(id: string) {
+    return this.db
+      .selectFrom('schools')
+      .select(['id', 'organization_id'])
+      .where('id', '=', id)
+      .executeTakeFirst();
+  }
 }

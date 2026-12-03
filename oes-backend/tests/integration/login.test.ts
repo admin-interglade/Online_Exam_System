@@ -9,7 +9,8 @@ import { requireTenant } from '../../src/common/security/tenant.js';
 import { createDatabase, type DatabaseHandle } from '../../src/database/client.js';
 import { createMigrator } from '../../src/database/migrator.js';
 import { authenticate, requireAccess } from '../../src/middleware/auth.js';
-import { requireVerifiedContacts } from '../../src/modules/auth/index.js';
+import { permissionsForRole, requireVerifiedContacts } from '../../src/modules/auth/index.js';
+import { createTestOrganization } from '../helpers/database.js';
 import {
   ALLOWED_ORIGIN,
   buildTestApp,
@@ -53,6 +54,7 @@ describe.skipIf(!url)('login and sessions (PostgreSQL)', () => {
     database = createDatabase(testConfig(env), pino({ level: 'silent' }));
     await database.waitUntilReady();
     expect((await createMigrator(database.db).migrateToLatest()).error).toBeUndefined();
+    await createTestOrganization(database.db, organizationId);
     schoolId = (
       await database.db
         .insertInto('schools')
@@ -161,7 +163,7 @@ describe.skipIf(!url)('login and sessions (PostgreSQL)', () => {
       expect(response.statusCode).toBe(200);
       const body = response.json<SessionBody>().data;
       expect(body.user.roles).toEqual(['STUDENT']);
-      expect(body.user.permissions).toEqual(['student-dashboard:view']);
+      expect([...body.user.permissions].sort()).toEqual(permissionsForRole('STUDENT').sort());
       expect(body.dashboard).toBe('STUDENT');
       const cookie = response.cookies.find((item) => item.name === SESSION);
       expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' });
@@ -202,7 +204,7 @@ describe.skipIf(!url)('login and sessions (PostgreSQL)', () => {
     expect(response.statusCode).toBe(400);
   });
 
-  it('returns each admin role with only its own permissions and dashboard', async () => {
+  it('returns each admin role with exactly its matrix permissions and dashboard', async () => {
     for (const role of ['PORTAL_ADMIN', 'SCHOOL_ADMIN', 'ORGANIZATION_ADMIN'] as const) {
       const admin = await createUser(role);
       const response = await login(admin.username);
@@ -210,7 +212,7 @@ describe.skipIf(!url)('login and sessions (PostgreSQL)', () => {
       const body = response.json<SessionBody>().data;
       expect(body.user.roles).toEqual([role]);
       expect(body.dashboard).toBe(role);
-      expect(body.user.permissions).toHaveLength(1);
+      expect([...body.user.permissions].sort()).toEqual(permissionsForRole(role).sort());
     }
   });
 

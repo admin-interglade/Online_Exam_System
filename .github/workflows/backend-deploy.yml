@@ -1,0 +1,132 @@
+name: Backend Deploy
+
+# Continuous delivery for oes-backend on AWS (ap-south-1, ADR 0004): ECR image → database
+# migrations as a one-off ECS task → ECS service rollout → readiness smoke test.
+#
+# - Every green "Backend CI" run on main deploys to staging automatically.
+# - development, staging and production can be deployed by hand (workflow_dispatch).
+# - production is a GitHub Environment with required reviewers, so it always needs an approval.
+#
+# Each GitHub Environment (development / staging / production) defines these variables:
+#   AWS_REGION, AWS_DEPLOY_ROLE_ARN (OIDC role, no stored keys), ECR_REPOSITORY, ECS_CLUSTER,
+#   ECS_SERVICE, ECS_TASK_FAMILY, ECS_CONTAINER_NAME, ECS_SUBNETS, ECS_SECURITY_GROUPS,
+#   CONFIG_BUCKET (S3 bucket for the non-secret env file), PUBLIC_BASE_URL.
+# Secrets (DATABASE_URL, COOKIE_SECRET, CAPTCHA_SECRET_KEY...) live in AWS Secrets Manager and are
+# referenced by the ECS task definition; they never pass through GitHub.
+
+on:
+  workflow_run:
+    workflows: ['Backend CI']
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        options: [development, staging, production]
+
+permissions:
+  contents: read
+  id-token: write # OIDC → AWS role; no long-lived AWS keys in GitHub
+
+concurrency:
+  group: backend-deploy-${{ inputs.environment || 'staging' }}
+  cancel-in-progress: false # never interrupt a migration or rollout
+
+defaults:
+  run:
+    working-directory: oes-backend
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment:
+      name: ${{ inputs.environment || 'staging' }}
+      url: ${{ vars.PUBLIC_BASE_URL }}
+    env:
+      TARGET_ENV: ${{ inputs.environment || 'staging' }}
+      GIT_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.GIT_SHA }}
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build and push image
+        id: image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+          REPOSITORY: ${{ vars.ECR_REPOSITORY }}
+        run: |
+          image="$REGISTRY/$REPOSITORY:$GIT_SHA"
+          docker build -t "$image" .
+          docker push "$image"
+          echo "uri=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Publish non-secret environment config
+        run: |
+          aws s3 cp "deploy/environments/${TARGET_ENV}.env" \
+            "s3://${{ vars.CONFIG_BUCKET }}/oes-backend/${TARGET_ENV}.env" --sse AES256
+
+      - name: Render task definition with the new image
+        id: render-input
+        run: |
+          aws ecs describe-task-definition --task-definition "${{ vars.ECS_TASK_FAMILY }}" \
+            --query taskDefinition > task-definition.json
+
+      - id: task
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: oes-backend/task-definition.json
+          container-name: ${{ vars.ECS_CONTAINER_NAME }}
+          image: ${{ steps.image.outputs.uri }}
+
+      - name: Register task definition
+        id: register
+        run: |
+          arn=$(aws ecs register-task-definition \
+            --cli-input-json "file://${{ steps.task.outputs.task-definition }}" \
+            --query 'taskDefinition.taskDefinitionArn' --output text)
+          echo "arn=$arn" >> "$GITHUB_OUTPUT"
+
+      # Migrations run once, before any new instance starts, with the same image and secrets.
+      - name: Run database migrations
+        run: |
+          overrides=$(jq -n --arg name "${{ vars.ECS_CONTAINER_NAME }}" \
+            '{containerOverrides: [{name: $name, command: ["node", "dist/database/cli/migrate.js", "latest"]}]}')
+          task=$(aws ecs run-task --cluster "${{ vars.ECS_CLUSTER }}" --launch-type FARGATE \
+            --task-definition "${{ steps.register.outputs.arn }}" \
+            --network-configuration "awsvpcConfiguration={subnets=[${{ vars.ECS_SUBNETS }}],securityGroups=[${{ vars.ECS_SECURITY_GROUPS }}],assignPublicIp=DISABLED}" \
+            --overrides "$overrides" --query 'tasks[0].taskArn' --output text)
+          aws ecs wait tasks-stopped --cluster "${{ vars.ECS_CLUSTER }}" --tasks "$task"
+          code=$(aws ecs describe-tasks --cluster "${{ vars.ECS_CLUSTER }}" --tasks "$task" \
+            --query 'tasks[0].containers[0].exitCode' --output text)
+          echo "migration exit code: $code"
+          test "$code" = "0"
+
+      - name: Roll out service
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.task.outputs.task-definition }}
+          cluster: ${{ vars.ECS_CLUSTER }}
+          service: ${{ vars.ECS_SERVICE }}
+          wait-for-service-stability: true
+
+      - name: Smoke test
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            if curl --fail --silent --show-error "${{ vars.PUBLIC_BASE_URL }}/health/ready"; then exit 0; fi
+            sleep 10
+          done
+          exit 1

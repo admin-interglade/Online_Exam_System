@@ -10,6 +10,9 @@ const PRODUCTION_ENV = {
   CORS_ALLOWED_ORIGINS: 'https://exams.example-school.in',
   COOKIE_SECRET: 'Zq8v1n4Lk2Rt7Yw9Pm3Xc6Bd0Hs5Jf8Ga2Ue4Wi7Oo',
   TRUST_PROXY: '10.0.0.0/8',
+  CAPTCHA_PROVIDER: 'turnstile',
+  CAPTCHA_SECRET_KEY: 'test-captcha-secret',
+  AUTH_PASSWORD_RESET_URL: 'https://exams.example-school.in/reset-password',
 };
 
 function issuesOf(env: Record<string, string>): string[] {
@@ -67,6 +70,28 @@ describe('loadConfig', () => {
     expect(config.isDeployed).toBe(true);
     expect(config.server.requireHttps).toBe(true);
     expect(config.docs.openApiEnabled).toBe(false);
+    expect(config.audit.sink).toBe('database');
+  });
+
+  it('defaults to the log audit sink and the registration organization outside deployments', () => {
+    const organizationId = '0193a7c0-0000-7000-8000-000000000001';
+    const config = loadConfig({ ...TEST_ENV, AUTH_REGISTRATION_ORGANIZATION_ID: organizationId });
+    expect(config.audit.sink).toBe('log');
+    expect(config.publicSite.organizationId).toBe(organizationId);
+    expect(config.publicSite.timeZone).toBe('Asia/Kolkata');
+    expect(config.contact.captcha.provider).toBe('mock');
+  });
+
+  it('requires a CAPTCHA secret for a real provider and rejects a bad time zone', () => {
+    expect(issuesOf({ ...TEST_ENV, CAPTCHA_PROVIDER: 'hcaptcha' })[0]).toMatch(
+      /^CAPTCHA_SECRET_KEY/,
+    );
+    expect(issuesOf({ ...TEST_ENV, PUBLIC_SITE_TIME_ZONE: 'Mars/Olympus' })[0]).toMatch(
+      /^PUBLIC_SITE_TIME_ZONE/,
+    );
+    expect(
+      issuesOf({ ...TEST_ENV, CONTACT_NOTIFY_EMAILS: 'ops@example.com,not-an-email' })[0],
+    ).toMatch(/^CONTACT_NOTIFY_EMAILS/);
   });
 
   it.each([
@@ -76,6 +101,8 @@ describe('loadConfig', () => {
     ['REQUIRE_HTTPS', 'false'],
     ['LOG_PRETTY', 'true'],
     ['COOKIE_SECRET', 'change-me-change-me-change-me-change-me'],
+    ['CAPTCHA_PROVIDER', 'mock'],
+    ['AUDIT_SINK', 'log'],
   ])('rejects insecure %s in production', (name, value) => {
     const issues = issuesOf({ ...PRODUCTION_ENV, [name]: value });
     expect(issues.some((issue) => issue.startsWith(name))).toBe(true);

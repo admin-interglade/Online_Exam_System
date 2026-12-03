@@ -9,6 +9,9 @@ export interface SchoolsTable {
   is_active: Generated<boolean>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  /** Audit fields (migration 202612020006): the admin who created / last changed the row. */
+  created_by: Generated<string | null>;
+  updated_by: Generated<string | null>;
 }
 
 export type SchoolRow = Selectable<SchoolsTable>;

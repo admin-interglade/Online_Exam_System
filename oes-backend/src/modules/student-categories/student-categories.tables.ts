@@ -11,6 +11,10 @@ export interface StudentCategoriesTable {
   min_grade: number;
   max_grade: number;
   is_active: Generated<boolean>;
+  /** Lower wins when several categories match (migration 202612020012). */
+  priority: Generated<number>;
+  created_by: Generated<string | null>;
+  updated_by: Generated<string | null>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

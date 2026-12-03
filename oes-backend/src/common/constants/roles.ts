@@ -12,6 +12,13 @@ export const ROLES = {
 
 export type Role = (typeof ROLES)[keyof typeof ROLES];
 
+/**
+ * The fifth actor, Visitor, is not a stored role: it is any request without a valid session.
+ * Visitors reach only routes that are public on purpose (marked `// PUBLIC:` next to the
+ * route). Use `optionalAuth` when a public route behaves differently for a signed-in user.
+ */
+export const VISITOR = 'VISITOR' as const;
+
 const ROLE_VALUES: ReadonlySet<string> = new Set(Object.values(ROLES));
 
 export function isRole(value: unknown): value is Role {

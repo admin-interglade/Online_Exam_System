@@ -10,7 +10,7 @@ file is the map and the rules you must not break. The READMEs cover the details.
 OES is a single platform for a central organization, its schools, and every user role (Student,
 School Admin, Portal Admin, Organization Admin).
 
-**Current state (as of 2026-11-28):** the repository holds two **foundations** and no business
+**Current state (as of 2026-12-02):** the repository holds two **foundations** and no business
 modules (no exams, question banks, results, and so on).
 
 - **Frontend (`oes-frontend/`):** project setup, design system, component library, layouts,
@@ -18,8 +18,9 @@ modules (no exams, question banks, results, and so on).
   website (landing page, exam calendar, eligibility checker, contact / enquiry form).
 - **Backend (`oes-backend/`):** configuration, PostgreSQL connectivity and migrations, API,
   security, error, logging and audit standards, integration ports with mock adapters, health
-  checks, tests, and Docker setup. Modules: `auth` (registration routes), plus service-only
-  `schools` and `student-categories` (no routes yet; Portal Admin management comes later).
+  checks, tests, Docker setup and CD. Modules with routes: `auth`, `public-site`,
+  `contact-requests` (public + admin), `system-settings`. Service-only: `organizations`,
+  `schools`, `student-categories`, `exams` (management screens come later).
 
 **First connected feature: student self-registration (OES-33).** The backend `auth` module serves
 `GET /api/v1/auth/registration-options` and `POST /api/v1/auth/register`, and the frontend
@@ -43,6 +44,14 @@ and payment routes must add the `requireVerifiedContacts` guard from `modules/au
 mock email/SMS adapters keep messages in memory: read the code at
 `http://localhost:8080/__dev/outbox` (only when `APP_ENV=local`).
 
+**Platform foundation, RBAC and public site backend (OES-1, data model epic, RBAC story, OES-29/31/32),
+2026-12-02.** Organizations table, permission matrix for all roles with data scopes, audited
+403s, system settings API, durable audit trail, CD to AWS (ADRs in `oes-backend/docs/adr/`).
+Public endpoints: `/api/v1/public/{registration-fee,categories,exam-schedules,eligibility-options,eligibility-check}`
+and `POST /api/v1/contact-requests` (CAPTCHA, email notification); admin follow-up under
+`/api/v1/admin/contact-requests`. The frontend's public-site endpoint paths are still `null`;
+wiring notes are in `oes-backend/docs/public-site-api.md`.
+
 **Password recovery and change (R3, R4, R5).** `POST /api/v1/auth/forgot-password` (email link or SMS
 code, always the same 202), `POST /api/v1/auth/reset-password` (link token or mobile + code, plus the
 new password; ends every session), `PUT /api/v1/auth/change-password` (signed in; ends other
@@ -56,7 +65,7 @@ Locally, read the link or code at `/__dev/outbox`. Decisions are in
 Online_Exam_System/
 ├── context.md      This file
 ├── oes-frontend/   The React app; run its npm commands from here
-└── oes-backend/    The Fastify API; run its npm commands from here
+└── oes-backend/    The Express API; run its npm commands from here
 ```
 
 There is no root `package.json`. Each project is installed, verified, and run on its own.
@@ -85,11 +94,11 @@ The backend stack is **proposed and pending approval** by the architecture / tec
 | Concern       | Choice                                                                |
 | ------------- | --------------------------------------------------------------------- |
 | Runtime       | Node.js 22, TypeScript 6 (`strict`, ESM; relative imports end in `.js`) |
-| Framework     | Fastify 5, port 8080                                                  |
+| Framework     | Express 5 (schema-first `ApiRouter`), port 8080                       |
 | Database      | PostgreSQL 17 through Kysely + `pg` (no ORM), Kysely migrator         |
-| Validation    | zod 4 + `fastify-type-provider-zod` (requests, responses, and env)    |
+| Validation    | zod 4 via `ApiRouter` (requests, responses, and env)                  |
 | API docs      | OpenAPI 3.1 generated from route schemas, UI at `/docs`               |
-| Security      | `@fastify/helmet`, `cors`, `rate-limit`, `cookie`; `crypto.scrypt`    |
+| Security      | `helmet`, `cors`, `express-rate-limit`, `cookie-parser`; `crypto.scrypt` |
 | Logging       | pino JSON with `correlationId`, redaction, separate audit service     |
 | Integrations  | Ports for email, SMS, storage, payments, identity; **mock adapters only** |
 | Quality       | ESLint (zero warnings), Prettier, Vitest with `app.inject`            |
@@ -156,7 +165,7 @@ main.tsx
 
 ```
 server.ts   config → logger → database → integrations → audit → buildApp(deps) → listen
- └─ app.ts  buildApp(deps): Fastify instance, plugins, routes (tests build the same app)
+ └─ app.ts  buildApp(deps): Express app, middleware, routes (tests build the same app)
 
 request → middleware (request context → HTTPS → headers → CORS → CSRF origin check → rate limit)
         → routes/ (/health/*, /api/v1/<module>)
@@ -170,12 +179,25 @@ request → middleware (request context → HTTPS → headers → CORS → CSRF 
 - **Envelopes:** success is `{ data, meta? }`. Errors are
   `{ error: { code, message, correlationId, details? } }`. Pagination is `?page&pageSize` (at most
   100) with `?sort=-createdAt`.
-- **Auth:** routes are denied by default. `requireAuth` and `requireAccess` resolve the principal
-  through the `SessionResolver` interface. No session store or login flow is implemented yet.
-- **Tenancy:** one organization has many schools. Rows carry `organization_id` (and `school_id`).
-  Services enforce tenant scope, and a cross-tenant read returns 404.
-- **Database:** tables `schools`, `student_categories`, `users`, `student_profiles` (OES-33); `password_reset_requests` (R3–R5).
-  `npm run db:seed` adds fictional demo schools and categories for local/development only.
+- **Auth and RBAC:** routes are denied by default. `requireAuth` / `requireAccess` resolve the
+  principal from the session cookie (roles and permissions re-read from the database on every
+  request) and check the permission matrix (`modules/auth/permission-matrix.ts`, documented in
+  `oes-backend/docs/rbac.md`). `requireScope` checks client-supplied `schoolId` / `studentId`
+  against the role's data scope (organization / school / self). Every 403 is audited as
+  `auth.access.denied`. Visitor = no session; only `// PUBLIC:` routes.
+- **Tenancy:** one organization has many schools. Rows carry `organization_id` (FK to
+  `organizations`) and `school_id`. Services enforce tenant scope; a resource loaded by id from
+  another tenant returns 404, a client-supplied out-of-scope school/student id returns 403.
+- **Database:** the full data model is migrated (OES-1 + data model epic): organizations,
+  schools, users/roles/permissions, students and categories, exam levels, exams, questions,
+  registrations, attempts, answers, results, payments and transactions, study materials,
+  proctoring snapshots/events, system settings, contact requests and the append-only
+  `audit_events`. Map and rules: `oes-backend/docs/data-model.md`. Only some tables have modules
+  and routes yet. `npm run db:seed` adds a fictional demo organization, schools and categories
+  for local/development only.
+- **Configuration:** environment variables per environment (`deploy/environments/*.env` +
+  AWS Secrets Manager); runtime business settings in `system_settings`
+  (`/api/v1/system-settings`, Organization Admin). Deployment: `oes-backend/docs/deployment.md`.
 
 ## Frontend rules that matter most
 
@@ -207,7 +229,8 @@ request → middleware (request context → HTTPS → headers → CORS → CSRF 
    `index.ts`, never its repository or tables.
 3. **Guard every route.** Use `requireAuth` or `requireAccess`, or leave a comment that explains why
    the route is public. Every route has zod request and response schemas.
-4. **Scope every query to the tenant.** Cross-tenant reads return 404, not 403.
+4. **Scope every query to the tenant.** Cross-tenant reads by id return 404; client-supplied
+   school/student ids outside the caller's scope return 403 via `requireScope` (ADR 0003).
 5. **Read config only through `src/config`.** Nothing else reads `process.env` (lint-enforced).
    Module-specific variables go into `env.schema.ts` under a `<MODULE>_` prefix.
 6. **Make outbound calls only through `integrations/http`.** Add providers as ports with adapters.
@@ -226,7 +249,8 @@ npm run module:new -- exam-sessions    # scaffolds src/modules/exam-sessions/ an
 ```
 
 Then register the module in `src/modules/index.ts`, run `npm run db:migrate`, and add
-`tests/integration/<module>.test.ts` (happy path, validation, 401, 403, cross-tenant 404). See
+`tests/integration/<module>.test.ts` (happy path, validation, 401, 403, cross-tenant 404). New
+permissions go into `modules/auth/permission-matrix.ts` plus a migration. See
 `oes-backend/src/modules/README.md`.
 
 ## Adding a frontend business module
@@ -262,13 +286,16 @@ Resolved by OES-33:
 
 These are still open:
 
-- **Public-site endpoints.** Registration fee, categories, exam schedules and eligibility are still
-  `null`, and `POST /contact-requests` has no backend module. (Login, session and logout now
-  exist; see OES-35 above.)
-- **CAPTCHA.** The enquiry form sends a CAPTCHA token (`VITE_CAPTCHA_PROVIDER`,
-  `VITE_CAPTCHA_SITE_KEY`). The backend has no verification adapter or secret-key variable yet.
-- **Backend decisions awaiting approval** (12 in `decisions-and-open-questions.md`), including the
-  stack itself, hosting and secret store, session store (PostgreSQL or Redis), Row-Level Security,
+- **Public-site endpoints (frontend side).** The backend now serves them (see the OES-1/public
+  site paragraph above). The frontend still has `null` paths in `public-site-endpoints.ts` and
+  its parsers read the payload root instead of `data`: set the paths and unwrap `data`
+  (`oes-backend/docs/public-site-api.md`). `POST /contact-requests` already works unchanged
+  (ADR 0006: the receipt keeps `success: true`).
+- **CAPTCHA.** The backend verifies tokens server-side (`CAPTCHA_PROVIDER`, `CAPTCHA_SECRET_KEY`);
+  the provider must match `VITE_CAPTCHA_PROVIDER`. Locally, `mock` accepts only the token
+  `mock-captcha-pass`.
+- **Backend decisions awaiting approval** (11 open in `decisions-and-open-questions.md`; hosting
+  is decided: AWS, ADR 0004), including the stack itself, session store (PostgreSQL or Redis), Row-Level Security,
   whether `PORTAL_ADMIN` is platform-wide, MFA and SSO, live integration providers, and data
   retention.
 

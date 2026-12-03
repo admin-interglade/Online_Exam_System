@@ -18,17 +18,17 @@
 | `PATCH`  | Partial update                  | 200                              |
 | `DELETE` | Remove (idempotent)             | 204                              |
 
-| Status  | Code(s)                                             | When                                                      |
-| ------- | --------------------------------------------------- | --------------------------------------------------------- |
-| 400     | `VALIDATION_FAILED`, `BAD_REQUEST`                  | Schema violation, malformed JSON                          |
-| 401     | `UNAUTHENTICATED`                                   | No/expired/revoked session                                |
-| 403     | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED`, `HTTPS_REQUIRED` | Authenticated but not allowed; CSRF; plain HTTP           |
-| 404     | `NOT_FOUND`                                         | Missing **or in another tenant** (never reveal existence) |
-| 409     | `CONFLICT`                                          | State conflict, duplicate, stale version                  |
-| 413/415 | `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`       | Body limits                                               |
-| 429     | `RATE_LIMITED` (+ `Retry-After`)                    | Throttled                                                 |
-| 500     | `INTERNAL_ERROR`                                    | Bug: generic message, details only in logs                |
-| 502/503 | `UPSTREAM_ERROR`, `SERVICE_UNAVAILABLE`             | Provider failure, shutting down                           |
+| Status  | Code(s)                                             | When                                                                                                              |
+| ------- | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 400     | `VALIDATION_FAILED`, `BAD_REQUEST`                  | Schema violation, malformed JSON                                                                                  |
+| 401     | `UNAUTHENTICATED`                                   | No/expired/revoked session                                                                                        |
+| 403     | `FORBIDDEN`, `ORIGIN_NOT_ALLOWED`, `HTTPS_REQUIRED` | Missing permission, or a client-supplied school/student id outside the caller's scope (audited); CSRF; plain HTTP |
+| 404     | `NOT_FOUND`                                         | A resource loaded by its own id that is missing **or in another tenant** (never reveal existence)                 |
+| 409     | `CONFLICT`                                          | State conflict, duplicate, stale version                                                                          |
+| 413/415 | `PAYLOAD_TOO_LARGE`, `UNSUPPORTED_MEDIA_TYPE`       | Body limits                                                                                                       |
+| 429     | `RATE_LIMITED` (+ `Retry-After`)                    | Throttled                                                                                                         |
+| 500     | `INTERNAL_ERROR`                                    | Bug: generic message, details only in logs                                                                        |
+| 502/503 | `UPSTREAM_ERROR`, `SERVICE_UNAVAILABLE`             | Provider failure, shutting down                                                                                   |
 
 ## Envelopes
 

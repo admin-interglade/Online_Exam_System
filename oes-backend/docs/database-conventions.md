@@ -48,7 +48,8 @@ Always `timestamptz` (stored UTC). Money: `bigint` minor units + `char(3)` curre
 
 - Repositories apply `organization_id`/`school_id` filters on **every** query (see the module template).
 - Services call `requireTenant(principal)` and `assertWithinTenant` on loaded resources.
-- Cross-tenant access returns 404.
+- Cross-tenant access to a resource loaded by id returns 404; a client-supplied school or student id outside the caller's scope returns 403 (ADR 0003).
+- Every `organization_id` references `organizations`; use the helpers in `src/database/migration-helpers.ts` (`organizationColumn`, `auditColumns`, `withUpdatedAtTrigger`).
 - Defence in depth (recommended once modules exist): PostgreSQL Row-Level Security with
   `set_config('app.organization_id', …, true)` per transaction. **Open question:** see decisions doc.
 

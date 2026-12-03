@@ -31,6 +31,8 @@ export const ERROR_CODES = {
   INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
   ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
   ACCOUNT_DISABLED: 'ACCOUNT_DISABLED',
+  // Public contact form (OES-32)
+  CAPTCHA_FAILED: 'CAPTCHA_FAILED',
   // Password recovery and change (R3–R5)
   PASSWORD_RESET_INVALID: 'PASSWORD_RESET_INVALID',
   CURRENT_PASSWORD_INCORRECT: 'CURRENT_PASSWORD_INCORRECT',
@@ -65,6 +67,7 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   INVALID_CREDENTIALS: 401,
   ACCOUNT_LOCKED: 423,
   ACCOUNT_DISABLED: 403,
+  CAPTCHA_FAILED: 400,
   PASSWORD_RESET_INVALID: 400,
   CURRENT_PASSWORD_INCORRECT: 400,
 };
@@ -97,7 +100,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   INVALID_CREDENTIALS: 'The sign-in details are incorrect.',
   ACCOUNT_LOCKED: 'The account is temporarily locked after too many failed sign-in attempts.',
   ACCOUNT_DISABLED: 'This account cannot sign in. Contact support.',
-  // One message for unknown, wrong, expired and used credentials: nothing about why is revealed.
+  CAPTCHA_FAILED: 'The CAPTCHA check failed. Please complete it again.',
   PASSWORD_RESET_INVALID:
     'This reset link or code is invalid, has expired or has already been used. Request a new one.',
   CURRENT_PASSWORD_INCORRECT: 'The current password is incorrect.',
@@ -117,6 +120,11 @@ export interface AppErrorOptions {
   readonly cause?: unknown;
   /** Extra response headers, e.g. `Retry-After`. */
   readonly headers?: Readonly<Record<string, string>>;
+  /**
+   * Internal reason for a denial (e.g. `missing-permission`, `school-out-of-scope`). Recorded in
+   * the audit trail and logs, never sent to the client.
+   */
+  readonly reason?: string;
 }
 
 /**
@@ -129,6 +137,7 @@ export class AppError extends Error {
   readonly statusCode: number;
   readonly details: readonly ErrorDetail[] | undefined;
   readonly headers: Readonly<Record<string, string>> | undefined;
+  readonly reason: string | undefined;
 
   constructor(code: ErrorCode, options: AppErrorOptions = {}) {
     super(options.message ?? DEFAULT_MESSAGES[code], { cause: options.cause });
@@ -137,6 +146,7 @@ export class AppError extends Error {
     this.statusCode = STATUS_BY_CODE[code];
     this.details = options.details;
     this.headers = options.headers;
+    this.reason = options.reason;
   }
 
   static badRequest(message?: string, details?: readonly ErrorDetail[]): AppError {
@@ -151,8 +161,9 @@ export class AppError extends Error {
     return new AppError('UNAUTHENTICATED');
   }
 
-  static forbidden(message?: string): AppError {
-    return new AppError('FORBIDDEN', { message });
+  /** 403. Every FORBIDDEN response is recorded as an `auth.access.denied` audit event. */
+  static forbidden(message?: string, reason?: string): AppError {
+    return new AppError('FORBIDDEN', { message, reason });
   }
 
   /** Use for missing resources AND for resources outside the caller's tenant (no existence leak). */

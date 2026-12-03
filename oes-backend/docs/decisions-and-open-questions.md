@@ -41,7 +41,7 @@ Runtime dependencies: 13. Dev dependencies: 14.
 | #   | Question                                                                                                         | Impact / default until answered                           |
 | --- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | 1   | Is the stack above approved (vs. e.g. NestJS, Java/Spring)?                                                      | Everything. Default: as built                             |
-| 2   | Hosting platform and secret store (AWS/Azure/GCP/on-prem)?                                                       | Secret injection, log routing, backups                    |
+| 2   | ~~Hosting platform and secret store?~~ **Decided: AWS ap-south-1, Secrets Manager (ADR 0004)**                   | Done: `docs/deployment.md`                                |
 | 3   | Session store: PostgreSQL table or Redis?                                                                        | Identity module; Redis also needed for shared rate limits |
 | 4   | Enable PostgreSQL Row-Level Security as a second tenant-isolation layer?                                         | Migration and connection patterns                         |
 | 5   | Is a PORTAL_ADMIN a platform-wide operator (`tenant: null`) or organization-scoped?                              | Tenant guard semantics                                    |

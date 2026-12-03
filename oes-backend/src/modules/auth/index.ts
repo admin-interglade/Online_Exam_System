@@ -17,6 +17,13 @@ export {
   type ContactVerificationCheck,
   ContactVerificationService,
 } from './contact-verification.service.js';
+export {
+  DATA_SCOPE_BY_ROLE,
+  PERMISSION_MATRIX,
+  type PermissionDefinition,
+  permissionsForRole,
+} from './permission-matrix.js';
+export { type DataScope, dataScopeOf, requireScope, type ScopeRequirement } from './scope-guard.js';
 export { DbSessionResolver } from './session-resolver.js';
 export { DbSessionStore } from './session-store.js';
 
@@ -42,3 +49,12 @@ export const requireVerifiedContacts: RequestHandler = async (request, _response
   }).assertContactVerified(principal.userId);
   next();
 };
+export {
+  AGE_RANGE,
+  checkDateOfBirth,
+  DATE_OF_BIRTH_MESSAGES,
+  GRADES,
+  isValidMobile,
+  normalizeMobile,
+  todayInTimeZone,
+} from './registration.rules.js';

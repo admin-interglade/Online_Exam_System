@@ -7,6 +7,7 @@ import {
   type Principal,
 } from '../common/security/principal.js';
 import type { RequestLike } from '../common/security/session.js';
+import { isWithinTenant, requireTenant, type TenantRef } from '../common/security/tenant.js';
 import { getRequestContext } from '../observability/request-context.js';
 
 /**
@@ -38,8 +39,53 @@ export function requireAccess(requirement: AccessRequirement): RequestHandler {
   return async (request, _response, next) => {
     const principal = await authenticate(request);
     if (!meetsRequirement(principal, requirement)) {
-      request.log.warn({ userId: principal.userId, requirement }, 'access denied');
-      throw AppError.forbidden();
+      const missing = [
+        ...(requirement.allPermissions ?? []).filter((p) => !principal.permissions.includes(p)),
+        ...(requirement.anyRole && !requirement.anyRole.some((r) => principal.roles.includes(r))
+          ? [`role:${requirement.anyRole.join('|')}`]
+          : []),
+      ];
+      throw AppError.forbidden(undefined, `missing-permission ${missing.join(',')}`);
+    }
+    next();
+  };
+}
+
+/**
+ * Resolves the principal when a valid session exists and continues as a Visitor otherwise.
+ * For public routes that show more to signed-in users. Never use it to protect a route.
+ */
+export const optionalAuth: RequestHandler = async (request, _response, next) => {
+  try {
+    await authenticate(request);
+  } catch (error) {
+    if (!(error instanceof AppError) || error.code !== 'UNAUTHENTICATED') throw error;
+  }
+  next();
+};
+
+/**
+ * Organization/school access guard for routes that address a tenant-owned resource in the
+ * path (e.g. `/schools/:schoolId/...`). `resolve` returns the resource's tenant, or `null`
+ * when it does not exist. The caller must have a tenant scope, and the resource must be inside
+ * it; otherwise 403 (unknown ids also get 403, so other tenants' ids cannot be probed). For
+ * school and student ids, prefer `requireScope` from the auth module.
+ *
+ *   api.get('/schools/:schoolId/students', {
+ *     preHandler: [requireAccess({ allPermissions: ['students:read'] }),
+ *                  requireTenantAccess((req) => schools.tenantOf(req.params.schoolId))],
+ *   }, handler)
+ */
+export function requireTenantAccess(
+  resolve: (request: RequestLike & { params: Record<string, string> }) => Promise<TenantRef | null>,
+): RequestHandler {
+  return async (request, _response, next) => {
+    const principal = await authenticate(request);
+    const actor = requireTenant(principal);
+    const resource = await resolve(request as RequestLike & { params: Record<string, string> });
+    // Unknown and out-of-scope look the same (403), so other tenants' ids cannot be probed.
+    if (!resource || !isWithinTenant(actor, resource)) {
+      throw AppError.forbidden(undefined, 'resource-out-of-scope');
     }
     next();
   };
