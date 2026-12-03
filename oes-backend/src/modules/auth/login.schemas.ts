@@ -41,12 +41,39 @@ export const authUserSchema = z
   })
   .meta({ id: 'AuthUser' });
 
+export const authSessionPolicySchema = z
+  .object({
+    rememberMe: z.boolean(),
+    /** When the session ends if nothing else happens (idle or absolute expiry, or exam hold). */
+    expiresAt: z.iso.datetime(),
+    /** Absolute end of the session, whatever the activity. */
+    absoluteExpiresAt: z.iso.datetime(),
+    /** Inactivity after which the server ends the session. */
+    idleTimeoutSeconds: z.int().min(0),
+    /** How long before the idle timeout the app warns; 0 = no warning. */
+    idleWarningSeconds: z.int().min(0),
+    /**
+     * True for Portal, School and Organization Admin sessions: the app tracks activity and
+     * warns before the idle timeout. The server enforces the timeout either way.
+     */
+    idleTimeoutEnforced: z.boolean(),
+    /** An exam attempt in progress keeps the session valid until the exam's deadline. */
+    examInProgress: z.boolean(),
+  })
+  .meta({ id: 'AuthSessionPolicy' });
+
+export type AuthSessionPolicyDto = z.infer<typeof authSessionPolicySchema>;
+
 export const authSessionSchema = z
   .object({
     user: authUserSchema,
     /** Which dashboard to open (decided by the server from the roles). */
     dashboard: roleSchema,
-    session: z.object({ rememberMe: z.boolean(), expiresAt: z.iso.datetime() }),
+    /**
+     * Session facts for the app (ADR 0007). No token or session identifier is ever returned:
+     * both tokens travel only in HttpOnly cookies.
+     */
+    session: authSessionPolicySchema,
   })
   .meta({ id: 'AuthSession' });
 

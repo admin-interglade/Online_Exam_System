@@ -30,11 +30,19 @@ the rules marked **Module rule**.
 
 Contracts only (`common/security/session.ts`); the identity module implements them.
 
-- Opaque 256-bit session token in an HttpOnly cookie, named with the `__Host-` prefix in deployed envs.
-  Store only its SHA-256 hash.
-- Absolute TTL (`SESSION_TTL_MINUTES`, default 8 h) plus idle timeout (`SESSION_IDLE_TIMEOUT_MINUTES`, default 30 min).
-- Rotate on login and privilege change. Revoke on logout, password change, and admin action
-  (`SessionStore.revoke`/`revokeAllForUser`). Revocation takes effect on the next request.
+- Two opaque 256-bit tokens per server-side session (ADR 0007), both HttpOnly; store only SHA-256 hashes.
+  - Access token: the session cookie (`__Host-` prefix in deployed envs), `SameSite=Lax`, 15 min.
+  - Refresh token: `SameSite=Strict`, `Path=<API_PREFIX>/v1/auth` (`__Secure-` prefix in deployed
+    envs). `GET /auth/me` uses it to renew an expired access token, and both tokens rotate. Reusing a
+    rotated refresh token after the 30 s grace window revokes the session (`REFRESH_REUSE`).
+- Absolute TTL (`SESSION_TTL_MINUTES`, default 8 h) plus idle timeout (`SESSION_IDLE_TIMEOUT_MINUTES`,
+  default 30 min; administrators `AUTH_ADMIN_IDLE_TIMEOUT_MINUTES`, default 15 min, overridable per
+  organization by the `auth.session-policy` setting). Enforced server-side on every request and refresh.
+- A student's exam attempt in progress holds the session open until the attempt deadline plus
+  `AUTH_EXAM_SESSION_GRACE_SECONDS`, and never longer. Revocation and account status still apply.
+- Rotate on login, refresh and password change. Revoke on logout (either cookie identifies the
+  session), password change, reset and admin action (`SessionStore.revoke`/`revokeAllForUser`).
+  Revocation takes effect on the next request.
 - Login, OTP and password-reset endpoints get strict per-route rate limits plus per-account
   throttling, generic failure messages (no user enumeration), and audit events.
 - If tokens (JWT) are ever needed for mobile/service clients: short-lived (≤ 15 min), audience

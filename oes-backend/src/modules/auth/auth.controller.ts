@@ -1,3 +1,5 @@
+import type { Response } from 'express';
+
 import type { AppDependencies } from '../../app.js';
 import { AppError } from '../../common/errors/app-error.js';
 import type { ApiRouter } from '../../common/http/api-router.js';
@@ -7,8 +9,14 @@ import {
   ok,
   standardErrorResponses,
 } from '../../common/http/response.js';
+import {
+  accessCookieOptions,
+  refreshCookieOptions,
+  type RequestLike,
+} from '../../common/security/session.js';
 import { authenticate, requireAuth } from '../../middleware/auth.js';
 import { createRateLimiter } from '../../middleware/security.js';
+import { getRequestContext } from '../../observability/request-context.js';
 
 import {
   registerStudentBodySchema,
@@ -43,10 +51,17 @@ import {
   acceptInvitationBodySchema,
   acceptInvitationResultSchema,
 } from './school-admins.schemas.js';
+import {
+  type IssuedTokens,
+  presentedToken,
+  type PresentedTokens,
+  SessionService,
+} from './session.service.js';
 
 /**
  * HTTP layer for the auth module: registration (OES-33), verification (OES-34), login (OES-35),
- * password recovery and change (R3, R4, R5).
+ * password recovery and change (R3, R4, R5), and session management (ADR 0007: access and
+ * refresh tokens, refresh through R7, revocation on logout).
  */
 export function authController(api: ApiRouter, deps: AppDependencies): void {
   const { config, db, audit, passwordHasher, integrations, tenantSettings, logger } = deps;
@@ -64,6 +79,7 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
     config,
     logger,
   });
+  const sessions = new SessionService({ db, audit, config, tenantSettings, logger });
   const login = new LoginService({
     db,
     audit,
@@ -71,6 +87,7 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
     config,
     contactVerification: verification,
     tenantSettings,
+    sessions,
   });
   const passwordReset = new PasswordResetService({
     db,
@@ -99,12 +116,32 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
   };
   // OTP routes authenticate with the signed registration-flow cookie (see registration-flow.ts).
   const flowSecurity = [{ registrationFlowCookie: [] }];
-  const sessionCookie = config.security.session.cookieName;
-  const sessionCookieBase = {
-    httpOnly: true,
-    secure: config.server.requireHttps,
-    sameSite: 'lax' as const,
-    path: '/',
+  const { cookieName: accessCookie, refreshCookieName: refreshCookie } = config.security.session;
+  const sessionSecurity = [{ sessionCookie: [] }];
+
+  /** The tokens this request carries (cookies only; never from headers, query or body). */
+  const presented = (request: Pick<RequestLike, 'cookies'>): PresentedTokens => {
+    const cookies = request.cookies as Record<string, unknown>;
+    return {
+      accessToken: presentedToken(cookies[accessCookie]),
+      refreshToken: presentedToken(cookies[refreshCookie]),
+    };
+  };
+  const setSessionCookies = (response: Response, tokens: IssuedTokens) => {
+    response.cookie(
+      accessCookie,
+      tokens.accessToken,
+      accessCookieOptions(config, tokens.accessCookieMaxAgeMs),
+    );
+    response.cookie(
+      refreshCookie,
+      tokens.refreshToken,
+      refreshCookieOptions(config, tokens.refreshCookieMaxAgeMs),
+    );
+  };
+  const clearSessionCookies = (response: Response) => {
+    response.clearCookie(accessCookie, accessCookieOptions(config));
+    response.clearCookie(refreshCookie, refreshCookieOptions(config));
   };
 
   // Stricter per-IP limits than the global one (each limiter keeps its own counters).
@@ -249,12 +286,10 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
       },
     },
     async (request, response) => {
-      const cookies = request.cookies as Record<string, unknown>;
-      const existing = cookies[sessionCookie];
       const outcome = await login.login(request.body, {
         ip: request.ip ?? null,
         userAgent: request.headers['user-agent'] ?? null,
-        existingToken: typeof existing === 'string' ? existing : undefined,
+        existing: presented(request),
       });
       if (outcome.kind === 'verification-required') {
         // Correct password, contacts not verified: no session, but the student may finish
@@ -262,47 +297,66 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
         issueRegistrationFlowCookie(response, config, outcome.userId);
         throw new AppError('CONTACT_VERIFICATION_REQUIRED');
       }
-      response.cookie(sessionCookie, outcome.token, {
-        ...sessionCookieBase,
-        // Express takes milliseconds; without maxAge it is a browser-session cookie.
-        ...(outcome.cookieMaxAgeSeconds ? { maxAge: outcome.cookieMaxAgeSeconds * 1000 } : {}),
-      });
+      setSessionCookies(response, outcome.tokens);
       return ok(outcome.session);
     },
   );
 
-  // R7: the signed-in user, rebuilt from the database (roles and permissions are never taken
-  // from the client).
+  // R7 AUTHENTICATED (access token, or refresh token when the access token has expired): the
+  // signed-in user, rebuilt from the database (roles and permissions are never taken from the
+  // client). This is also where the app renews an expired access token (ADR 0007): the
+  // refresh cookie is checked server-side (revocation, idle and absolute expiry, account
+  // status) and rotated, and replaying an already rotated refresh token revokes the session.
+  // No separate refresh endpoint exists in the approved API reference.
   api.get(
     '/me',
     {
-      preHandler: requireAuth,
       schema: {
         tags,
-        security: [{ sessionCookie: [] }],
-        summary: 'The signed-in user, roles and permissions',
+        security: [{ sessionCookie: [] }, { refreshCookie: [] }],
+        summary:
+          'The signed-in user, roles, permissions and session policy (renews the access token)',
         response: { 200: dataResponseSchema(authSessionSchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await login.currentUser(await authenticate(request))),
+    async (request, response) => {
+      try {
+        return ok(await login.currentUser(await authenticate(request)));
+      } catch (error) {
+        if (!(error instanceof AppError) || error.code !== 'UNAUTHENTICATED') throw error;
+      }
+      const outcome = await sessions.refresh(presented(request).refreshToken);
+      if (outcome.kind === 'invalid') {
+        // Expired, revoked or unknown: drop the stale cookies so the browser stops sending them.
+        clearSessionCookies(response);
+        throw AppError.unauthenticated();
+      }
+      if (outcome.kind === 'rotated') setSessionCookies(response, outcome.tokens);
+      // `concurrent`: another tab's refresh already set the new cookies in this browser.
+      request.principal = outcome.principal;
+      const context = getRequestContext();
+      if (context) context.principal = outcome.principal;
+      return ok(await login.currentUser(outcome.principal));
+    },
   );
 
-  // R6 PUBLIC: idempotent, so a stale or missing session still gets its cookie cleared.
-  // Cross-site calls are blocked by the CSRF origin check whenever the session cookie is sent.
+  // R6: ends the session server-side, identified by either cookie (an expired access token
+  // still identifies it), then clears both cookies. Idempotent, so a stale or missing session
+  // still gets its cookies cleared and the call never fails for the user. Cross-site calls
+  // are blocked by the CSRF origin check whenever a session cookie is sent.
   api.post(
     '/logout',
     {
       schema: {
         tags,
-        summary: 'Sign out: revoke the session and clear its cookie',
+        security: [{ sessionCookie: [] }, { refreshCookie: [] }],
+        summary: 'Sign out: revoke the session and clear its cookies',
         response: standardErrorResponses,
       },
     },
     async (request, response) => {
-      const cookies = request.cookies as Record<string, unknown>;
-      const token = cookies[sessionCookie];
-      await login.logout(typeof token === 'string' ? token : undefined);
-      response.clearCookie(sessionCookie, sessionCookieBase);
+      await login.logout(presented(request));
+      clearSessionCookies(response);
       response.status(204);
       return undefined;
     },
@@ -346,19 +400,20 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
     },
     async (request, response) => {
       await passwordReset.resetPassword(request.body, { ip: request.ip ?? null });
-      response.clearCookie(sessionCookie, sessionCookieBase);
+      clearSessionCookies(response);
       return ok({ status: 'PASSWORD_RESET' as const, nextStep: 'SIGN_IN' as const });
     },
   );
 
-  // R5: signed-in users change their password with the current one. Other sessions end.
+  // R5: signed-in users change their password with the current one. Other sessions end; this
+  // one gets fresh tokens (or ends too, when AUTH_PASSWORD_CHANGE_SIGN_OUT_CURRENT is set).
   api.put(
     '/change-password',
     {
       preHandler: [requireAuth, changePasswordLimit],
       schema: {
         tags,
-        security: [{ sessionCookie: [] }],
+        security: sessionSecurity,
         summary: 'Change the password of the signed-in user',
         body: changePasswordBodySchema,
         response: {
@@ -367,8 +422,19 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
         },
       },
     },
-    async (request) =>
-      ok(await passwordReset.changePassword(await authenticate(request), request.body)),
+    async (request, response) => {
+      const principal = await authenticate(request);
+      const result = await passwordReset.changePassword(principal, request.body);
+      if (result.nextStep === 'CONTINUE') {
+        const tokens = await sessions.rotate(principal.sessionId);
+        if (tokens) {
+          setSessionCookies(response, tokens);
+          return ok(result);
+        }
+      }
+      clearSessionCookies(response);
+      return ok({ ...result, nextStep: 'SIGN_IN' as const });
+    },
   );
 
   // PUBLIC with an invitation token (ADR 0008): the emailed link is the proof. One generic error
@@ -389,7 +455,7 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
     },
     async (request, response) => {
       await invitations.accept(request.body);
-      response.clearCookie(sessionCookie, sessionCookieBase);
+      clearSessionCookies(response);
       return ok({ status: 'INVITATION_ACCEPTED' as const, nextStep: 'SIGN_IN' as const });
     },
   );

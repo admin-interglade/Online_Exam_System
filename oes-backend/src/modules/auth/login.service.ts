@@ -1,5 +1,3 @@
-import { randomUUID } from 'node:crypto';
-
 import type { Kysely, Transaction } from 'kysely';
 
 import { HEADERS } from '../../common/constants/headers.js';
@@ -7,7 +5,7 @@ import { type Role, ROLES } from '../../common/constants/roles.js';
 import { AppError } from '../../common/errors/app-error.js';
 import type { PasswordHasher } from '../../common/security/password.js';
 import type { Principal } from '../../common/security/principal.js';
-import { generateOpaqueToken, hashToken } from '../../common/security/tokens.js';
+import { generateOpaqueToken } from '../../common/security/tokens.js';
 import type { AppConfig } from '../../config/index.js';
 import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { Database } from '../../database/schema.js';
@@ -23,22 +21,26 @@ import type { ContactVerificationService } from './contact-verification.service.
 import type { AuthSessionDto, LoginBody } from './login.schemas.js';
 import { identifierTypeOf, parseLoginIdentifier } from './login-identifier.js';
 import { schoolActiveFor } from './school-access.js';
-import { DbSessionStore } from './session-store.js';
+import type {
+  IssuedTokens,
+  PresentedTokens,
+  SessionService,
+  SessionSummary,
+} from './session.service.js';
 
 export interface LoginContext {
   readonly ip: string | null;
   readonly userAgent: string | null;
-  /** Token of a session this browser already holds; it is revoked (rotation on login). */
-  readonly existingToken: string | undefined;
+  /** Tokens of a session this browser already holds; it is revoked (rotation on login). */
+  readonly existing: PresentedTokens;
 }
 
 export type LoginOutcome =
   | {
       readonly kind: 'success';
       readonly session: AuthSessionDto;
-      readonly token: string;
-      /** Cookie lifetime: a persistent cookie for "Remember me", otherwise a browser-session cookie. */
-      readonly cookieMaxAgeSeconds: number | undefined;
+      /** Access and refresh tokens for the HttpOnly cookies; never put in a response body. */
+      readonly tokens: IssuedTokens;
     }
   | { readonly kind: 'verification-required'; readonly userId: string };
 
@@ -48,19 +50,20 @@ export interface LoginServiceDeps {
   readonly passwordHasher: PasswordHasher;
   readonly config: Pick<AppConfig, 'auth' | 'security'>;
   readonly contactVerification: Pick<ContactVerificationService, 'checkStudentContactVerification'>;
-  /** Organization overrides of the lockout limits (ADR 0011); environment defaults without it. */
   readonly tenantSettings?: TenantSettingsProvider;
+  readonly sessions: SessionService;
   readonly now?: () => Date;
 }
 
 type Attempt =
-  | { ok: true; userId: string; role: Role; session: AuthSessionDto; token: string }
+  | { ok: true; userId: string; role: Role; session: AuthSessionDto; tokens: IssuedTokens }
   | { ok: false; userId: string | null; reason: LoginFailureReason; lockedUntil?: Date | null };
 
 /**
- * Login (R2), current user (R7) and logout (R6) on the approved session architecture: an
- * opaque 256-bit token in an HttpOnly cookie, stored only as its SHA-256 hash, with an absolute
- * expiry and an idle timeout, rotated on login and revoked on logout (docs/security.md).
+ * Login (R2), current user (R7) and logout (R6) on the approved session architecture: opaque
+ * 256-bit access and refresh tokens in HttpOnly cookies, stored only as SHA-256 hashes, with an
+ * absolute expiry and an idle timeout, rotated on login and refresh and revoked on logout
+ * (docs/security.md, ADR 0007). Session mechanics live in `SessionService`.
  */
 export class LoginService {
   private dummyHash: Promise<string> | undefined;
@@ -103,15 +106,7 @@ export class LoginService {
     });
 
     if (attempt.ok) {
-      const { rememberMe } = attempt.session.session;
-      return {
-        kind: 'success',
-        session: attempt.session,
-        token: attempt.token,
-        cookieMaxAgeSeconds: rememberMe
-          ? this.deps.config.auth.login.rememberMe.ttlMinutes * 60
-          : undefined,
-      };
+      return { kind: 'success', session: attempt.session, tokens: attempt.tokens };
     }
     if (attempt.reason === 'VERIFICATION_REQUIRED' && attempt.userId) {
       return { kind: 'verification-required', userId: attempt.userId };
@@ -119,35 +114,21 @@ export class LoginService {
     throw this.failureError(attempt, now);
   }
 
-  /** Revokes the session behind `token` (if any). Idempotent: logging out twice is fine. */
-  async logout(token: string | undefined): Promise<void> {
-    if (!token) return;
-    const store = new DbSessionStore(this.deps.db);
-    const session = await store.findByTokenHash(hashToken(token));
-    if (!session || session.revokedAt) return;
-    await store.revoke(session.id, 'LOGOUT');
-    await this.deps.audit.record({
-      action: 'auth.session.revoked',
-      outcome: 'success',
-      actor: { type: 'user', id: session.userId },
-      resource: { type: 'session', id: session.id },
-      metadata: { reason: 'LOGOUT' },
-    });
+  /**
+   * Revokes the session behind either token (if any), server-side. Idempotent: logging out
+   * twice, or with an expired access token, is fine.
+   */
+  async logout(tokens: PresentedTokens): Promise<void> {
+    await this.deps.sessions.revoke(tokens, 'LOGOUT');
   }
 
   /** R7: the signed-in user, rebuilt from the database for the current session. */
   async currentUser(principal: Principal): Promise<AuthSessionDto> {
     const access = await new AccessRepository(this.deps.db).loadAccess(principal.userId);
     if (!access) throw AppError.unauthenticated();
-    const session = await this.deps.db
-      .selectFrom('auth_sessions')
-      .select('remember_me')
-      .where('id', '=', principal.sessionId)
-      .executeTakeFirst();
-    return this.toSessionDto(access, principal.roles, {
-      rememberMe: session?.remember_me ?? false,
-      expiresAt: principal.expiresAt,
-    });
+    const summary = await this.deps.sessions.summary(principal, access.account);
+    if (!summary) throw AppError.unauthenticated();
+    return this.toSessionDto(access, principal.roles, summary);
   }
 
   private async authenticate(
@@ -211,19 +192,23 @@ export class LoginService {
         .execute();
     }
 
-    const { token, expiresAt } = await this.createSession(
-      trx,
-      account.id,
-      input.rememberMe,
-      context,
+    const policy = await this.deps.sessions.idlePolicy(access.account, roles, input.rememberMe);
+    const issued = await this.deps.sessions.issue(trx, {
+      userId: account.id,
+      rememberMe: input.rememberMe,
+      idlePolicy: policy,
+      existing: context.existing,
+      ip: context.ip,
+      userAgent: context.userAgent,
       now,
-    );
+    });
+    const summary = await this.deps.sessions.summaryOfNew(trx, issued.record, policy);
     return {
       ok: true,
       userId: account.id,
       role,
-      token,
-      session: this.toSessionDto(access, roles, { rememberMe: input.rememberMe, expiresAt }),
+      tokens: issued.tokens,
+      session: this.toSessionDto(access, roles, summary),
     };
   }
 
@@ -256,54 +241,10 @@ export class LoginService {
       : { ok: false, userId: account.id, reason: 'INVALID_CREDENTIALS' };
   }
 
-  private async createSession(
-    trx: Transaction<Database>,
-    userId: string,
-    rememberMe: boolean,
-    context: LoginContext,
-    now: Date,
-  ) {
-    const { session } = this.deps.config.security;
-    const { rememberMe: extended } = this.deps.config.auth.login;
-    const ttlMinutes = rememberMe ? extended.ttlMinutes : session.ttlMinutes;
-    const idleTimeoutMinutes = rememberMe
-      ? extended.idleTimeoutMinutes
-      : session.idleTimeoutMinutes;
-    const store = new DbSessionStore(trx);
-
-    // Rotation: a session this browser already had is ended, so a planted token is useless.
-    if (context.existingToken) {
-      const previous = await store.findByTokenHash(hashToken(context.existingToken));
-      if (previous && !previous.revokedAt) await store.revoke(previous.id, 'ROTATED');
-    }
-
-    const token = generateOpaqueToken(32);
-    const expiresAt = new Date(now.getTime() + ttlMinutes * 60_000);
-    await store.create(
-      {
-        id: randomUUID(),
-        userId,
-        tokenHash: hashToken(token),
-        createdAt: now,
-        lastSeenAt: now,
-        expiresAt,
-        rememberMe,
-        idleTimeoutMinutes,
-      },
-      { ip: context.ip, userAgent: context.userAgent },
-    );
-    return {
-      token,
-      expiresAt: new Date(
-        Math.min(expiresAt.getTime(), now.getTime() + idleTimeoutMinutes * 60_000),
-      ),
-    };
-  }
-
   private toSessionDto(
     access: NonNullable<Awaited<ReturnType<AccessRepository['loadAccess']>>>,
     roles: readonly Role[],
-    session: { rememberMe: boolean; expiresAt: Date },
+    session: SessionSummary,
   ): AuthSessionDto {
     const { account } = access;
     const dashboard = primaryRole(roles);
@@ -322,7 +263,15 @@ export class LoginService {
         schoolId: account.school_id,
       },
       dashboard,
-      session: { rememberMe: session.rememberMe, expiresAt: session.expiresAt.toISOString() },
+      session: {
+        rememberMe: session.rememberMe,
+        expiresAt: session.expiresAt.toISOString(),
+        absoluteExpiresAt: session.absoluteExpiresAt.toISOString(),
+        idleTimeoutSeconds: session.idleTimeoutSeconds,
+        idleWarningSeconds: session.idleWarningSeconds,
+        idleTimeoutEnforced: session.idleTimeoutEnforced,
+        examInProgress: session.examInProgress,
+      },
     };
   }
 

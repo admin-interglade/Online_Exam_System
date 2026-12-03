@@ -30,6 +30,8 @@ export const ROUTES = {
   REFUND_POLICY: '/refund-policy',
   APP: '/app',
   DASHBOARD: '/app/dashboard',
+  /** Account security for every signed-in role: change password, session details (R5). */
+  ACCOUNT_SECURITY: '/app/account/security',
   UNAUTHORIZED: '/unauthorized',
   NOT_FOUND: '*',
 } as const;
@@ -39,8 +41,11 @@ export interface LoginRedirectState {
   /** Where to return after signing in. */
   from?: string;
   /**
-   * `password-reset` / `invitation-accepted`: a password was just set; show a confirmation, not an
-   * error.
+   * Why the user is on the login page. `password-reset`: the password was just reset (a
+   * confirmation, not an error). `idle`: signed out after inactivity. `signed-out`: the user
+   * signed out (here or in another tab). `password-changed`: the policy ended the session after
+   * a password change.
    */
-  reason?: 'expired' | 'unauthenticated' | 'password-reset' | 'invitation-accepted';
+  reason?:
+    'expired' | 'unauthenticated' | 'password-reset' | 'idle' | 'signed-out' | 'password-changed';
 }

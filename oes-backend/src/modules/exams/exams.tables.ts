@@ -53,9 +53,42 @@ export interface ExamsTable {
 
 export type ExamRow = Selectable<ExamsTable>;
 
+export const EXAM_ATTEMPT_STATUSES = [
+  'IN_PROGRESS',
+  'SUBMITTED',
+  'AUTO_SUBMITTED',
+  'ABANDONED',
+  'DISQUALIFIED',
+] as const;
+export type ExamAttemptStatus = (typeof EXAM_ATTEMPT_STATUSES)[number];
+
+/** `exam_attempts` (migration 202612020009): one sitting of an exam by a student. */
+export interface ExamAttemptsTable {
+  id: Generated<string>;
+  organization_id: string;
+  school_id: string | null;
+  exam_id: string;
+  /** `student_profiles.user_id`, i.e. the student's user id. */
+  student_id: string;
+  registration_id: string;
+  attempt_number: number;
+  status: Generated<ExamAttemptStatus>;
+  started_at: Generated<Date>;
+  /** Hard deadline: started_at + duration, capped by the exam window. */
+  expires_at: Date;
+  submitted_at: Date | null;
+  question_order: string[] | null;
+  ip: string | null;
+  user_agent: string | null;
+  disqualified_reason: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
 declare module '../../database/schema.js' {
   interface Database {
     exam_levels: ExamLevelsTable;
     exams: ExamsTable;
+    exam_attempts: ExamAttemptsTable;
   }
 }

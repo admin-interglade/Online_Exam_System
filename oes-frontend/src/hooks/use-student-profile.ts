@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { endSession } from '@/app/providers/app-services';
 import { STUDENT_DASHBOARD_QUERY_KEY } from '@/services/student-dashboard/student-dashboard-service';
 import {
   STUDENT_PROFILE_QUERY_KEY,
@@ -39,11 +40,17 @@ export function useUpdateStudentProfile() {
   });
 }
 
-/** Never retried automatically: a wrong current password counts as a failed attempt. */
+/**
+ * Never retried automatically: a wrong current password counts as a failed attempt. When the
+ * backend's policy ends this session too, the app signs out (ADR 0007).
+ */
 export function useChangePassword() {
   return useMutation({
     mutationFn: (request: ChangePasswordRequest) => studentProfileService.changePassword(request),
     retry: false,
     meta: INLINE_ERRORS_META,
+    onSuccess: (result) => {
+      if (result.signInRequired) endSession('password-changed');
+    },
   });
 }

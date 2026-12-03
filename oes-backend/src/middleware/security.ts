@@ -71,8 +71,10 @@ export function createRateLimiter(options: RateLimitOptions): RequestHandler {
  */
 export function registerSecurity(app: Express, config: AppConfig): void {
   const allowedOrigins: ReadonlySet<string> = new Set(config.security.corsAllowedOrigins);
-  const sessionCookie = config.security.session.cookieName;
-  const credentialCookies = [sessionCookie, REGISTRATION_FLOW_COOKIE].map((name) => `${name}=`);
+  const { cookieName, refreshCookieName } = config.security.session;
+  const credentialCookies = [cookieName, refreshCookieName, REGISTRATION_FLOW_COOKIE].map(
+    (name) => `${name}=`,
+  );
 
   // 1. HTTPS. TLS terminates either in this process (TLS_CERT_FILE) or at a trusted proxy,
   //    in which case `request.protocol` comes from X-Forwarded-Proto (honoured only from
@@ -122,7 +124,7 @@ export function registerSecurity(app: Express, config: AppConfig): void {
   );
 
   // 4. CSRF for cookie-authenticated requests: a state-changing request that carries the
-  //    session (or registration-flow) cookie must come from an allowlisted origin. Combined with SameSite=Lax
+  //    session, refresh or registration-flow cookie must come from an allowlisted origin. Combined with SameSite=Lax
   //    cookies, this is the OWASP "verify origin with standard headers" defence. Requests
   //    without the cookie (server-to-server, webhooks) are unaffected.
   app.use((request, _response, next) => {

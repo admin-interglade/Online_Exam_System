@@ -1,5 +1,6 @@
 import { LayoutDashboard } from 'lucide-react';
 
+import { accountModule } from '@/features/account/routes';
 import { authenticationModule } from '@/features/authentication/routes';
 import { dashboardsModule } from '@/features/dashboards/routes';
 import { notificationsModule } from '@/features/notifications/routes';
@@ -29,7 +30,8 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   schoolsModule,
   schoolAdminsModule,
   studentsModule,
-  systemSettingsModule,
+  systemSettingsModule,  accountModule,
+
   studentProfileModule,
   notificationsModule,
   paymentsModule,

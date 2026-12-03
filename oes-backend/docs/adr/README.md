@@ -3,16 +3,17 @@
 One file per decision: context, the decision, and its consequences. Add a new record rather than
 editing an accepted one; mark the old one "Superseded by NNNN".
 
-| ADR                                                   | Decision                                                           | Status   |
-| ----------------------------------------------------- | ------------------------------------------------------------------ | -------- |
-| [0001](0001-response-envelope.md)                     | Keep the `{ data }` / `{ error }` response envelope                | Accepted |
-| [0002](0002-session-cookie-authentication.md)         | Opaque HttpOnly session cookie, not access/refresh JWTs            | Accepted |
-| [0003](0003-rbac-permission-matrix-and-data-scope.md) | Permission matrix + role data scope; 403 for out-of-scope ids      | Accepted |
-| [0004](0004-aws-hosting-and-delivery.md)              | Host on AWS ap-south-1 (ECS Fargate, RDS, ECR, Secrets Manager)    | Accepted |
-| [0005](0005-data-model.md)                            | Core data model conventions (OES data model epic)                  | Accepted |
+| ADR                                                   | Decision                                                           | Status                    |
+| ----------------------------------------------------- | ------------------------------------------------------------------ | ------------------------- |
+| [0001](0001-response-envelope.md)                     | Keep the `{ data }` / `{ error }` response envelope                | Accepted                  |
+| [0002](0002-session-cookie-authentication.md)         | Opaque HttpOnly session cookie, not access/refresh JWTs            | Accepted, amended by 0007 |
+| [0003](0003-rbac-permission-matrix-and-data-scope.md) | Permission matrix + role data scope; 403 for out-of-scope ids      | Accepted                  |
+| [0004](0004-aws-hosting-and-delivery.md)              | Host on AWS ap-south-1 (ECS Fargate, RDS, ECR, Secrets Manager)    | Accepted                  |
+| [0005](0005-data-model.md)                            | Core data model conventions (OES data model epic)                  | Accepted                  |
 | [0006](0006-public-contact-request-receipt.md)        | `success: true` in the public enquiry receipt                      | Accepted |
 | [0007](0007-admin-dashboard-read-model.md)            | Portal Admin dashboard: per-widget aggregate endpoints, plain SQL  | Accepted |
 | [0008](0008-school-onboarding.md)                     | School onboarding: separate steps, invitations, access revocation  | Accepted |
 | [0009](0009-school-admin-management.md)               | School Admin management: derived access, reset via the normal flow | Accepted |
 | [0010](0010-student-management.md)                    | Student management: corrections, merge, change requests            | Accepted |
-| [0011](0011-configuration-service.md)                 | Configuration service: typed catalog, atomic updates, history      | Accepted |
+| [0011](0011-configuration-service.md)                 | Configuration service: typed catalog, atomic updates, history      | Accepted                  |
+| [0007](0007-access-and-refresh-tokens.md)             | Opaque access + refresh tokens on the server-side session       | Proposed                  |

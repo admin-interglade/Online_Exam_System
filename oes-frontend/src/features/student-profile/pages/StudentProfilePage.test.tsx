@@ -228,7 +228,7 @@ describe('Student profile page', () => {
         .mockRejectedValueOnce(
           new ApiError('validation', { status: 400, code: 'CURRENT_PASSWORD_INCORRECT' }),
         )
-        .mockResolvedValue({ otherSessionsRevoked: 2 });
+        .mockResolvedValue({ otherSessionsRevoked: 2, signInRequired: false });
       const user = userEvent.setup();
       await renderProfile();
       const section = await region('Change password');

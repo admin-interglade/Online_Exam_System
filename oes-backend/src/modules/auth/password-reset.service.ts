@@ -241,12 +241,20 @@ export class PasswordResetService {
         await this.deps.passwordHasher.hash(input.newPassword),
       );
       await repository.invalidateOpen(account.id, 'PASSWORD_CHANGED', now);
-      const revoked = await new DbSessionStore(trx).revokeAllForUser(
+      // Security policy: other sessions always end; this one too when configured. Otherwise
+      // the controller gives this session fresh tokens (rotation on privilege change).
+      const signOutCurrent = this.deps.config.auth.sessionPolicy.passwordChangeSignsOutCurrent;
+      const store = new DbSessionStore(trx);
+      const revoked = await store.revokeAllForUser(
         account.id,
         'PASSWORD_CHANGED',
-        { exceptSessionId: principal.sessionId },
+        signOutCurrent ? {} : { exceptSessionId: principal.sessionId },
       );
-      return { kind: 'changed' as const, revoked };
+      return {
+        kind: 'changed' as const,
+        revoked: signOutCurrent ? Math.max(0, revoked - 1) : revoked,
+        signOutCurrent,
+      };
     });
 
     await this.deps.audit.record({
@@ -257,7 +265,7 @@ export class PasswordResetService {
       resource: { type: 'user', id: principal.userId },
       metadata:
         outcome.kind === 'changed'
-          ? { otherSessionsRevoked: outcome.revoked }
+          ? { otherSessionsRevoked: outcome.revoked, currentSessionEnded: outcome.signOutCurrent }
           : { reason: outcome.kind === 'policy' ? 'PASSWORD_POLICY' : 'WRONG_CURRENT_PASSWORD' },
     });
 
@@ -267,7 +275,11 @@ export class PasswordResetService {
       });
     }
     if (outcome.kind === 'policy') throw AppError.validation(outcome.details);
-    return { status: 'PASSWORD_CHANGED', otherSessionsRevoked: outcome.revoked };
+    return {
+      status: 'PASSWORD_CHANGED',
+      otherSessionsRevoked: outcome.revoked,
+      nextStep: outcome.signOutCurrent ? 'SIGN_IN' : 'CONTINUE',
+    };
   }
 
   // --- R3 background work ---------------------------------------------------------------------

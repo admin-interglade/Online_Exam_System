@@ -100,6 +100,19 @@ OTP validity, lockout limits, the enquiry alert switch and the banner are read a
 practice, re-attempt and proctoring settings are stored with `inEffect: false`. Frontend:
 `features/system-settings/` (`/app/settings`) and `layouts/shared/MaintenanceBanner.tsx`.
 
+**Session management (ADR 0007, proposed), 2026-12-03.** The session now carries two opaque
+HttpOnly tokens: a 15-minute access token (`oes_session`) and a refresh token (`oes_refresh`,
+`SameSite=Strict`, sent only to `/api/v1/auth`). Both are stored as hashes in `auth_sessions`
+and rotate on refresh, and replay of a rotated refresh token revokes the session. No endpoint
+was added: `GET /auth/me` renews an expired access token, logout revokes by either cookie, and
+change-password rotates this session's tokens and ends the others. Admin sessions time out
+after 15 idle minutes (`AUTH_ADMIN_IDLE_TIMEOUT_MINUTES`, per-organization setting
+`auth.session-policy`). The server enforces this, and the app warns 60 s before and signs out.
+A student's exam in progress holds the session open until the attempt deadline plus 2 minutes.
+Frontend: a single-flight refresh in `auth-interceptor.ts`, `useLogout` (all tabs, honest about
+an unconfirmed server sign-out), `SessionTimeoutGuard` in the admin shell, and the Account
+security page at `/app/account/security`. Migration: `202612030001_add_session_refresh_tokens`.
+
 ## Repository layout
 
 ```
@@ -309,8 +322,8 @@ See README → "Adding a feature module" for a complete worked example.
 
 Both sides now agree on these points, though the backend's choices still await approval:
 
-- Auth uses an HttpOnly session cookie (`withCredentials: true`). CSRF protection is SameSite plus
-  an origin check. The frontend handles no tokens.
+- Auth uses HttpOnly access and refresh cookies (`withCredentials: true`, ADR 0007). CSRF
+  protection is SameSite plus an origin check. The frontend handles no tokens.
 - The role codes are `STUDENT`, `SCHOOL_ADMIN`, `PORTAL_ADMIN`, and `ORGANIZATION_ADMIN`
   (`oes-backend/src/common/constants/roles.ts` must match `oes-frontend/src/constants/roles.ts`).
 - Local origins are `http://localhost:5173` (frontend) and `http://localhost:8080/api` (API base),

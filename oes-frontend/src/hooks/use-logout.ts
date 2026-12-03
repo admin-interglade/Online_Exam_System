@@ -1,42 +1,52 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { useQueryClient } from '@tanstack/react-query';
 
-import { ROUTES } from '@/app/routes/paths';
+import { endSession } from '@/app/providers/app-services';
+import { type LoginRedirectState, ROUTES } from '@/app/routes/paths';
 import { authService } from '@/services/auth/auth-service';
-import { useAppDispatch } from '@/store/hooks';
-import { sessionCleared } from '@/store/slices/auth-slice';
-import { notificationsCleared } from '@/store/slices/notifications-slice';
+import { pendingSignOut } from '@/services/auth/pending-sign-out';
 
 import { useNotify } from './use-notify';
 
+export const SIGN_OUT_UNCONFIRMED_MESSAGE =
+  "We couldn't reach the server to end your session, so it may still be active. We'll finish signing you out when this app can reach the server again. On a shared computer, close the browser now.";
+
 /**
- * Signs the user out: ends the server session, then always clears local session state and
- * cached server data — even if the server call fails — so no user data stays on screen.
+ * Signs the user out.
+ *
+ * 1. Asks the server to revoke the session (one retry on network or server failure).
+ * 2. Always clears the user, cached server data and toasts in this tab and in the browser's
+ *    other tabs, so no personal data stays on screen, whatever the server answered.
+ * 3. Never pretends the server revoked the session when it did not confirm: the user is told,
+ *    and the server sign-out is retried before anything else when the app next starts.
  */
 export function useLogout(): { logout: () => Promise<void>; isLoggingOut: boolean } {
-  const dispatch = useAppDispatch();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const notify = useNotify();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const busy = useRef(false);
 
   const logout = useCallback(async () => {
+    if (busy.current) return;
+    busy.current = true;
     setIsLoggingOut(true);
-    let failure: unknown = null;
     try {
-      await authService.logout();
-    } catch (error: unknown) {
-      failure = error;
+      const confirmed = await authService.logoutConfirmed();
+      if (confirmed) pendingSignOut.clear();
+      else pendingSignOut.set();
+      endSession('signed-out');
+      await navigate(ROUTES.LOGIN, {
+        replace: true,
+        state: { reason: 'signed-out' } satisfies LoginRedirectState,
+      });
+      if (!confirmed) {
+        notify.warning(SIGN_OUT_UNCONFIRMED_MESSAGE, { dedupeKey: 'sign-out-unconfirmed' });
+      }
     } finally {
-      dispatch(sessionCleared());
-      dispatch(notificationsCleared());
-      queryClient.clear();
+      busy.current = false;
       setIsLoggingOut(false);
-      await navigate(ROUTES.LOGIN, { replace: true });
     }
-    if (failure) notify.warning('You have been signed out on this device.');
-  }, [dispatch, navigate, notify, queryClient]);
+  }, [navigate, notify]);
 
   return { logout, isLoggingOut };
 }

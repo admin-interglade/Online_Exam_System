@@ -1,6 +1,6 @@
 # 0002. Opaque HttpOnly session cookie, not access/refresh JWTs
 
-- Status: Accepted (2026-12-02)
+- Status: Accepted (2026-12-02). Amended by [0007](0007-access-and-refresh-tokens.md): the session now carries an opaque access token and an opaque refresh token, still no JWT.
 - Context ticket: OES-1, OES-35
 
 ## Context

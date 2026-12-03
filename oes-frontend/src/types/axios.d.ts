@@ -7,5 +7,7 @@ declare module 'axios' {
      * calls whose 401 is an expected answer, such as the initial session probe.
      */
     skipAuthHandling?: boolean;
+    /** Set on the one automatic retry after a token refresh; a second 401 ends the session. */
+    authRetried?: boolean;
   }
 }

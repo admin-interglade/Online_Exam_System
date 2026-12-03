@@ -119,6 +119,12 @@ export function buildOpenApiDocument(
       schemas: converter.components,
       securitySchemes: {
         sessionCookie: { type: 'apiKey', in: 'cookie', name: config.security.session.cookieName },
+        refreshCookie: {
+          type: 'apiKey',
+          in: 'cookie',
+          name: config.security.session.refreshCookieName,
+          description: 'Refresh token (ADR 0007); sent only to the auth routes.',
+        },
         registrationFlowCookie: { type: 'apiKey', in: 'cookie', name: REGISTRATION_FLOW_COOKIE },
       },
     },

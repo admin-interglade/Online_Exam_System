@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 
+import { endSession } from '@/app/providers/app-services';
 import { passwordRecoveryService } from '@/services/auth/password-recovery-service';
 import {
   type ChangePasswordRequest,
@@ -27,10 +28,17 @@ export function useResetPassword() {
   });
 }
 
+/**
+ * R5. When the backend's policy ends this session too (`signInRequired`), the app signs out
+ * here and in other tabs; otherwise the backend has already rotated this session's cookies.
+ */
 export function useChangePassword() {
   return useMutation({
     mutationFn: (request: ChangePasswordRequest) => passwordRecoveryService.changePassword(request),
     retry: false,
     meta: { suppressErrorNotification: true },
+    onSuccess: (result) => {
+      if (result.signInRequired) endSession('password-changed');
+    },
   });
 }

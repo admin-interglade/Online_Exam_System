@@ -32,6 +32,8 @@ export {
   type PracticeDailyLimitSetting,
   REGISTRATION_FEE_SETTING,
   type RegistrationFeeSetting,
+  SESSION_POLICY_SETTING,
+  type SessionPolicySetting,
 } from './known-settings.js';
 export { NOTIFICATION_TEMPLATES, SETTING_KEYS, templateKey } from './setting-catalog.js';
 export { SystemSettingsPermissions } from './system-settings.permissions.js';

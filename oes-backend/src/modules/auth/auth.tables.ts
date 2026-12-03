@@ -59,13 +59,26 @@ export type SessionRevokedReason =
   | 'ACCOUNT_INACTIVE'
   | 'ADMIN'
   | 'PASSWORD_RESET'
-  | 'PASSWORD_CHANGED';
+  | 'PASSWORD_CHANGED'
+  /** A refresh token that had already been rotated away was presented again (replay). */
+  | 'REFRESH_REUSE';
 
-/** `auth_sessions`: server-side sessions. Only the SHA-256 of the cookie token is stored. */
+/**
+ * `auth_sessions`: server-side sessions (ADR 0002, ADR 0007). Only SHA-256 hashes of the access
+ * and refresh tokens are stored, never the tokens.
+ */
 export interface AuthSessionsTable {
   id: Generated<string>;
   user_id: string;
+  /** SHA-256 of the access token (the session cookie). */
   token_hash: string;
+  /** When the access token stops authorizing requests; the refresh token then renews it. */
+  access_expires_at: Date;
+  /** SHA-256 of the current refresh token; `null` for sessions created before ADR 0007. */
+  refresh_token_hash: string | null;
+  /** The refresh token the last rotation replaced (concurrent-refresh grace, replay detection). */
+  previous_refresh_token_hash: string | null;
+  refreshed_at: Date | null;
   remember_me: boolean;
   idle_timeout_minutes: number;
   created_at: Generated<Date>;

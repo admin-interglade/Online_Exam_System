@@ -37,9 +37,14 @@ export interface AppConfig {
     readonly rateLimit: { readonly max: number; readonly windowMs: number };
     readonly cookieSecret: string;
     readonly session: {
+      /** Cookie carrying the access token (sent with every request). */
       readonly cookieName: string;
       readonly ttlMinutes: number;
       readonly idleTimeoutMinutes: number;
+      readonly accessTokenTtlMinutes: number;
+      /** Cookie carrying the refresh token (sent only to the auth routes). */
+      readonly refreshCookieName: string;
+      readonly refreshReuseGraceSeconds: number;
     };
   };
   readonly database: {
@@ -100,6 +105,15 @@ export interface AppConfig {
         readonly resetWindowMinutes: number;
       };
       readonly rateLimit: { readonly max: number; readonly windowMs: number };
+    };
+    readonly sessionPolicy: {
+      /** Idle timeout for administrator sessions (default; tenant setting overrides). */
+      readonly adminIdleTimeoutMinutes: number;
+      readonly idleWarningSeconds: number;
+      /** Extra time after an exam attempt's deadline during which its session stays valid. */
+      readonly examGraceSeconds: number;
+      /** End the current session too when the password is changed. */
+      readonly passwordChangeSignsOutCurrent: boolean;
     };
     readonly passwordReset: {
       readonly methods: readonly ('email' | 'mobile')[];
@@ -202,6 +216,9 @@ export function loadConfig(
         cookieName: env.SESSION_COOKIE_NAME,
         ttlMinutes: env.SESSION_TTL_MINUTES,
         idleTimeoutMinutes: env.SESSION_IDLE_TIMEOUT_MINUTES,
+        accessTokenTtlMinutes: env.SESSION_ACCESS_TOKEN_TTL_MINUTES,
+        refreshCookieName: env.SESSION_REFRESH_COOKIE_NAME,
+        refreshReuseGraceSeconds: env.SESSION_REFRESH_REUSE_GRACE_SECONDS,
       },
     },
     database: {
@@ -278,6 +295,12 @@ export function loadConfig(
           max: env.AUTH_LOGIN_RATE_LIMIT_MAX,
           windowMs: env.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS,
         },
+      },
+      sessionPolicy: {
+        adminIdleTimeoutMinutes: env.AUTH_ADMIN_IDLE_TIMEOUT_MINUTES,
+        idleWarningSeconds: env.AUTH_IDLE_WARNING_SECONDS,
+        examGraceSeconds: env.AUTH_EXAM_SESSION_GRACE_SECONDS,
+        passwordChangeSignsOutCurrent: env.AUTH_PASSWORD_CHANGE_SIGN_OUT_CURRENT,
       },
       passwordReset: {
         methods: [...new Set(env.AUTH_PASSWORD_RESET_METHODS)],

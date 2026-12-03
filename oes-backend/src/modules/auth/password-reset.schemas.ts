@@ -120,8 +120,14 @@ export type ChangePasswordBody = z.infer<typeof changePasswordBodySchema>;
 export const changePasswordResultSchema = z
   .object({
     status: z.literal('PASSWORD_CHANGED'),
-    /** Sessions on other devices that were ended; this session stays signed in. */
+    /** Sessions on other devices that were ended. */
     otherSessionsRevoked: z.int(),
+    /**
+     * CONTINUE: this session stays signed in with fresh tokens (new cookies are set).
+     * SIGN_IN: the security policy ended this session too; its cookies are cleared and the
+     * user signs in again with the new password (AUTH_PASSWORD_CHANGE_SIGN_OUT_CURRENT).
+     */
+    nextStep: z.enum(['CONTINUE', 'SIGN_IN']),
   })
   .meta({ id: 'ChangePasswordResult' });
 

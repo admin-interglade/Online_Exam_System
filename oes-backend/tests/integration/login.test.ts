@@ -293,11 +293,14 @@ describe.skipIf(!url)('login and sessions (PostgreSQL)', () => {
     ]);
   });
 
-  it('gives "Remember me" a persistent cookie and the extended session lifetime', async () => {
+  it('gives "Remember me" persistent cookies and the extended session lifetime', async () => {
     const user = await createUser('STUDENT');
     const response = await login(user.email, PASSWORD, { rememberMe: true });
     const cookie = response.cookies.find((item) => item.name === SESSION);
-    expect(cookie?.maxAge).toBe(43_200 * 60);
+    // The access token lives one access-token lifetime; the refresh token carries the 30 days.
+    expect(cookie?.maxAge).toBe(15 * 60);
+    const refresh = response.cookies.find((item) => item.name === 'oes_refresh');
+    expect(refresh?.maxAge).toBeGreaterThan(43_200 * 60 - 60);
     const session = await database.db
       .selectFrom('auth_sessions')
       .select(['remember_me', 'expires_at', 'idle_timeout_minutes', 'token_hash'])

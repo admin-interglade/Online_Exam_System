@@ -8,8 +8,9 @@ import { normalizeApiError } from './api-error';
  * The single HTTP client for the app. Feature services call `apiRequest` (or the verb
  * helpers below); components never import axios or build URLs themselves.
  *
- * Auth strategy (PENDING BACKEND CONFIRMATION): `withCredentials` sends the HttpOnly
- * session cookie. No token is ever read, stored or attached by frontend code.
+ * Auth strategy (backend ADR 0002/0007): `withCredentials` sends the HttpOnly access and
+ * refresh cookies. No token is ever read, stored or attached by frontend code; expired access
+ * tokens are renewed by the auth interceptor.
  */
 export const apiClient = axios.create({
   baseURL: env.apiBaseUrl,

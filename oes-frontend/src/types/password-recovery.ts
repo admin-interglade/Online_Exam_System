@@ -40,3 +40,14 @@ export interface ChangePasswordRequest {
   newPassword: string;
   confirmPassword: string;
 }
+
+/** R5 answer. */
+export interface ChangePasswordResult {
+  /** Sessions on other devices the backend signed out. */
+  otherSessionsRevoked: number;
+  /**
+   * The security policy also ended this session (backend `nextStep: 'SIGN_IN'`): the user must
+   * sign in again with the new password. Otherwise this session continues with fresh tokens.
+   */
+  signInRequired: boolean;
+}

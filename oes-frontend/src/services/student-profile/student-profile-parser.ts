@@ -104,10 +104,15 @@ export function parseStudentProfile(payload: unknown): StudentProfile {
   };
 }
 
-export function parseChangePasswordResult(payload: unknown): { otherSessionsRevoked: number } {
+export function parseChangePasswordResult(payload: unknown): {
+  otherSessionsRevoked: number;
+  signInRequired: boolean;
+} {
   const data = isRecord(payload) && isRecord(payload.data) ? payload.data : {};
   const revoked = data.otherSessionsRevoked;
   return {
     otherSessionsRevoked: typeof revoked === 'number' && revoked >= 0 ? revoked : 0,
+    // Anything but an explicit CONTINUE means this session ended too (ADR 0007).
+    signInRequired: data.nextStep !== 'CONTINUE',
   };
 }

@@ -1,17 +1,21 @@
 /**
  * Authentication endpoints (OES-35). CONFIRMED: implemented by the oes-backend `auth` module
- * (approved API references R2, R7, R6). Paths are relative to VITE_API_BASE_URL (`…/api/v1`).
+ * (approved API references R2, R7, R6, R5). Paths are relative to VITE_API_BASE_URL (`…/api/v1`).
  *
- * The session is an HttpOnly cookie set by `login` and cleared by `logout`; the frontend never
- * sees or stores a token. There is no refresh endpoint: the approved design is a server-side
- * session with absolute and idle expiry (oes-backend docs/security.md).
+ * The session is two HttpOnly cookies set by `login` and cleared by `logout`: a short-lived
+ * access token and a refresh token scoped to the auth routes (ADR 0007). The frontend never
+ * sees or stores either. There is no separate refresh endpoint in the approved API reference:
+ * `session` (R7) renews an expired access token from the refresh cookie.
  */
 export const AUTH_ENDPOINTS = {
   /** POST { identifier, password, rememberMe }: signs in (email, mobile number or username). */
   login: '/auth/login',
-  /** GET: the current user, roles, permissions and dashboard; 401 without a session. */
+  /**
+   * GET: the current user, roles, permissions, dashboard and session policy; renews an expired
+   * access token from the refresh cookie; 401 when the session has ended.
+   */
   session: '/auth/me',
-  /** POST: ends the server session and clears the session cookie. */
+  /** POST: revokes the server session and clears both session cookies (204). */
   logout: '/auth/logout',
   /**
    * R3 POST { method: 'email' | 'mobile', identifier }: always 202 with the same generic
@@ -24,7 +28,10 @@ export const AUTH_ENDPOINTS = {
    * (PASSWORD_RESET_INVALID) for unknown, wrong, expired and used credentials.
    */
   resetPassword: '/auth/reset-password',
-  /** R5 PUT { currentPassword, newPassword, confirmPassword } (signed in). */
+  /**
+   * R5 PUT { currentPassword, newPassword, confirmPassword } (signed in). Answers
+   * { status, otherSessionsRevoked, nextStep: 'CONTINUE' | 'SIGN_IN' }.
+   */
   changePassword: '/auth/change-password',
   /**
    * POST { token, newPassword, confirmPassword } (public): accepts an admin invitation (oes-backend

@@ -58,6 +58,8 @@ export interface ChangePasswordRequest {
 }
 
 export interface ChangePasswordResult {
-  /** Sessions on other devices that were signed out; this one stays signed in. */
+  /** Sessions on other devices that were signed out. */
   otherSessionsRevoked: number;
+  /** The security policy ended this session too: sign in again with the new password. */
+  signInRequired: boolean;
 }

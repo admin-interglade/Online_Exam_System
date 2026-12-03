@@ -18,6 +18,7 @@ import { selectSidebarCollapsed, sidebarToggled } from '@/store/slices/ui-slice'
 import { cn } from '@/utils/class-names';
 
 import { HeaderActions } from './HeaderActions';
+import { SessionTimeoutGuard } from './SessionTimeoutGuard';
 import { SidebarNav } from './SidebarNav';
 import { UserMenu } from './UserMenu';
 
@@ -91,6 +92,7 @@ export function AdminLayout() {
           <Outlet />
         </div>
       </main>
+      <SessionTimeoutGuard />
     </div>
   );
 }

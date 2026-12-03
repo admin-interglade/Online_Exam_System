@@ -1,6 +1,6 @@
 import { Link, useLocation } from 'react-router';
 
-import { SESSION_EXPIRED_MESSAGE } from '@/app/providers/app-services';
+import { SESSION_EXPIRED_MESSAGE, SESSION_IDLE_MESSAGE } from '@/app/providers/app-services';
 import { type LoginRedirectState, ROUTES } from '@/app/routes/paths';
 import { Alert } from '@/components/alerts/Alert';
 import { useLogin } from '@/hooks/use-login';
@@ -27,6 +27,16 @@ export function LoginPage() {
         </p>
       </header>
       {state?.reason === 'expired' && <Alert status="warning">{SESSION_EXPIRED_MESSAGE}</Alert>}
+      {state?.reason === 'idle' && <Alert status="warning">{SESSION_IDLE_MESSAGE}</Alert>}
+      {state?.reason === 'signed-out' && (
+        <Alert status="info">You have signed out. Sign in again to continue.</Alert>
+      )}
+      {state?.reason === 'password-changed' && (
+        <Alert status="success" title="Password changed">
+          Your password has been changed and you have been signed out everywhere. Sign in with your
+          new password.
+        </Alert>
+      )}
       {state?.reason === 'password-reset' && (
         <Alert status="success" title="Password reset">
           {RECOVERY_MESSAGES.resetDone}

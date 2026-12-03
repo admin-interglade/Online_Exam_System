@@ -111,6 +111,17 @@ export const envSchema = z
       .default('oes_session'),
     SESSION_TTL_MINUTES: int(480, 5, 1_440),
     SESSION_IDLE_TIMEOUT_MINUTES: int(30, 1, 480),
+    // Access and refresh tokens (ADR 0007). The session cookie carries a short-lived access
+    // token; the refresh cookie (HttpOnly, SameSite=Strict, sent only to the auth routes)
+    // renews it until the session's idle or absolute expiry.
+    SESSION_ACCESS_TOKEN_TTL_MINUTES: int(15, 1, 60),
+    SESSION_REFRESH_COOKIE_NAME: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]+$/)
+      .default('oes_refresh'),
+    // A refresh token replaced less than this long ago is a concurrent refresh (another tab),
+    // not a replay. After it, presenting the old token revokes the session.
+    SESSION_REFRESH_REUSE_GRACE_SECONDS: int(30, 0, 300),
 
     // Database
     DATABASE_URL: postgresUrl,
@@ -183,6 +194,19 @@ export const envSchema = z
     // Per-IP limit for POST /auth/login (schools may share one IP).
     AUTH_LOGIN_RATE_LIMIT_MAX: int(20, 1, 10_000),
     AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
+
+    // Session policy (ADR 0007). Defaults; an organization's `auth.session-policy` system
+    // setting overrides the idle timeout and warning for its administrators.
+    // Idle timeout for Portal, School and Organization Admin sessions ("Remember me" included).
+    AUTH_ADMIN_IDLE_TIMEOUT_MINUTES: int(15, 1, 480),
+    // How long before an idle admin session ends the app warns (0 = no warning).
+    AUTH_IDLE_WARNING_SECONDS: int(60, 0, 900),
+    // An exam in progress keeps the student's session valid until the attempt's deadline plus
+    // this grace (final submission over a slow connection), whatever the idle timeout.
+    AUTH_EXAM_SESSION_GRACE_SECONDS: int(120, 0, 1_800),
+    // true: changing the password also ends the session that changed it (sign in again).
+    // false (default): that session stays signed in with fresh tokens; other sessions end.
+    AUTH_PASSWORD_CHANGE_SIGN_OUT_CURRENT: flag(false),
 
     // Public website (OES-29/30/31/32). The organization whose exams, categories and fee the
     // public site shows; defaults to AUTH_REGISTRATION_ORGANIZATION_ID.
@@ -260,6 +284,14 @@ export const envSchema = z
     }
     if (env.NODE_TLS_REJECT_UNAUTHORIZED === '0') {
       fail('NODE_TLS_REJECT_UNAUTHORIZED', 'disabling TLS certificate verification is forbidden');
+    }
+
+    if (env.SESSION_REFRESH_COOKIE_NAME === env.SESSION_COOKIE_NAME) {
+      fail('SESSION_REFRESH_COOKIE_NAME', 'must differ from SESSION_COOKIE_NAME');
+    }
+    if (env.SESSION_REFRESH_COOKIE_NAME.startsWith('__Host-')) {
+      // __Host- cookies must use Path=/, but the refresh cookie is scoped to the auth routes.
+      fail('SESSION_REFRESH_COOKIE_NAME', 'cannot use the __Host- prefix; use __Secure-');
     }
 
     if (env.CAPTCHA_PROVIDER !== 'mock' && !env.CAPTCHA_SECRET_KEY) {

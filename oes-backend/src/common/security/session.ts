@@ -6,15 +6,20 @@ import type { Principal } from './principal.js';
 
 /**
  * Session contracts. The foundation defines them; the identity module implements them. The
- * frontend uses an HttpOnly session cookie (`withCredentials: true`), so the reference design
- * is a server-side session with an opaque token:
+ * frontend uses HttpOnly cookies (`withCredentials: true`), so the reference design is a
+ * server-side session with two opaque tokens (ADR 0002, ADR 0007):
  *
- * - Token: 256-bit random (`generateOpaqueToken`), sent only in the session cookie.
- * - Storage: only the SHA-256 hash of the token (`hashToken`) is stored, so a database leak
+ * - Access token: 256-bit random (`generateOpaqueToken`) in the session cookie, sent with every
+ *   request, valid for SESSION_ACCESS_TOKEN_TTL_MINUTES.
+ * - Refresh token: 256-bit random in a separate HttpOnly, SameSite=Strict cookie scoped to the
+ *   auth routes. It renews the access token and is rotated each time; reuse of a rotated
+ *   refresh token revokes the session (replay detection).
+ * - Storage: only SHA-256 hashes of both tokens (`hashToken`) are stored, so a database leak
  *   does not yield usable sessions.
- * - Expiry: absolute TTL (SESSION_TTL_MINUTES) plus idle timeout (SESSION_IDLE_TIMEOUT_MINUTES).
- * - Revocation: delete or mark revoked in the store. Takes effect on the next request.
- * - Rotation: issue a new token on login and on privilege change (prevents session fixation).
+ * - Expiry: absolute TTL (SESSION_TTL_MINUTES) plus idle timeout (SESSION_IDLE_TIMEOUT_MINUTES,
+ *   or the admin portal policy), both checked server-side on every request and refresh.
+ * - Revocation: mark revoked in the store. Takes effect on the next request.
+ * - Rotation: new tokens on login, refresh and password change (prevents session fixation).
  */
 
 /**
@@ -34,7 +39,14 @@ export interface SessionResolver {
 export interface SessionRecord {
   readonly id: string;
   readonly userId: string;
+  /** SHA-256 of the access token. */
   readonly tokenHash: string;
+  readonly accessExpiresAt: Date;
+  /** SHA-256 of the refresh token; `null` for sessions created before ADR 0007. */
+  readonly refreshTokenHash: string | null;
+  /** SHA-256 of the refresh token the last rotation replaced. */
+  readonly previousRefreshTokenHash: string | null;
+  readonly refreshedAt: Date | null;
   readonly createdAt: Date;
   readonly lastSeenAt: Date;
   readonly expiresAt: Date;
@@ -47,10 +59,13 @@ export interface SessionRecord {
 
 /** Persistence contract for server-side sessions. */
 export interface SessionStore {
-  create(record: Omit<SessionRecord, 'revokedAt'>): Promise<void>;
+  create(
+    record: Omit<SessionRecord, 'revokedAt' | 'previousRefreshTokenHash' | 'refreshedAt'>,
+  ): Promise<void>;
   findByTokenHash(tokenHash: string): Promise<SessionRecord | null>;
   touch(sessionId: string, seenAt: Date): Promise<void>;
-  revoke(sessionId: string): Promise<void>;
+  /** Ends one session; resolves `true` when it was still active. */
+  revoke(sessionId: string): Promise<boolean>;
   /** Ends every active session of the user; returns how many were ended. */
   revokeAllForUser(userId: string): Promise<number>;
 }
@@ -62,14 +77,36 @@ export class NoSessionResolver implements SessionResolver {
   }
 }
 
-/** Session cookie attributes. Pass to `response.cookie(name, token, options)`. */
-export function sessionCookieOptions(config: AppConfig) {
+/**
+ * Path the refresh cookie is scoped to: the auth routes (`<API_PREFIX>/v1/auth`). The browser
+ * sends the refresh token only to sign-in, current user (refresh), logout and password change,
+ * never to business endpoints, so it is exposed to as little code and logging as possible.
+ */
+export function refreshCookiePath(config: Pick<AppConfig, 'server'>): string {
+  return `${config.server.apiPrefix}/v1/auth`;
+}
+
+/**
+ * Access-token (session) cookie attributes. Pass `maxAgeMs` for a persistent cookie; without it
+ * the cookie ends with the browser session. Express takes milliseconds.
+ */
+export function accessCookieOptions(config: Pick<AppConfig, 'server'>, maxAgeMs?: number) {
   return {
     httpOnly: true,
     secure: config.server.requireHttps,
     sameSite: 'lax' as const,
     path: '/',
-    // Express takes milliseconds here (Set-Cookie Max-Age is still emitted in seconds).
-    maxAge: config.security.session.ttlMinutes * 60_000,
+    ...(maxAgeMs === undefined ? {} : { maxAge: maxAgeMs }),
+  };
+}
+
+/** Refresh-token cookie attributes: HttpOnly, SameSite=Strict, scoped to the auth routes. */
+export function refreshCookieOptions(config: Pick<AppConfig, 'server'>, maxAgeMs?: number) {
+  return {
+    httpOnly: true,
+    secure: config.server.requireHttps,
+    sameSite: 'strict' as const,
+    path: refreshCookiePath(config),
+    ...(maxAgeMs === undefined ? {} : { maxAge: maxAgeMs }),
   };
 }

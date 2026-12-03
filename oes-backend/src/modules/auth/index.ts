@@ -47,6 +47,8 @@ export {
   updateSchoolAdminAccountBodySchema,
 } from './school-admins.schemas.js';
 export { type DataScope, dataScopeOf, requireScope, type ScopeRequirement } from './scope-guard.js';
+export { SessionService } from './session.service.js';
+export { ADMIN_ROLES, isAdministrative } from './session-policy.js';
 export { DbSessionResolver } from './session-resolver.js';
 export { DbSessionStore } from './session-store.js';
 

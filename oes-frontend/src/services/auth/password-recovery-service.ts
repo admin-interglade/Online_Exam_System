@@ -2,6 +2,7 @@ import { http } from '@/services/api/api-client';
 import { AUTH_ENDPOINTS } from '@/services/endpoints';
 import {
   type ChangePasswordRequest,
+  type ChangePasswordResult,
   type ForgotPasswordRequest,
   type ForgotPasswordResult,
   type RecoveryPolicy,
@@ -51,6 +52,18 @@ export function parseRecoveryPolicy(payload: unknown): RecoveryPolicy {
 }
 
 /**
+ * Narrowing parser for the R5 answer `{ data: { otherSessionsRevoked, nextStep } }`. Anything
+ * but an explicit CONTINUE is treated as "sign in again", the safe reading of an odd answer.
+ */
+export function parseChangePasswordResult(payload: unknown): ChangePasswordResult {
+  const data = isRecord(payload) && isRecord(payload.data) ? payload.data : {};
+  return {
+    otherSessionsRevoked: positiveInt(data.otherSessionsRevoked, 0),
+    signInRequired: data.nextStep !== 'CONTINUE',
+  };
+}
+
+/**
  * Password recovery (R3, R4) and change (R5). Nothing here is stored: tokens, codes and
  * passwords travel in request bodies only, and responses carry none of them.
  * `skipAuthHandling`: a 401 from these routes never means "your session expired".
@@ -67,7 +80,13 @@ export const passwordRecoveryService = {
     await http.post<unknown>(AUTH_ENDPOINTS.resetPassword, request, { skipAuthHandling: true });
   },
 
-  async changePassword(request: ChangePasswordRequest): Promise<void> {
-    await http.put<unknown>(AUTH_ENDPOINTS.changePassword, request);
+  /** Passwords are sent exactly as typed and never stored or logged. */
+  async changePassword(request: ChangePasswordRequest): Promise<ChangePasswordResult> {
+    const payload = await http.put<unknown>(AUTH_ENDPOINTS.changePassword, {
+      currentPassword: request.currentPassword,
+      newPassword: request.newPassword,
+      confirmPassword: request.confirmPassword,
+    });
+    return parseChangePasswordResult(payload);
   },
 };
