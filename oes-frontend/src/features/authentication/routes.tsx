@@ -1,7 +1,10 @@
 import { ROUTES } from '@/app/routes/paths';
 import { type FeatureModule } from '@/app/routes/route-handle';
 
-/** Sign-in (OES-35). A guest route: signed-in users are redirected to their dashboard. */
+/**
+ * Sign-in (OES-35) and password recovery (R3, R4). Guest routes: signed-in users are
+ * redirected to their dashboard (they change their password instead, R5).
+ */
 export const authenticationModule: FeatureModule = {
   id: 'authentication',
   routes: [],
@@ -10,6 +13,27 @@ export const authenticationModule: FeatureModule = {
       path: ROUTES.LOGIN,
       handle: { title: 'Sign in' },
       lazy: async () => ({ Component: (await import('./pages/LoginPage')).LoginPage }),
+    },
+    {
+      path: ROUTES.FORGOT_PASSWORD,
+      handle: { title: 'Forgot password' },
+      lazy: async () => ({
+        Component: (await import('./pages/ForgotPasswordPage')).ForgotPasswordPage,
+      }),
+    },
+    {
+      path: ROUTES.RESET_PASSWORD,
+      handle: { title: 'Reset password' },
+      lazy: async () => ({
+        Component: (await import('./pages/ResetPasswordPage')).ResetPasswordPage,
+      }),
+    },
+    {
+      path: ROUTES.RESET_PASSWORD_CODE,
+      handle: { title: 'Reset password with a code' },
+      lazy: async () => ({
+        Component: (await import('./pages/ResetWithCodePage')).ResetWithCodePage,
+      }),
     },
   ],
 };

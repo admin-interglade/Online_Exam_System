@@ -13,4 +13,17 @@ export const AUTH_ENDPOINTS = {
   session: '/auth/me',
   /** POST: ends the server session and clears the session cookie. */
   logout: '/auth/logout',
+  /**
+   * R3 POST { method: 'email' | 'mobile', identifier }: always 202 with the same generic
+   * answer and the deployment's OTP/password policy, whether or not an account matched.
+   */
+  forgotPassword: '/auth/forgot-password',
+  /**
+   * R4 POST { method: 'email', token, newPassword, confirmPassword } or
+   * { method: 'mobile', identifier, otp, newPassword, confirmPassword }. One generic error code
+   * (PASSWORD_RESET_INVALID) for unknown, wrong, expired and used credentials.
+   */
+  resetPassword: '/auth/reset-password',
+  /** R5 PUT { currentPassword, newPassword, confirmPassword } (signed in). */
+  changePassword: '/auth/change-password',
 } as const;

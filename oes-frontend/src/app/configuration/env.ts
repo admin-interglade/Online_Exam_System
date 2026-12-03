@@ -4,6 +4,7 @@
  */
 
 import { CAPTCHA_PROVIDERS, type CaptchaProvider } from '@/components/captcha/captcha-providers';
+import { type PasswordRecoveryMethod } from '@/types/password-recovery';
 
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_APP_NAME = 'Online Examination System';
@@ -39,6 +40,20 @@ function readCaptcha(): CaptchaConfig | null {
   return provider && siteKey ? { provider, siteKey } : null;
 }
 
+const RECOVERY_METHODS: readonly PasswordRecoveryMethod[] = ['email', 'mobile'];
+
+/**
+ * Recovery methods offered on the Forgot Password page. Must match the backend's
+ * AUTH_PASSWORD_RESET_METHODS (the backend refuses any other). Defaults to both.
+ */
+function readRecoveryMethods(): readonly PasswordRecoveryMethod[] {
+  const raw = import.meta.env.VITE_PASSWORD_RECOVERY_METHODS;
+  if (!raw?.trim()) return RECOVERY_METHODS;
+  const wanted = raw.split(',').map((item) => item.trim().toLowerCase());
+  const methods = RECOVERY_METHODS.filter((method) => wanted.includes(method));
+  return methods.length > 0 ? methods : RECOVERY_METHODS;
+}
+
 export const env = {
   apiBaseUrl: readRequired('VITE_API_BASE_URL').replace(/\/+$/, ''),
   apiTimeoutMs: readNumber(import.meta.env.VITE_API_TIMEOUT_MS, DEFAULT_TIMEOUT_MS),
@@ -56,5 +71,7 @@ export const env = {
    * which case forms that need a CAPTCHA are not offered at all.
    */
   captcha: readCaptcha(),
+  /** Password recovery methods offered to users (R3). */
+  passwordRecoveryMethods: readRecoveryMethods(),
   isDevelopment: import.meta.env.DEV,
 } as const;

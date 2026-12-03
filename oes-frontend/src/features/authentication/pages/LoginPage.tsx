@@ -6,6 +6,7 @@ import { Alert } from '@/components/alerts/Alert';
 import { useLogin } from '@/hooks/use-login';
 
 import { LoginForm } from '../components/LoginForm';
+import { RECOVERY_MESSAGES } from '../password-recovery-model';
 
 import styles from '../Authentication.module.css';
 
@@ -26,6 +27,11 @@ export function LoginPage() {
         </p>
       </header>
       {state?.reason === 'expired' && <Alert status="warning">{SESSION_EXPIRED_MESSAGE}</Alert>}
+      {state?.reason === 'password-reset' && (
+        <Alert status="success" title="Password reset">
+          {RECOVERY_MESSAGES.resetDone}
+        </Alert>
+      )}
       <LoginForm onLogin={login.mutateAsync} />
       <p className={styles.footer}>
         New student? <Link to={ROUTES.REGISTER}>Register</Link>

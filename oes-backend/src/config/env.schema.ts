@@ -170,6 +170,34 @@ export const envSchema = z
     AUTH_LOGIN_RATE_LIMIT_MAX: int(20, 1, 10_000),
     AUTH_LOGIN_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
 
+    // Auth module: password recovery (R3, R4) and change (R5).
+    // Recovery methods offered (comma-separated: email = reset link, mobile = SMS code).
+    AUTH_PASSWORD_RESET_METHODS: z
+      .string()
+      .default('email,mobile')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((item) => item.trim().toLowerCase())
+          .filter((item) => item.length > 0),
+      )
+      .pipe(z.array(z.enum(['email', 'mobile'])).min(1)),
+    // Frontend page that opens from the email link; the token is appended as `?token=`.
+    AUTH_PASSWORD_RESET_URL: z.url().default('http://localhost:5173/reset-password'),
+    AUTH_PASSWORD_RESET_LINK_TTL_MINUTES: int(30, 5, 1_440),
+    AUTH_PASSWORD_RESET_OTP_LENGTH: int(6, 6, 8),
+    AUTH_PASSWORD_RESET_OTP_TTL_SECONDS: int(600, 60, 3_600),
+    // Wrong codes allowed per issued SMS code; the code is then void.
+    AUTH_PASSWORD_RESET_OTP_MAX_ATTEMPTS: int(5, 1, 10),
+    // Per account: minimum gap between two reset messages, and at most MAX_REQUESTS messages
+    // per window. Requests over either limit get the same generic answer but send nothing.
+    AUTH_PASSWORD_RESET_COOLDOWN_SECONDS: int(60, 0, 3_600),
+    AUTH_PASSWORD_RESET_MAX_REQUESTS: int(5, 1, 50),
+    AUTH_PASSWORD_RESET_WINDOW_MINUTES: int(60, 1, 1_440),
+    // Per-IP limit for each of forgot-password, reset-password and change-password.
+    AUTH_PASSWORD_RESET_RATE_LIMIT_MAX: int(10, 1, 10_000),
+    AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
+
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   })
@@ -204,6 +232,9 @@ export const envSchema = z
     );
     if (insecureOrigin !== undefined) {
       fail('CORS_ALLOWED_ORIGINS', 'every origin must use https:// in staging and production');
+    }
+    if (!env.AUTH_PASSWORD_RESET_URL.startsWith('https://')) {
+      fail('AUTH_PASSWORD_RESET_URL', 'must use https:// in staging and production');
     }
     if (/change[-_]?me|placeholder|example/i.test(env.COOKIE_SECRET)) {
       fail('COOKIE_SECRET', 'must be a generated secret, not the .env.example placeholder');

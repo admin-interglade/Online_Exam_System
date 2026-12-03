@@ -43,6 +43,13 @@ and payment routes must add the `requireVerifiedContacts` guard from `modules/au
 mock email/SMS adapters keep messages in memory: read the code at
 `http://localhost:8080/__dev/outbox` (only when `APP_ENV=local`).
 
+**Password recovery and change (R3, R4, R5).** `POST /api/v1/auth/forgot-password` (email link or SMS
+code, always the same 202), `POST /api/v1/auth/reset-password` (link token or mobile + code, plus the
+new password; ends every session), `PUT /api/v1/auth/change-password` (signed in; ends other
+sessions). Frontend pages: `/forgot-password`, `/reset-password?token=…`, `/reset-password/code`.
+Locally, read the link or code at `/__dev/outbox`. Decisions are in
+`oes-backend/docs/decisions-and-open-questions.md`.
+
 ## Repository layout
 
 ```
@@ -167,7 +174,7 @@ request → middleware (request context → HTTPS → headers → CORS → CSRF 
   through the `SessionResolver` interface. No session store or login flow is implemented yet.
 - **Tenancy:** one organization has many schools. Rows carry `organization_id` (and `school_id`).
   Services enforce tenant scope, and a cross-tenant read returns 404.
-- **Database:** tables `schools`, `student_categories`, `users`, `student_profiles` (OES-33).
+- **Database:** tables `schools`, `student_categories`, `users`, `student_profiles` (OES-33); `password_reset_requests` (R3–R5).
   `npm run db:seed` adds fictional demo schools and categories for local/development only.
 
 ## Frontend rules that matter most

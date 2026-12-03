@@ -6,6 +6,12 @@
 export const ROUTES = {
   HOME: '/',
   LOGIN: '/login',
+  /** Password recovery (R3, R4): request a reset link or SMS code. */
+  FORGOT_PASSWORD: '/forgot-password',
+  /** Opened from the emailed link: `/reset-password?token=…`. */
+  RESET_PASSWORD: '/reset-password',
+  /** Mobile recovery: enter the SMS code and a new password. */
+  RESET_PASSWORD_CODE: '/reset-password/code',
   REGISTER: '/register',
   /** Contact verification (OES-34); also where login sends unverified students (OES-35). */
   REGISTER_VERIFY: '/register/verify',
@@ -30,5 +36,6 @@ export const ROUTES = {
 export interface LoginRedirectState {
   /** Where to return after signing in. */
   from?: string;
-  reason?: 'expired' | 'unauthenticated';
+  /** `password-reset`: the password was just reset; show a confirmation, not an error. */
+  reason?: 'expired' | 'unauthenticated' | 'password-reset';
 }

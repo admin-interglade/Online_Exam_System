@@ -87,6 +87,19 @@ export interface AppConfig {
       };
       readonly rateLimit: { readonly max: number; readonly windowMs: number };
     };
+    readonly passwordReset: {
+      readonly methods: readonly ('email' | 'mobile')[];
+      /** Frontend reset page; the email link is `${resetUrl}?token=…`. */
+      readonly resetUrl: string;
+      readonly linkTtlMinutes: number;
+      readonly otpLength: number;
+      readonly otpTtlSeconds: number;
+      readonly otpMaxAttempts: number;
+      readonly cooldownSeconds: number;
+      readonly maxRequests: number;
+      readonly windowMinutes: number;
+      readonly rateLimit: { readonly max: number; readonly windowMs: number };
+    };
   };
 }
 
@@ -222,6 +235,21 @@ export function loadConfig(
         rateLimit: {
           max: env.AUTH_LOGIN_RATE_LIMIT_MAX,
           windowMs: env.AUTH_LOGIN_RATE_LIMIT_WINDOW_MS,
+        },
+      },
+      passwordReset: {
+        methods: [...new Set(env.AUTH_PASSWORD_RESET_METHODS)],
+        resetUrl: env.AUTH_PASSWORD_RESET_URL,
+        linkTtlMinutes: env.AUTH_PASSWORD_RESET_LINK_TTL_MINUTES,
+        otpLength: env.AUTH_PASSWORD_RESET_OTP_LENGTH,
+        otpTtlSeconds: env.AUTH_PASSWORD_RESET_OTP_TTL_SECONDS,
+        otpMaxAttempts: env.AUTH_PASSWORD_RESET_OTP_MAX_ATTEMPTS,
+        cooldownSeconds: env.AUTH_PASSWORD_RESET_COOLDOWN_SECONDS,
+        maxRequests: env.AUTH_PASSWORD_RESET_MAX_REQUESTS,
+        windowMinutes: env.AUTH_PASSWORD_RESET_WINDOW_MINUTES,
+        rateLimit: {
+          max: env.AUTH_PASSWORD_RESET_RATE_LIMIT_MAX,
+          windowMs: env.AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_MS,
         },
       },
     },

@@ -31,6 +31,9 @@ export const ERROR_CODES = {
   INVALID_CREDENTIALS: 'INVALID_CREDENTIALS',
   ACCOUNT_LOCKED: 'ACCOUNT_LOCKED',
   ACCOUNT_DISABLED: 'ACCOUNT_DISABLED',
+  // Password recovery and change (R3–R5)
+  PASSWORD_RESET_INVALID: 'PASSWORD_RESET_INVALID',
+  CURRENT_PASSWORD_INCORRECT: 'CURRENT_PASSWORD_INCORRECT',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -62,6 +65,8 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   INVALID_CREDENTIALS: 401,
   ACCOUNT_LOCKED: 423,
   ACCOUNT_DISABLED: 403,
+  PASSWORD_RESET_INVALID: 400,
+  CURRENT_PASSWORD_INCORRECT: 400,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -92,6 +97,10 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   INVALID_CREDENTIALS: 'The sign-in details are incorrect.',
   ACCOUNT_LOCKED: 'The account is temporarily locked after too many failed sign-in attempts.',
   ACCOUNT_DISABLED: 'This account cannot sign in. Contact support.',
+  // One message for unknown, wrong, expired and used credentials: nothing about why is revealed.
+  PASSWORD_RESET_INVALID:
+    'This reset link or code is invalid, has expired or has already been used. Request a new one.',
+  CURRENT_PASSWORD_INCORRECT: 'The current password is incorrect.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

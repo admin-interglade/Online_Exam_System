@@ -39,3 +39,68 @@
   font-size: var(--font-size-sm);
   text-align: center;
 }
+
+/* Password recovery (R3, R4) */
+.requirements {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  font-size: var(--font-size-sm);
+  list-style: none;
+}
+
+.requirementsTitle {
+  font-size: var(--font-size-sm);
+  font-weight: 600;
+}
+
+.requirement {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--color-text-muted);
+}
+
+.requirement svg {
+  flex-shrink: 0;
+  margin-top: var(--space-1);
+  width: 1em;
+  height: 1em;
+}
+
+.requirementMet {
+  color: var(--color-success);
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.otpInput input {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.3em;
+}
+
+.resend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.identifier {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}

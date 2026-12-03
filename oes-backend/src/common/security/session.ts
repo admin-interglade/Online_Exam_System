@@ -51,7 +51,8 @@ export interface SessionStore {
   findByTokenHash(tokenHash: string): Promise<SessionRecord | null>;
   touch(sessionId: string, seenAt: Date): Promise<void>;
   revoke(sessionId: string): Promise<void>;
-  revokeAllForUser(userId: string): Promise<void>;
+  /** Ends every active session of the user; returns how many were ended. */
+  revokeAllForUser(userId: string): Promise<number>;
 }
 
 /** Default until the identity module exists: nobody is authenticated. Fails closed. */

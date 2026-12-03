@@ -120,8 +120,7 @@ export function LoginForm({ onLogin }: LoginFormProps) {
         {form.isSubmitting ? 'Signing in…' : 'Sign in'}
       </Button>
       <p className={styles.forgot}>
-        {/* No password-reset workflow exists yet; support resets passwords until it does. */}
-        <Link to={ROUTES.CONTACT}>Forgot your password?</Link>
+        <Link to={ROUTES.FORGOT_PASSWORD}>Forgot your password?</Link>
       </p>
     </form>
   );

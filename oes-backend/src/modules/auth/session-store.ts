@@ -78,12 +78,22 @@ export class DbSessionStore implements SessionStore {
       .execute();
   }
 
-  async revokeAllForUser(userId: string, reason: SessionRevokedReason = 'ADMIN'): Promise<void> {
-    await this.db
+  /**
+   * Ends every active session of the user (password reset, admin action), optionally keeping
+   * one (password change keeps the session that made it). Returns how many were ended.
+   */
+  async revokeAllForUser(
+    userId: string,
+    reason: SessionRevokedReason = 'ADMIN',
+    options: { exceptSessionId?: string } = {},
+  ): Promise<number> {
+    let query = this.db
       .updateTable('auth_sessions')
       .set({ revoked_at: new Date(), revoked_reason: reason })
       .where('user_id', '=', userId)
-      .where('revoked_at', 'is', null)
-      .execute();
+      .where('revoked_at', 'is', null);
+    if (options.exceptSessionId) query = query.where('id', '!=', options.exceptSessionId);
+    const result = await query.executeTakeFirst();
+    return Number(result.numUpdatedRows);
   }
 }

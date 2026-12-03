@@ -27,10 +27,22 @@ import {
 import { ContactVerificationService } from './contact-verification.service.js';
 import { authSessionSchema, loginBodySchema } from './login.schemas.js';
 import { LoginService } from './login.service.js';
+import {
+  changePasswordBodySchema,
+  changePasswordResultSchema,
+  forgotPasswordBodySchema,
+  forgotPasswordResultSchema,
+  resetPasswordBodySchema,
+  resetPasswordResultSchema,
+} from './password-reset.schemas.js';
+import { PasswordResetService } from './password-reset.service.js';
 import { RegistrationService } from './registration.service.js';
 import { issueRegistrationFlowCookie, readRegistrationFlow } from './registration-flow.js';
 
-/** HTTP layer for the auth module: registration (OES-33), verification (OES-34), login (OES-35). */
+/**
+ * HTTP layer for the auth module: registration (OES-33), verification (OES-34), login (OES-35),
+ * password recovery and change (R3, R4, R5).
+ */
 export function authController(api: ApiRouter, deps: AppDependencies): void {
   const { config, db, audit, passwordHasher, integrations, tenantSettings, logger } = deps;
   const registration = new RegistrationService({
@@ -53,6 +65,14 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
     passwordHasher,
     config,
     contactVerification: verification,
+  });
+  const passwordReset = new PasswordResetService({
+    db,
+    audit,
+    integrations,
+    passwordHasher,
+    config,
+    logger,
   });
 
   const tags = ['auth'];
@@ -78,6 +98,9 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
   const sendOtpLimit = createRateLimiter(config.auth.otp.rateLimit);
   const resendOtpLimit = createRateLimiter(config.auth.otp.rateLimit);
   const verifyOtpLimit = createRateLimiter(config.auth.otp.rateLimit);
+  const forgotPasswordLimit = createRateLimiter(config.auth.passwordReset.rateLimit);
+  const resetPasswordLimit = createRateLimiter(config.auth.passwordReset.rateLimit);
+  const changePasswordLimit = createRateLimiter(config.auth.passwordReset.rateLimit);
 
   // PUBLIC: anonymous visitors need the school, grade and gender lists to fill in the form.
   // Read-only, no personal data; covered by the global rate limit.
@@ -267,5 +290,68 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
       response.status(204);
       return undefined;
     },
+  );
+
+  // R3 PUBLIC: a user who forgot the password has no session. Always 202 with the same body
+  // (no account enumeration); the per-IP limit here plus per-account limits in the service.
+  api.post(
+    '/forgot-password',
+    {
+      preHandler: forgotPasswordLimit,
+      schema: {
+        tags,
+        summary: 'Start password recovery: email reset link or SMS code',
+        body: forgotPasswordBodySchema,
+        response: {
+          202: dataResponseSchema(forgotPasswordResultSchema),
+          ...standardErrorResponses,
+        },
+      },
+    },
+    (request, response) => {
+      response.status(202);
+      return ok(passwordReset.requestReset(request.body, { ip: request.ip ?? null }));
+    },
+  );
+
+  // R4 PUBLIC with a reset credential: the link token or the SMS code is the proof. One
+  // generic error for unknown, wrong, expired and used credentials. Ends every session and
+  // clears this browser's session cookie; the user signs in again with the new password.
+  api.post(
+    '/reset-password',
+    {
+      preHandler: resetPasswordLimit,
+      schema: {
+        tags,
+        summary: 'Set a new password with a reset link token or SMS code',
+        body: resetPasswordBodySchema,
+        response: { 200: dataResponseSchema(resetPasswordResultSchema), ...standardErrorResponses },
+      },
+    },
+    async (request, response) => {
+      await passwordReset.resetPassword(request.body, { ip: request.ip ?? null });
+      response.clearCookie(sessionCookie, sessionCookieBase);
+      return ok({ status: 'PASSWORD_RESET' as const, nextStep: 'SIGN_IN' as const });
+    },
+  );
+
+  // R5: signed-in users change their password with the current one. Other sessions end.
+  api.put(
+    '/change-password',
+    {
+      preHandler: [requireAuth, changePasswordLimit],
+      schema: {
+        tags,
+        security: [{ sessionCookie: [] }],
+        summary: 'Change the password of the signed-in user',
+        body: changePasswordBodySchema,
+        response: {
+          200: dataResponseSchema(changePasswordResultSchema),
+          ...standardErrorResponses,
+        },
+      },
+    },
+    async (request) =>
+      ok(await passwordReset.changePassword(await authenticate(request), request.body)),
   );
 }
