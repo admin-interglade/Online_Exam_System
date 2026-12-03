@@ -27,6 +27,18 @@ const EVERYONE = [...ADMINS, STUDENT] as const;
 export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
   // Dashboards (OES-35)
   { code: 'student-dashboard:view', description: 'Open the student dashboard', roles: [STUDENT] },
+  // Student profile and notifications (R8, R9; migration 202612030002). R8 uses `students:read`.
+  {
+    code: 'student-profile:update',
+    description: 'Update own contact details, address and photo',
+    roles: [STUDENT],
+  },
+  { code: 'notifications:read', description: 'View own notifications', roles: [STUDENT] },
+  {
+    code: 'notifications:update',
+    description: 'Mark own notifications as read',
+    roles: [STUDENT],
+  },
   {
     code: 'school-admin-dashboard:view',
     description: 'Open the school admin dashboard',

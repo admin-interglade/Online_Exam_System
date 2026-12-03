@@ -29,6 +29,20 @@ export const REGISTRATION_FEE_SETTING = {
 
 export type RegistrationFeeSetting = z.infer<typeof REGISTRATION_FEE_SETTING.schema>;
 
+/**
+ * Practice tests a student may complete per day (student dashboard, R18). The frontend never
+ * hardcodes it; callers fall back to `DEFAULT_PRACTICE_DAILY_LIMIT` when it is unset.
+ */
+export const PRACTICE_DAILY_LIMIT_SETTING = {
+  key: 'practice.daily-limit',
+  schema: z.strictObject({ limit: z.number().int().min(1).max(1000) }),
+} as const;
+
+export type PracticeDailyLimitSetting = z.infer<typeof PRACTICE_DAILY_LIMIT_SETTING.schema>;
+
+export const DEFAULT_PRACTICE_DAILY_LIMIT = 10;
+
 export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodType>([
   [REGISTRATION_FEE_SETTING.key, REGISTRATION_FEE_SETTING.schema],
+  [PRACTICE_DAILY_LIMIT_SETTING.key, PRACTICE_DAILY_LIMIT_SETTING.schema],
 ]);

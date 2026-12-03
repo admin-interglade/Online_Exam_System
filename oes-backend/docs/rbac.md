@@ -29,6 +29,9 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | Permission                          | What it allows                                      | Org Admin | Portal Admin | School Admin | Student | Visitor |
 | ----------------------------------- | --------------------------------------------------- | --------- | ------------ | ------------ | ------- | ------- |
 | `student-dashboard:view`            | Open the student dashboard                          |           |              |              | ✓       |         |
+| `student-profile:update`            | Update own contact details, address and photo       |           |              |              | ✓       |         |
+| `notifications:read`                | View own notifications                              |           |              |              | ✓       |         |
+| `notifications:update`              | Mark own notifications as read                      |           |              |              | ✓       |         |
 | `school-admin-dashboard:view`       | Open the school admin dashboard                     |           |              | ✓            |         |         |
 | `portal-admin-dashboard:view`       | Open the portal admin dashboard                     |           | ✓            |              |         |         |
 | `organization-admin-dashboard:view` | Open the organization admin dashboard               | ✓         |              |              |         |         |

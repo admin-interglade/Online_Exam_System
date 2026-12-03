@@ -330,3 +330,7 @@ Frontend:
 | Session and auth state     | `oes-frontend/src/store/slices/auth-slice.ts`, `services/auth/` |
 | Roles                      | `oes-frontend/src/constants/roles.ts`                      |
 | Known UI limitations       | README → "Known limitations"                               |
+
+## Student portal APIs (R18, R8, R9, notifications)
+
+Backend for the student dashboard, profile and notification centre lives in `oes-backend/src/modules/student-dashboard`, `student-profile` and `student-notifications`, matching the contracts in `oes-frontend/docs/api-contracts/`. See `oes-backend/docs/student-portal-api.md` for rules, decisions to confirm and the (still unmeasured) performance target. Notifications are created through `NotificationPublisher`; no event publishes them yet.

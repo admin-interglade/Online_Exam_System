@@ -2,6 +2,9 @@ import { authModule } from './auth/index.js';
 import { contactRequestsAdminModule, contactRequestsModule } from './contact-requests/index.js';
 import type { AppModule } from './module.types.js';
 import { publicSiteModule } from './public-site/index.js';
+import { studentDashboardModule } from './student-dashboard/index.js';
+import { studentNotificationsModule } from './student-notifications/index.js';
+import { studentProfileModule } from './student-profile/index.js';
 import { systemSettingsModule } from './system-settings/index.js';
 
 /**
@@ -16,6 +19,9 @@ export const appModules: readonly AppModule[] = [
   contactRequestsModule,
   contactRequestsAdminModule,
   systemSettingsModule,
+  studentDashboardModule,
+  studentProfileModule,
+  studentNotificationsModule,
 ];
 
 export type { AppModule } from './module.types.js';

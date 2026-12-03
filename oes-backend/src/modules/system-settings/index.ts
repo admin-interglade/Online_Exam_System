@@ -10,7 +10,10 @@ export const systemSettingsModule: AppModule = {
 };
 
 export {
+  DEFAULT_PRACTICE_DAILY_LIMIT,
   KNOWN_SETTINGS,
+  PRACTICE_DAILY_LIMIT_SETTING,
+  type PracticeDailyLimitSetting,
   REGISTRATION_FEE_SETTING,
   type RegistrationFeeSetting,
 } from './known-settings.js';

@@ -176,6 +176,12 @@ export interface StudentProfilesTable {
   category_id: string | null;
   category_status: 'ASSIGNED' | 'PENDING_REVIEW';
   category_review_reason: CategoryReviewReason | null;
+  /** Profile photo (R9), all null together: object-storage key, sniffed type, size, SHA-256. */
+  photo_storage_key: string | null;
+  photo_content_type: string | null;
+  photo_size_bytes: number | null;
+  photo_sha256: string | null;
+  photo_updated_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }
