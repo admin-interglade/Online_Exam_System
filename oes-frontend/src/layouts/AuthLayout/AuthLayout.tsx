@@ -3,6 +3,7 @@ import { Outlet } from 'react-router';
 import { ROUTES } from '@/app/routes/paths';
 import { useRouteMeta } from '@/hooks/use-route-meta';
 import { BrandMark } from '@/layouts/shared/BrandMark';
+import { MaintenanceBanner } from '@/layouts/shared/MaintenanceBanner';
 import { MAIN_CONTENT_ID, SkipLink } from '@/layouts/shared/SkipLink';
 import { ThemeMenu } from '@/layouts/shared/ThemeMenu';
 import { cn } from '@/utils/class-names';
@@ -19,6 +20,7 @@ export function AuthLayout() {
         <BrandMark to={ROUTES.HOME} />
         <ThemeMenu />
       </header>
+      <MaintenanceBanner />
       <main id={MAIN_CONTENT_ID} className={styles.main} tabIndex={-1}>
         <div className={cn(styles.card, wideCard && styles.wide)}>
           <Outlet />

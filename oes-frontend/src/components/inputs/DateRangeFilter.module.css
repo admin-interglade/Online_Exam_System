@@ -1,0 +1,29 @@
+.filter {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.custom {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-tooltip-max)), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.apply {
+  align-self: start;
+  margin-top: var(--space-6);
+}
+
+@media (max-width: 639px) {
+  .apply {
+    margin-top: 0;
+  }
+}

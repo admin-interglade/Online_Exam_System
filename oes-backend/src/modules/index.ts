@@ -1,3 +1,4 @@
+import { adminDashboardModule } from './admin-dashboard/index.js';
 import { authModule } from './auth/index.js';
 import { contactRequestsAdminModule, contactRequestsModule } from './contact-requests/index.js';
 import type { AppModule } from './module.types.js';
@@ -5,7 +6,14 @@ import { publicSiteModule } from './public-site/index.js';
 import { studentDashboardModule } from './student-dashboard/index.js';
 import { studentNotificationsModule } from './student-notifications/index.js';
 import { studentProfileModule } from './student-profile/index.js';
-import { systemSettingsModule } from './system-settings/index.js';
+import { schoolAdminManagementModule } from './school-admin-management/index.js';
+import { schoolManagementModule } from './school-management/index.js';
+import { ownChangeRequestsModule, studentManagementModule } from './student-management/index.js';
+import {
+  configurationModule,
+  maintenanceModule,
+  systemSettingsModule,
+} from './system-settings/index.js';
 
 /**
  * Registered feature modules (modules with HTTP routes). Scaffold a module with
@@ -22,6 +30,13 @@ export const appModules: readonly AppModule[] = [
   studentDashboardModule,
   studentProfileModule,
   studentNotificationsModule,
+  adminDashboardModule,
+  schoolManagementModule,
+  schoolAdminManagementModule,
+  studentManagementModule,
+  ownChangeRequestsModule,
+  configurationModule,
+  maintenanceModule,
 ];
 
 export type { AppModule } from './module.types.js';

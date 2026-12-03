@@ -23,6 +23,10 @@ function dashboardRoute(role: Role): RouteObject {
             const { StudentDashboardPage } = await import('./student/StudentDashboardPage');
             return { Component: StudentDashboardPage };
           }
+          if (role === ROLES.PORTAL_ADMIN) {
+            const { PortalAdminDashboard } = await import('./portal-admin/PortalAdminDashboard');
+            return { element: <PortalAdminDashboard /> };
+          }
           const { RoleDashboardPage } = await import('./pages/RoleDashboardPage');
           return { element: <RoleDashboardPage role={role} /> };
         },

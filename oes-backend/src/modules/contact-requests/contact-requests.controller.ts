@@ -30,6 +30,7 @@ function service(deps: AppDependencies) {
     integrations: deps.integrations,
     config: deps.config,
     logger: deps.logger,
+    tenantSettings: deps.tenantSettings,
   });
 }
 

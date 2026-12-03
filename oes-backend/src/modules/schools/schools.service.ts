@@ -6,6 +6,14 @@ import { SchoolsRepository } from './schools.repository.js';
 /** Upper bound for option lists, so a misconfiguration can never return an unbounded list. */
 export const MAX_SCHOOL_OPTIONS = 2000;
 
+/** A school as other modules show it next to their own records. */
+export interface SchoolRefDto {
+  readonly id: string;
+  readonly name: string;
+  readonly code: string;
+  readonly status: 'ACTIVE' | 'DEACTIVATED';
+}
+
 export interface SchoolOption {
   readonly id: string;
   readonly name: string;
@@ -37,5 +45,21 @@ export class SchoolsService {
   async tenantOf(schoolId: string): Promise<TenantRef | null> {
     const row = await new SchoolsRepository(this.db).findTenant(schoolId);
     return row ? { organizationId: row.organization_id, schoolId: row.id } : null;
+  }
+
+  /** Schools of the organization by id; unknown or foreign ids are simply absent. */
+  async refs(organizationId: string, ids: readonly string[]): Promise<Map<string, SchoolRefDto>> {
+    const rows = await new SchoolsRepository(this.db).refs(organizationId, [...new Set(ids)]);
+    return new Map(
+      rows.map((row) => [
+        row.id,
+        {
+          id: row.id,
+          name: row.name,
+          code: row.code,
+          status: row.is_active ? 'ACTIVE' : 'DEACTIVATED',
+        },
+      ]),
+    );
   }
 }

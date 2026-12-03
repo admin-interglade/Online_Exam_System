@@ -26,4 +26,9 @@ export const AUTH_ENDPOINTS = {
   resetPassword: '/auth/reset-password',
   /** R5 PUT { currentPassword, newPassword, confirmPassword } (signed in). */
   changePassword: '/auth/change-password',
+  /**
+   * POST { token, newPassword, confirmPassword } (public): accepts an admin invitation (oes-backend
+   * ADR 0008). One generic error code (INVITATION_INVALID) for unknown, expired and used links.
+   */
+  acceptInvitation: '/auth/invitations/accept',
 } as const;

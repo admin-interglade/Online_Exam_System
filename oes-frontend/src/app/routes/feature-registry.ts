@@ -5,7 +5,11 @@ import { dashboardsModule } from '@/features/dashboards/routes';
 import { notificationsModule } from '@/features/notifications/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
 import { registrationModule } from '@/features/registration/routes';
+import { schoolAdminsModule } from '@/features/school-admins/routes';
+import { schoolsModule } from '@/features/schools/routes';
 import { studentProfileModule } from '@/features/student-profile/routes';
+import { studentsModule } from '@/features/students/routes';
+import { systemSettingsModule } from '@/features/system-settings/routes';
 
 import { ROUTES } from './paths';
 import { type FeatureModule, type HeaderAction, type NavigationItem } from './route-handle';
@@ -21,7 +25,10 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   registrationModule,
   authenticationModule,
   dashboardsModule,
-
+  schoolsModule,
+  schoolAdminsModule,
+  studentsModule,
+  systemSettingsModule,
   studentProfileModule,
   notificationsModule,
 ];

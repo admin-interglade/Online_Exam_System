@@ -2,8 +2,10 @@ import { z } from 'zod';
 
 import type { AppConfig } from '../../config/index.js';
 import type { TenantSettingsProvider } from '../../config/settings.js';
+import { SETTING_KEYS } from '../system-settings/index.js';
 
 import type { ContactType } from './auth.tables.js';
+import { otpValiditySchema } from './configured-limits.js';
 
 /**
  * OTP rules (OES-34 §4). Defaults come from environment variables (AUTH_OTP_*); an organization
@@ -41,16 +43,16 @@ export async function resolveOtpPolicy(
   tenantSettings: TenantSettingsProvider,
   organizationId: string,
 ): Promise<OtpPolicy> {
-  const override = await tenantSettings.get(
-    { organizationId },
-    OTP_POLICY_SETTING_KEY,
-    otpPolicyOverrideSchema,
-  );
+  const [override, validity] = await Promise.all([
+    tenantSettings.get({ organizationId }, OTP_POLICY_SETTING_KEY, otpPolicyOverrideSchema),
+    // The System Settings screen's value (ADR 0011) wins over the older `auth.otp` override.
+    tenantSettings.get({ organizationId }, SETTING_KEYS.otpValiditySeconds, otpValiditySchema),
+  ]);
   const channels = override?.requiredChannels ?? config.requiredChannels;
   return {
     requiredChannels: (['email', 'mobile'] as const).filter((type) => channels.includes(type)),
     otpLength: 6,
-    ttlSeconds: override?.ttlSeconds ?? config.ttlSeconds,
+    ttlSeconds: validity ?? override?.ttlSeconds ?? config.ttlSeconds,
     maxAttempts: override?.maxAttempts ?? config.maxAttempts,
     maxResends: override?.maxResends ?? config.maxResends,
     resendCooldownSeconds: override?.resendCooldownSeconds ?? config.resendCooldownSeconds,

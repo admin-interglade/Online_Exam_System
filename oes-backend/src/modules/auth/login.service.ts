@@ -9,6 +9,7 @@ import type { PasswordHasher } from '../../common/security/password.js';
 import type { Principal } from '../../common/security/principal.js';
 import { generateOpaqueToken, hashToken } from '../../common/security/tokens.js';
 import type { AppConfig } from '../../config/index.js';
+import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
@@ -17,9 +18,11 @@ import { getCorrelationId } from '../../observability/request-context.js';
 import { canSignIn, primaryRole, supportedRoles, tenantFor } from './access.js';
 import { AccessRepository } from './access.repository.js';
 import type { LoginFailureReason } from './auth.tables.js';
+import { resolveLockoutPolicy } from './configured-limits.js';
 import type { ContactVerificationService } from './contact-verification.service.js';
 import type { AuthSessionDto, LoginBody } from './login.schemas.js';
 import { identifierTypeOf, parseLoginIdentifier } from './login-identifier.js';
+import { schoolActiveFor } from './school-access.js';
 import { DbSessionStore } from './session-store.js';
 
 export interface LoginContext {
@@ -45,6 +48,8 @@ export interface LoginServiceDeps {
   readonly passwordHasher: PasswordHasher;
   readonly config: Pick<AppConfig, 'auth' | 'security'>;
   readonly contactVerification: Pick<ContactVerificationService, 'checkStudentContactVerification'>;
+  /** Organization overrides of the lockout limits (ADR 0011); environment defaults without it. */
+  readonly tenantSettings?: TenantSettingsProvider;
   readonly now?: () => Date;
 }
 
@@ -181,7 +186,9 @@ export class LoginService {
       await repository.clearFailures(account.id);
       return { ok: false, userId: account.id, reason: 'NO_ROLE' };
     }
-    if (!canSignIn(roles, access.account.status)) {
+    if (
+      !canSignIn(roles, access.account.status, await schoolActiveFor(trx, access.account, roles))
+    ) {
       await repository.clearFailures(account.id);
       return { ok: false, userId: account.id, reason: 'ACCOUNT_DISABLED' };
     }
@@ -224,14 +231,18 @@ export class LoginService {
     repository: AccessRepository,
     account: {
       id: string;
+      organization_id: string;
       failed_login_count: number;
       last_failed_login_at: Date | null;
       locked_until: Date | null;
     },
     now: Date,
   ): Promise<Attempt> {
-    const { maxAttempts, durationMinutes, resetWindowMinutes } =
-      this.deps.config.auth.login.lockout;
+    const { maxAttempts, durationMinutes, resetWindowMinutes } = await resolveLockoutPolicy(
+      this.deps.config.auth.login.lockout,
+      this.deps.tenantSettings,
+      account.organization_id,
+    );
     const lockExpired = account.locked_until !== null && account.locked_until <= now;
     const inWindow =
       account.last_failed_login_at !== null &&

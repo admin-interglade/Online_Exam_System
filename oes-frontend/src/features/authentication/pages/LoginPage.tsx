@@ -32,6 +32,11 @@ export function LoginPage() {
           {RECOVERY_MESSAGES.resetDone}
         </Alert>
       )}
+      {state?.reason === 'invitation-accepted' && (
+        <Alert status="success" title="Password set">
+          Your account is ready. Sign in with your email address and the password you chose.
+        </Alert>
+      )}
       <LoginForm onLogin={login.mutateAsync} />
       <p className={styles.footer}>
         New student? <Link to={ROUTES.REGISTER}>Register</Link>

@@ -2,7 +2,7 @@ import { ROUTES } from '@/app/routes/paths';
 import { type FeatureModule } from '@/app/routes/route-handle';
 
 /**
- * Sign-in (OES-35) and password recovery (R3, R4). Guest routes: signed-in users are
+ * Sign-in (OES-35), password recovery (R3, R4) and accepting an admin invitation (ADR 0008). Guest routes: signed-in users are
  * redirected to their dashboard (they change their password instead, R5).
  */
 export const authenticationModule: FeatureModule = {
@@ -33,6 +33,13 @@ export const authenticationModule: FeatureModule = {
       handle: { title: 'Reset password with a code' },
       lazy: async () => ({
         Component: (await import('./pages/ResetWithCodePage')).ResetWithCodePage,
+      }),
+    },
+    {
+      path: ROUTES.ACCEPT_INVITATION,
+      handle: { title: 'Accept invitation' },
+      lazy: async () => ({
+        Component: (await import('./pages/AcceptInvitationPage')).AcceptInvitationPage,
       }),
     },
   ],

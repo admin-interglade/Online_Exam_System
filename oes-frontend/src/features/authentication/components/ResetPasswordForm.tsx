@@ -28,12 +28,15 @@ export interface ResetPasswordFormProps {
   describeFailure: (error: unknown) => ResetFailure;
   /** Extra content under the code field, e.g. the resend control. */
   codeExtras?: ReactNode;
+  /** Wording for other flows that set a password (e.g. accepting an invitation). */
+  labels?: { form: string; submit: string; submitting: string; failureTitle: string };
 }
 
-const FAILURE_TITLES: Readonly<Record<ResetFailure['kind'], string>> = {
-  credential: "Couldn't reset your password",
-  password: 'Choose a different password',
-  other: "Couldn't reset your password",
+const RESET_LABELS = {
+  form: 'Reset password',
+  submit: 'Reset password',
+  submitting: 'Resetting password…',
+  failureTitle: "Couldn't reset your password",
 };
 
 /**
@@ -47,6 +50,7 @@ export function ResetPasswordForm({
   onSubmit,
   describeFailure,
   codeExtras,
+  labels = RESET_LABELS,
 }: ResetPasswordFormProps) {
   const validate = useMemo(() => newPasswordValidation(policy, withCode), [policy, withCode]);
   const form = useForm<NewPasswordValues>({
@@ -68,7 +72,7 @@ export function ResetPasswordForm({
   return (
     <form
       noValidate
-      aria-label="Reset password"
+      aria-label={labels.form}
       aria-busy={form.isSubmitting}
       className={styles.form}
       onSubmit={(event) => void form.handleSubmit(event)}
@@ -96,7 +100,10 @@ export function ResetPasswordForm({
       <NewPasswordFields form={form} policy={policy.password} />
 
       {failure && (
-        <Alert status="error" title={FAILURE_TITLES[failure.kind]}>
+        <Alert
+          status="error"
+          title={failure.kind === 'password' ? 'Choose a different password' : labels.failureTitle}
+        >
           {failure.message}
         </Alert>
       )}
@@ -109,7 +116,7 @@ export function ResetPasswordForm({
         disabled={form.isSubmitting}
         leadingIcon={<ShieldCheck aria-hidden="true" />}
       >
-        {form.isSubmitting ? 'Resetting password…' : 'Reset password'}
+        {form.isSubmitting ? labels.submitting : labels.submit}
       </Button>
     </form>
   );

@@ -10,6 +10,7 @@ import { useDisclosure } from '@/hooks/use-disclosure';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useRouteMeta } from '@/hooks/use-route-meta';
 import { BrandMark } from '@/layouts/shared/BrandMark';
+import { MaintenanceBanner } from '@/layouts/shared/MaintenanceBanner';
 import { MAIN_CONTENT_ID, SkipLink } from '@/layouts/shared/SkipLink';
 import { ThemeMenu } from '@/layouts/shared/ThemeMenu';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
@@ -84,6 +85,7 @@ export function AdminLayout() {
       )}
 
       <main id={MAIN_CONTENT_ID} className={styles.main} tabIndex={-1}>
+        <MaintenanceBanner />
         <div className={styles.content}>
           {breadcrumbs.length > 1 && <Breadcrumbs items={breadcrumbs} />}
           <Outlet />

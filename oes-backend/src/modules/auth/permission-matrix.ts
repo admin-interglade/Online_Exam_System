@@ -127,6 +127,13 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
   // Reporting, audit, configuration
   { code: 'reports:read', description: 'View reports', roles: ADMINS },
   { code: 'audit-logs:read', description: 'View the audit trail', roles: [ORGANIZATION_ADMIN] },
+  // Configuration service (ADR 0011, migration 202612030003)
+  {
+    code: 'configuration:read',
+    description: 'View system configuration and its change history',
+    roles: CENTRAL,
+  },
+  { code: 'configuration:manage', description: 'Change system configuration', roles: CENTRAL },
   {
     code: 'system-settings:read',
     description: 'View system settings',

@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely';
 import type { Logger } from 'pino';
+import { z } from 'zod';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { buildPageMeta, toLimitOffset } from '../../common/http/pagination.js';
@@ -7,11 +8,13 @@ import type { Principal } from '../../common/security/principal.js';
 import { maskEmail } from '../../common/security/redaction.js';
 import { requireTenant } from '../../common/security/tenant.js';
 import type { AppConfig } from '../../config/index.js';
+import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { Integrations } from '../../integrations/index.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
 import { todayInTimeZone } from '../auth/index.js';
+import { templateKey } from '../system-settings/index.js';
 
 import { ContactRequestsRepository } from './contact-requests.repository.js';
 import type {
@@ -59,6 +62,8 @@ export class ContactRequestsService {
       readonly integrations: Integrations;
       readonly config: AppConfig;
       readonly logger: Logger;
+      /** Reads whether the enquiry alert is switched on (System Settings, ADR 0011). */
+      readonly tenantSettings?: TenantSettingsProvider;
     },
   ) {}
 
@@ -119,6 +124,18 @@ export class ContactRequestsService {
   private async notify(row: ContactRequestRow): Promise<void> {
     const recipients = this.deps.config.contact.notifyEmails;
     if (recipients.length === 0) return;
+    const enabled = await this.deps.tenantSettings?.get(
+      { organizationId: row.organization_id },
+      templateKey('contact-request-received'),
+      z.boolean(),
+    );
+    if (enabled === false) {
+      this.deps.logger.info(
+        { referenceNo: row.reference_no },
+        'enquiry alert switched off; not sent',
+      );
+      return;
+    }
     const topic = row.topic === 'SCHOOL' ? 'school' : 'student';
     try {
       await this.deps.integrations.email.send({

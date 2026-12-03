@@ -35,6 +35,7 @@ import {
   type ResetCodeHasher,
 } from './password-reset-secrets.js';
 import { normalizeMobile } from './registration.rules.js';
+import { schoolActiveFor } from './school-access.js';
 import { DbSessionStore } from './session-store.js';
 
 export interface PasswordResetDeps {
@@ -47,6 +48,12 @@ export interface PasswordResetDeps {
   /** Injectable for tests. */
   readonly now?: () => Date;
 }
+
+/** Result of issuing a reset message (admin-triggered resets report it; self-service hides it). */
+export type ResetIssueOutcome =
+  | { status: 'SENT'; expiresAt: Date }
+  | { status: 'FAILED' }
+  | { status: 'SKIPPED'; reason: 'INELIGIBLE' | 'REQUEST_LIMIT' | 'COOLDOWN' };
 
 export interface ResetContext {
   readonly ip: string | null;
@@ -266,17 +273,53 @@ export class PasswordResetService {
   // --- R3 background work ---------------------------------------------------------------------
 
   private async issue(method: PasswordResetMethod, contact: string, context: ResetContext) {
+    const found = await new PasswordResetRepository(this.deps.db).findAccountByContact(
+      method,
+      contact,
+    );
+    if (!found) {
+      await this.deps.audit.record({
+        action: 'auth.password-reset.skipped',
+        outcome: 'failure',
+        actor: { type: 'anonymous' },
+        resource: { type: 'user', id: null },
+        metadata: { method, reason: 'UNKNOWN_ACCOUNT' },
+      });
+      return;
+    }
+    await this.issueFor(found.id, method, context);
+  }
+
+  /**
+   * An administrator starts the reset for an account they manage (School Admin management,
+   * ADR 0009). Same rules, limits and email link as a self-service request; the admin never sees
+   * the link. Returns what happened so the admin can be told honestly.
+   */
+  async requestResetForAccount(userId: string, actorId: string): Promise<ResetIssueOutcome> {
+    return this.issueFor(userId, 'email', { ip: null }, actorId);
+  }
+
+  private async issueFor(
+    userId: string,
+    method: PasswordResetMethod,
+    context: ResetContext,
+    requestedBy: string | null = null,
+  ): Promise<ResetIssueOutcome> {
     const settings = this.settings();
     const now = this.now();
+    const actor = (id: string | null) =>
+      requestedBy
+        ? { type: 'user' as const, id: requestedBy }
+        : id
+          ? { type: 'user' as const, id }
+          : { type: 'anonymous' as const };
 
     const issued = await withTransaction(this.deps.db, async (trx) => {
       const repository = new PasswordResetRepository(trx);
-      const found = await repository.findAccountByContact(method, contact);
-      if (!found) return { skipped: 'UNKNOWN_ACCOUNT' as const, userId: null };
       // The row lock serializes concurrent requests for one account, so limits hold.
-      const account = await repository.lockAccount(found.id);
+      const account = await repository.lockAccount(userId);
       if (!account || !(await this.isEligible(trx, account, method))) {
-        return { skipped: 'INELIGIBLE' as const, userId: found.id };
+        return { skipped: 'INELIGIBLE' as const, userId: account ? account.id : null };
       }
 
       const since = new Date(now.getTime() - settings.windowMinutes * 60_000);
@@ -317,12 +360,16 @@ export class PasswordResetService {
       await this.deps.audit.record({
         action: 'auth.password-reset.skipped',
         outcome: 'failure',
-        actor: issued.userId ? { type: 'user', id: issued.userId } : { type: 'anonymous' },
+        actor: actor(issued.userId),
         resource: { type: 'user', id: issued.userId },
-        metadata: { method, reason: issued.skipped },
+        metadata: { method, reason: issued.skipped, byAdmin: requestedBy !== null },
       });
-      return;
+      return { status: 'SKIPPED', reason: issued.skipped };
     }
+    const expiresAt = new Date(
+      now.getTime() +
+        (method === 'email' ? settings.linkTtlMinutes * 60_000 : settings.otpTtlSeconds * 1000),
+    );
 
     const repository = new PasswordResetRepository(this.deps.db);
     try {
@@ -354,20 +401,21 @@ export class PasswordResetService {
       await this.deps.audit.record({
         action: 'auth.password-reset.delivery-failed',
         outcome: 'failure',
-        actor: { type: 'user', id: issued.userId },
+        actor: actor(issued.userId),
         resource: { type: 'password-reset-request', id: issued.id },
-        metadata: { method },
+        metadata: { method, userId: issued.userId, byAdmin: requestedBy !== null },
       });
-      return;
+      return { status: 'FAILED' };
     }
     await repository.recordDelivery(issued.id, 'SENT', this.now());
     await this.deps.audit.record({
       action: 'auth.password-reset.requested',
       outcome: 'success',
-      actor: { type: 'user', id: issued.userId },
+      actor: actor(issued.userId),
       resource: { type: 'password-reset-request', id: issued.id },
-      metadata: { method },
+      metadata: { method, userId: issued.userId, byAdmin: requestedBy !== null },
     });
+    return { status: 'SENT', expiresAt };
   }
 
   // --- R4 credential checks -------------------------------------------------------------------
@@ -431,7 +479,8 @@ export class PasswordResetService {
   ): Promise<boolean> {
     const access = await new AccessRepository(db).loadAccess(account.id);
     const roles = supportedRoles(access?.roleCodes ?? []);
-    if (roles.length === 0 || !canSignIn(roles, account.status)) return false;
+    if (roles.length === 0) return false;
+    if (!canSignIn(roles, account.status, await schoolActiveFor(db, account, roles))) return false;
     if (tenantFor(account, roles) === undefined) return false;
     const studentOnly = roles.every((role) => role === ROLES.STUDENT);
     if (!studentOnly) return true;

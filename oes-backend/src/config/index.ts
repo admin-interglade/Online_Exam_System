@@ -114,6 +114,17 @@ export interface AppConfig {
       readonly windowMinutes: number;
       readonly rateLimit: { readonly max: number; readonly windowMs: number };
     };
+    readonly invitations: {
+      /** Frontend accept page; the email link is `${acceptUrl}?token=…`. */
+      readonly acceptUrl: string;
+      readonly ttlHours: number;
+      readonly resendCooldownSeconds: number;
+      readonly rateLimit: { readonly max: number; readonly windowMs: number };
+    };
+  };
+  readonly schools: {
+    readonly logoMaxBytes: number;
+    readonly exportMaxRows: number;
   };
 }
 
@@ -283,6 +294,19 @@ export function loadConfig(
           windowMs: env.AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_MS,
         },
       },
+      invitations: {
+        acceptUrl: env.AUTH_INVITATION_URL,
+        ttlHours: env.AUTH_INVITATION_TTL_HOURS,
+        resendCooldownSeconds: env.AUTH_INVITATION_RESEND_COOLDOWN_SECONDS,
+        rateLimit: {
+          max: env.AUTH_INVITATION_RATE_LIMIT_MAX,
+          windowMs: env.AUTH_INVITATION_RATE_LIMIT_WINDOW_MS,
+        },
+      },
+    },
+    schools: {
+      logoMaxBytes: env.SCHOOLS_LOGO_MAX_BYTES,
+      exportMaxRows: env.SCHOOLS_EXPORT_MAX_ROWS,
     },
   };
 }

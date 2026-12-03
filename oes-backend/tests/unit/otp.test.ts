@@ -120,13 +120,31 @@ describe('resolveOtpPolicy', () => {
 
   it('applies a validated organization override from the configuration service', async () => {
     const settings: TenantSettingsProvider = {
-      get: (_tenant, _key, schema) =>
-        Promise.resolve(schema.parse({ ttlSeconds: 300, requiredChannels: ['mobile'] })),
+      get: (_tenant, key, schema) =>
+        Promise.resolve(
+          key === 'auth.otp'
+            ? schema.parse({ ttlSeconds: 300, requiredChannels: ['mobile'] })
+            : undefined,
+        ),
     };
     expect(await resolveOtpPolicy(config, settings, 'org')).toMatchObject({
       ttlSeconds: 300,
       requiredChannels: ['mobile'],
       maxAttempts: 3,
     });
+  });
+
+  it('prefers the OTP validity set on the System Settings screen (ADR 0011)', async () => {
+    const settings: TenantSettingsProvider = {
+      get: (_tenant, key, schema) =>
+        Promise.resolve(
+          key === 'auth.otp'
+            ? schema.parse({ ttlSeconds: 300 })
+            : key === 'auth.otp-validity-seconds'
+              ? schema.parse(900)
+              : undefined,
+        ),
+    };
+    expect((await resolveOtpPolicy(config, settings, 'org')).ttlSeconds).toBe(900);
   });
 });

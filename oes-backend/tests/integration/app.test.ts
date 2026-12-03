@@ -375,6 +375,7 @@ describe('OpenAPI', () => {
         CAPTCHA_PROVIDER: 'turnstile',
         CAPTCHA_SECRET_KEY: 'test-captcha-secret',
         AUTH_PASSWORD_RESET_URL: 'https://exams.test/reset-password',
+        AUTH_INVITATION_URL: 'https://exams.test/accept-invitation',
       },
     });
     const response = await app.inject({

@@ -38,6 +38,11 @@ import {
 import { PasswordResetService } from './password-reset.service.js';
 import { RegistrationService } from './registration.service.js';
 import { issueRegistrationFlowCookie, readRegistrationFlow } from './registration-flow.js';
+import { SchoolAdminAccountsService } from './school-admin-accounts.service.js';
+import {
+  acceptInvitationBodySchema,
+  acceptInvitationResultSchema,
+} from './school-admins.schemas.js';
 
 /**
  * HTTP layer for the auth module: registration (OES-33), verification (OES-34), login (OES-35),
@@ -65,8 +70,18 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
     passwordHasher,
     config,
     contactVerification: verification,
+    tenantSettings,
   });
   const passwordReset = new PasswordResetService({
+    db,
+    audit,
+    integrations,
+    passwordHasher,
+    config,
+    logger,
+  });
+
+  const invitations = new SchoolAdminAccountsService({
     db,
     audit,
     integrations,
@@ -101,6 +116,7 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
   const forgotPasswordLimit = createRateLimiter(config.auth.passwordReset.rateLimit);
   const resetPasswordLimit = createRateLimiter(config.auth.passwordReset.rateLimit);
   const changePasswordLimit = createRateLimiter(config.auth.passwordReset.rateLimit);
+  const acceptInvitationLimit = createRateLimiter(config.auth.invitations.rateLimit);
 
   // PUBLIC: anonymous visitors need the school, grade and gender lists to fill in the form.
   // Read-only, no personal data; covered by the global rate limit.
@@ -353,5 +369,28 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
     },
     async (request) =>
       ok(await passwordReset.changePassword(await authenticate(request), request.body)),
+  );
+
+  // PUBLIC with an invitation token (ADR 0008): the emailed link is the proof. One generic error
+  // for unknown, expired and used tokens. Signs nobody in; the admin signs in afterwards.
+  api.post(
+    '/invitations/accept',
+    {
+      preHandler: acceptInvitationLimit,
+      schema: {
+        tags,
+        summary: 'Accept an admin invitation by choosing a password',
+        body: acceptInvitationBodySchema,
+        response: {
+          200: dataResponseSchema(acceptInvitationResultSchema),
+          ...standardErrorResponses,
+        },
+      },
+    },
+    async (request, response) => {
+      await invitations.accept(request.body);
+      response.clearCookie(sessionCookie, sessionCookieBase);
+      return ok({ status: 'INVITATION_ACCEPTED' as const, nextStep: 'SIGN_IN' as const });
+    },
   );
 }

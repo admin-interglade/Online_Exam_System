@@ -233,6 +233,20 @@ export const envSchema = z
     AUTH_PASSWORD_RESET_RATE_LIMIT_MAX: int(10, 1, 10_000),
     AUTH_PASSWORD_RESET_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
 
+    // Admin account invitations (school onboarding, ADR 0008). The emailed link is
+    // `${AUTH_INVITATION_URL}?token=…`; it works once and expires after the TTL.
+    AUTH_INVITATION_URL: z.url().default('http://localhost:5173/accept-invitation'),
+    AUTH_INVITATION_TTL_HOURS: int(72, 1, 336),
+    // Minimum gap between two sends of one invitation (a failed send can be retried at once).
+    AUTH_INVITATION_RESEND_COOLDOWN_SECONDS: int(60, 0, 3_600),
+    // Per-IP limit for POST /auth/invitations/accept.
+    AUTH_INVITATION_RATE_LIMIT_MAX: int(10, 1, 10_000),
+    AUTH_INVITATION_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
+
+    // School management (ADR 0008).
+    SCHOOLS_LOGO_MAX_BYTES: int(1_048_576, 10_240, 5_242_880),
+    SCHOOLS_EXPORT_MAX_ROWS: int(10_000, 1, 50_000),
+
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   })
@@ -281,6 +295,9 @@ export const envSchema = z
     }
     if (!env.AUTH_PASSWORD_RESET_URL.startsWith('https://')) {
       fail('AUTH_PASSWORD_RESET_URL', 'must use https:// in staging and production');
+    }
+    if (!env.AUTH_INVITATION_URL.startsWith('https://')) {
+      fail('AUTH_INVITATION_URL', 'must use https:// in staging and production');
     }
     if (/change[-_]?me|placeholder|example/i.test(env.COOKIE_SECRET)) {
       fail('COOKIE_SECRET', 'must be a generated secret, not the .env.example placeholder');

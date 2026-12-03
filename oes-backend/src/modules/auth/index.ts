@@ -23,6 +23,29 @@ export {
   type PermissionDefinition,
   permissionsForRole,
 } from './permission-matrix.js';
+export {
+  type InvitationDelivery,
+  SchoolAdminAccountsService,
+  type SchoolRef,
+} from './school-admin-accounts.service.js';
+export { SchoolAdminManagementService } from './school-admin-management.service.js';
+export {
+  auditHistorySchema,
+  createSchoolAdminAccountBodySchema,
+  createSchoolAdminBodySchema,
+  createSchoolAdminResultSchema,
+  INVITATION_STATUSES,
+  listSchoolAdminsQuerySchema,
+  passwordResetTriggerResultSchema,
+  schoolAdminAccountPageSchema,
+  schoolAdminAccountSchema,
+  schoolAdminIdParamsSchema,
+  schoolAdminParamsSchema,
+  schoolAdminSchema,
+  statusChangeBodySchema,
+  statusChangeResultSchema,
+  updateSchoolAdminAccountBodySchema,
+} from './school-admins.schemas.js';
 export { type DataScope, dataScopeOf, requireScope, type ScopeRequirement } from './scope-guard.js';
 export { DbSessionResolver } from './session-resolver.js';
 export { DbSessionStore } from './session-store.js';

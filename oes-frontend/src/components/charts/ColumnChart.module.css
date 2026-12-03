@@ -1,0 +1,65 @@
+.figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+}
+
+.caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.title {
+  font-weight: var(--font-weight-medium);
+}
+
+.readout {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.plot {
+  display: flex;
+  gap: var(--border-width-strong);
+  align-items: stretch;
+  height: var(--space-24);
+  border-bottom: var(--border-width) solid var(--color-border-strong);
+}
+
+.slot {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  min-width: var(--border-width);
+  cursor: default;
+}
+
+.column {
+  display: block;
+  width: 100%;
+  height: var(--column-height);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background-color: var(--color-primary);
+}
+
+.zero {
+  height: 0;
+}
+
+.active .column {
+  background-color: var(--color-primary-active);
+}
+
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}

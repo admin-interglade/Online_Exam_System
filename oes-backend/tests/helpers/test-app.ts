@@ -16,6 +16,7 @@ import { createIntegrations } from '../../src/integrations/index.js';
 import { DbSessionResolver } from '../../src/modules/auth/index.js';
 import { DbTenantSettingsProvider } from '../../src/modules/system-settings/index.js';
 import { AuditService, InMemoryAuditSink } from '../../src/observability/audit/audit-service.js';
+import { DatabaseAuditSink } from '../../src/observability/audit/database-audit-sink.js';
 import { type HealthCheck, HealthRegistry } from '../../src/observability/health.js';
 import { NoopMetricsRecorder } from '../../src/observability/metrics.js';
 
@@ -40,7 +41,7 @@ export interface InjectOptions {
   readonly method: string;
   readonly url: string;
   readonly headers?: Readonly<Record<string, string>>;
-  /** Objects are sent as JSON; strings are sent as-is. */
+  /** Objects are sent as JSON; strings and Buffers are sent as-is. */
   readonly payload?: unknown;
   /** Sent as a `Cookie` header (values are sent as given; signed cookies stay signed). */
   readonly cookies?: Readonly<Record<string, string>>;
@@ -81,6 +82,8 @@ export interface TestAppOptions {
   /** Defaults to scrypt with low cost parameters, so tests stay fast. */
   readonly passwordHasher?: PasswordHasher;
   readonly healthChecks?: readonly HealthCheck[];
+  /** Also write audit events to `audit_events` (PostgreSQL suites that read the history). */
+  readonly databaseAudit?: boolean;
   /** Registers extra routes (e.g. a probe route) on the root router. */
   readonly routes?: (app: App) => void;
 }
@@ -110,8 +113,8 @@ function request(port: number, options: InjectOptions): Promise<InjectResponse> 
       .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
       .join('; ');
   }
-  let body: string | undefined;
-  if (typeof options.payload === 'string') {
+  let body: string | Buffer | undefined;
+  if (typeof options.payload === 'string' || Buffer.isBuffer(options.payload)) {
     body = options.payload;
   } else if (options.payload !== undefined) {
     body = JSON.stringify(options.payload);
@@ -161,7 +164,9 @@ export async function buildTestApp(options: TestAppOptions = {}) {
     logger,
     db: database.db,
     integrations: createIntegrations(config, logger),
-    audit: new AuditService(auditSink),
+    audit: new AuditService(
+      options.databaseAudit ? new DatabaseAuditSink(database.db, auditSink) : auditSink,
+    ),
     sessionResolver:
       options.sessionResolver ??
       (options.dbSessions

@@ -36,6 +36,18 @@ export const ERROR_CODES = {
   // Password recovery and change (R3–R5)
   PASSWORD_RESET_INVALID: 'PASSWORD_RESET_INVALID',
   CURRENT_PASSWORD_INCORRECT: 'CURRENT_PASSWORD_INCORRECT',
+  // School onboarding (ADR 0008)
+  SCHOOL_CODE_TAKEN: 'SCHOOL_CODE_TAKEN',
+  SCHOOL_NAME_TAKEN: 'SCHOOL_NAME_TAKEN',
+  SCHOOL_INACTIVE: 'SCHOOL_INACTIVE',
+  ACCOUNT_ALREADY_EXISTS: 'ACCOUNT_ALREADY_EXISTS',
+  INVITATION_INVALID: 'INVITATION_INVALID',
+  INVITATION_RESEND_COOLDOWN: 'INVITATION_RESEND_COOLDOWN',
+  // Student management (ADR 0010)
+  STUDENT_MERGE_CONFLICT: 'STUDENT_MERGE_CONFLICT',
+  STUDENT_MERGED: 'STUDENT_MERGED',
+  CHANGE_REQUEST_DECIDED: 'CHANGE_REQUEST_DECIDED',
+  CHANGE_REQUEST_PENDING: 'CHANGE_REQUEST_PENDING',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -70,6 +82,16 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   CAPTCHA_FAILED: 400,
   PASSWORD_RESET_INVALID: 400,
   CURRENT_PASSWORD_INCORRECT: 400,
+  SCHOOL_CODE_TAKEN: 409,
+  SCHOOL_NAME_TAKEN: 409,
+  SCHOOL_INACTIVE: 409,
+  ACCOUNT_ALREADY_EXISTS: 409,
+  INVITATION_INVALID: 400,
+  INVITATION_RESEND_COOLDOWN: 429,
+  STUDENT_MERGE_CONFLICT: 409,
+  STUDENT_MERGED: 409,
+  CHANGE_REQUEST_DECIDED: 409,
+  CHANGE_REQUEST_PENDING: 409,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -104,6 +126,20 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PASSWORD_RESET_INVALID:
     'This reset link or code is invalid, has expired or has already been used. Request a new one.',
   CURRENT_PASSWORD_INCORRECT: 'The current password is incorrect.',
+  SCHOOL_CODE_TAKEN: 'Another school already uses this school code.',
+  SCHOOL_NAME_TAKEN: 'Another school already uses this name.',
+  SCHOOL_INACTIVE: 'This school is deactivated. Activate it first.',
+  ACCOUNT_ALREADY_EXISTS:
+    'An account with this email address, mobile number or username already exists.',
+  INVITATION_INVALID:
+    'This invitation link is invalid, has expired or has already been used. Ask your administrator to send a new one.',
+  INVITATION_RESEND_COOLDOWN:
+    'The invitation was sent a moment ago. Please wait before sending it again.',
+  STUDENT_MERGE_CONFLICT:
+    'These accounts cannot be merged until the listed conflicts are resolved.',
+  STUDENT_MERGED: 'This account was merged into another one and can no longer be changed.',
+  CHANGE_REQUEST_DECIDED: 'This request has already been decided.',
+  CHANGE_REQUEST_PENDING: 'A change request is already waiting for review.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

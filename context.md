@@ -59,6 +59,47 @@ sessions). Frontend pages: `/forgot-password`, `/reset-password?token=…`, `/re
 Locally, read the link or code at `/__dev/outbox`. Decisions are in
 `oes-backend/docs/decisions-and-open-questions.md`.
 
+**Portal Admin dashboard (2026-12-03).** Backend module `admin-dashboard`:
+`GET /api/v1/admin/dashboard/{overview,students,registrations,payments,exams,proctoring}`
+(permission `portal-admin-dashboard:view`, organization-scoped, `?from&to` on registrations and
+payments; rules in `oes-backend/docs/admin-dashboard-api.md`, ADR 0007). Frontend:
+`/app/portal-admin` renders `features/dashboards/portal-admin/` (one query per widget, period in
+the URL). Bulk uploads and system alerts do not exist yet and show "Not available yet";
+drill-down listing pages other than schools are not built, so those `drill-down.ts` paths are
+`null`.
+
+**School management (2026-12-03).** Backend module `school-management` (no tables of its own):
+`/api/v1/schools` list/export/options/code-suggestion/code-availability/logos/create/read/
+update/deactivate/activate and `/{id}/admins` (+ `/{userId}/invitation` re-send), plus public
+`POST /api/v1/auth/invitations/accept` (permission `schools:manage`, organization-scoped; ADR
+0008, `oes-backend/docs/school-management-api.md`, migration `202612030001_school_onboarding`).
+Onboarding is separate requests (school, then School Admin + emailed invitation, then re-send);
+a deactivated school's School Admins lose access, students keep theirs. Frontend:
+`features/schools/` (`/app/schools`, `/new`, `/:schoolId`, `/:schoolId/edit`, sidebar "Schools")
+and `features/authentication/pages/AcceptInvitationPage.tsx` (`/accept-invitation`).
+
+**School Admin management (2026-12-03).** Module `school-admin-management` (HTTP only; accounts in
+auth): `/api/v1/school-admins` list/create/read/update/deactivate/reactivate/password-reset/
+invitation/history (`schools:manage`, ADR 0009, `oes-backend/docs/school-admin-management-api.md`).
+`access` and `allowedActions` are decided by the backend; resets reuse the normal email reset
+flow. Frontend: `features/school-admins/` (`/app/school-admins`, sidebar "School Admins").
+
+**Student management (2026-12-03).** Module `student-management`: `/api/v1/admin/students`
+(search, options, details + payments/attempts/results/proctoring/history sections, corrections
+with category recalculation, deactivate/reactivate, merge preview/merge, change requests) and
+`/api/v1/student/profile-change-requests` (ADR 0010, `oes-backend/docs/student-management-api.md`,
+migration `202612030002_student_management`). Frontend: `features/students/` (`/app/students`,
+`/merge`, `/change-requests`, `/:studentId`, `/:studentId/edit`; sidebar "Students"); the
+dashboard's student numbers link to the list. Student-side change-request form not built yet.
+
+**System Settings (2026-12-03).** `system-settings` module gained a typed catalog
+(`setting-catalog.ts`) and `/api/v1/admin/settings` (GET, PUT all-or-nothing, POST /validate, GET
+/history) plus public `/api/v1/maintenance/banner` (permissions `configuration:read|manage`, ADR
+0011, `oes-backend/docs/configuration-api.md`, migration `202612030003_configuration_service`).
+OTP validity, lockout limits, the enquiry alert switch and the banner are read at runtime;
+practice, re-attempt and proctoring settings are stored with `inEffect: false`. Frontend:
+`features/system-settings/` (`/app/settings`) and `layouts/shared/MaintenanceBanner.tsx`.
+
 ## Repository layout
 
 ```

@@ -64,6 +64,8 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `contact-requests:manage`           | Change the follow-up status of enquiries            | ✓         | ✓            |              |         |         |
 | `reports:read`                      | View reports                                        | ✓         | ✓            | ✓            |         |         |
 | `audit-logs:read`                   | View the audit trail                                | ✓         |              |              |         |         |
+| `configuration:read`                | View system configuration and its change history    | ✓         | ✓            |              |         |         |
+| `configuration:manage`              | Change system configuration                         | ✓         | ✓            |              |         |         |
 | `system-settings:read`              | View system settings                                | ✓         |              |              |         |         |
 | `system-settings:manage`            | Create, change and delete system settings           | ✓         |              |              |         |         |
 

@@ -14,6 +14,7 @@ import type { Auditor } from '../../observability/audit/audit-service.js';
 import { SchoolsService } from '../schools/index.js';
 
 import { KNOWN_SETTINGS } from './known-settings.js';
+import { MANAGED_SETTING_KEYS } from './setting-catalog.js';
 import { SystemSettingsRepository } from './system-settings.repository.js';
 import {
   type CreateSystemSettingBody,
@@ -23,6 +24,15 @@ import {
   type UpdateSystemSettingBody,
 } from './system-settings.schemas.js';
 import type { SettingScope, SystemSettingRow } from './system-settings.tables.js';
+
+/** Keys of the configuration catalog change only through `/admin/settings` (validated, recorded). */
+function refuseManaged(key: string): void {
+  if (MANAGED_SETTING_KEYS.has(key)) {
+    throw AppError.conflict(
+      'This setting is managed on the System Settings screen (/admin/settings).',
+    );
+  }
+}
 
 /** Most specific first: a school value overrides the organization's, which overrides GLOBAL. */
 const SCOPE_PRECEDENCE: readonly SettingScope[] = ['SCHOOL', 'ORGANIZATION', 'GLOBAL'];
@@ -96,6 +106,7 @@ export class SystemSettingsService {
 
   async create(principal: Principal, body: CreateSystemSettingBody): Promise<SystemSettingDto> {
     const tenant = requireTenant(principal);
+    refuseManaged(body.key);
     const value = serializeValue(body.value, body.key);
     const schoolId = body.scope === 'SCHOOL' ? (body.schoolId ?? null) : null;
     if (body.scope === 'ORGANIZATION' && tenant.schoolId != null) throw AppError.forbidden();
@@ -172,6 +183,7 @@ export class SystemSettingsService {
   ): Promise<SystemSettingRow> {
     const current = await repository.findById(tenant, id);
     if (!current) throw AppError.notFound('system setting');
+    refuseManaged(current.key);
     if (current.scope === 'GLOBAL') {
       throw AppError.forbidden('Global settings are managed by deployment, not through the API.');
     }

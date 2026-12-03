@@ -13,6 +13,7 @@ const PRODUCTION_ENV = {
   CAPTCHA_PROVIDER: 'turnstile',
   CAPTCHA_SECRET_KEY: 'test-captcha-secret',
   AUTH_PASSWORD_RESET_URL: 'https://exams.example-school.in/reset-password',
+  AUTH_INVITATION_URL: 'https://exams.example-school.in/accept-invitation',
 };
 
 function issuesOf(env: Record<string, string>): string[] {

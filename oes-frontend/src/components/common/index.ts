@@ -6,6 +6,7 @@ export { Card, type CardProps } from './Card';
 export { PageHeader, type PageHeaderProps } from './PageHeader';
 export * from './Pagination';
 export { Reveal, type RevealProps } from './Reveal';
+export { StatCard, type StatCardProps } from './StatCard';
 export { Stepper, type StepperProps, type StepperStep, type StepStatus } from './Stepper';
 export { type TabLinkItem, TabLinks, type TabLinksProps } from './TabLinks';
 export { type TabItem, Tabs, type TabsProps } from './Tabs';

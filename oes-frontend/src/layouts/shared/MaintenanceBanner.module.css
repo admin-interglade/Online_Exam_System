@@ -1,0 +1,21 @@
+.banner {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-warning-subtle);
+  color: var(--color-text);
+  border-bottom: var(--border-width) solid var(--color-warning);
+}
+
+.icon {
+  flex: none;
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+  color: var(--color-warning);
+}
+
+.text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

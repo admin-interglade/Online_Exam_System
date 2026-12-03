@@ -12,6 +12,8 @@ export const ROUTES = {
   RESET_PASSWORD: '/reset-password',
   /** Mobile recovery: enter the SMS code and a new password. */
   RESET_PASSWORD_CODE: '/reset-password/code',
+  /** Opened from an admin invitation email: `/accept-invitation?token=…` (oes-backend ADR 0008). */
+  ACCEPT_INVITATION: '/accept-invitation',
   REGISTER: '/register',
   /** Contact verification (OES-34); also where login sends unverified students (OES-35). */
   REGISTER_VERIFY: '/register/verify',
@@ -36,6 +38,9 @@ export const ROUTES = {
 export interface LoginRedirectState {
   /** Where to return after signing in. */
   from?: string;
-  /** `password-reset`: the password was just reset; show a confirmation, not an error. */
-  reason?: 'expired' | 'unauthenticated' | 'password-reset';
+  /**
+   * `password-reset` / `invitation-accepted`: a password was just set; show a confirmation, not an
+   * error.
+   */
+  reason?: 'expired' | 'unauthenticated' | 'password-reset' | 'invitation-accepted';
 }

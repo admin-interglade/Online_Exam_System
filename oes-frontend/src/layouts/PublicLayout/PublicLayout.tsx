@@ -1,6 +1,7 @@
 import { Outlet, ScrollRestoration } from 'react-router';
 
 import { useRouteMeta } from '@/hooks/use-route-meta';
+import { MaintenanceBanner } from '@/layouts/shared/MaintenanceBanner';
 import { MAIN_CONTENT_ID, SkipLink } from '@/layouts/shared/SkipLink';
 import { cn } from '@/utils/class-names';
 
@@ -20,6 +21,7 @@ export function PublicLayout() {
     <div className={styles.shell}>
       <SkipLink />
       <PublicHeader />
+      <MaintenanceBanner />
       <main
         id={MAIN_CONTENT_ID}
         className={cn(styles.main, !fullBleed && styles.contained)}

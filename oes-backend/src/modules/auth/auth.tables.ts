@@ -159,6 +159,30 @@ export interface PasswordResetRequestsTable {
   created_at: Generated<Date>;
 }
 
+export type InvitationStoredStatus = 'PENDING' | 'SENT' | 'FAILED' | 'ACCEPTED';
+
+/**
+ * `account_invitations` (migration 202612030001): the invitation of a provisioned admin account
+ * to set its password. One row per account; resending rotates the token. Only the SHA-256 of the
+ * emailed token is stored.
+ */
+export interface AccountInvitationsTable {
+  id: Generated<string>;
+  user_id: string;
+  organization_id: string;
+  school_id: string | null;
+  token_hash: string;
+  status: Generated<InvitationStoredStatus>;
+  expires_at: Date;
+  send_count: Generated<number>;
+  last_sent_at: Date | null;
+  last_failure_at: Date | null;
+  accepted_at: Date | null;
+  invited_by: string | null;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+}
+
 /** `student_profiles` table: one row per student user. */
 export interface StudentProfilesTable {
   user_id: string;
@@ -184,6 +208,13 @@ export interface StudentProfilesTable {
   photo_updated_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
+  /** Student management (migration 202612030002, ADR 0010); written by that module. */
+  deactivated_at: Generated<Date | null>;
+  deactivated_by: Generated<string | null>;
+  deactivation_reason: Generated<string | null>;
+  status_before_deactivation: Generated<'PENDING_PAYMENT' | 'ACTIVE' | null>;
+  merged_into_user_id: Generated<string | null>;
+  merged_at: Generated<Date | null>;
 }
 
 export type UserRow = Selectable<UsersTable>;
@@ -204,5 +235,6 @@ declare module '../../database/schema.js' {
     login_events: LoginEventsTable;
     otp_verification_attempts: OtpVerificationAttemptsTable;
     password_reset_requests: PasswordResetRequestsTable;
+    account_invitations: AccountInvitationsTable;
   }
 }

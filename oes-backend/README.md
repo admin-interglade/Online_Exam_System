@@ -121,5 +121,10 @@ docs/                  architecture and standards
 | [rbac.md](docs/rbac.md)                                                 | Roles, permission matrix, data scope, audited denials                                                |
 | [data-model.md](docs/data-model.md)                                     | Every table and relationship (ER diagram)                                                            |
 | [public-site-api.md](docs/public-site-api.md)                           | Public website endpoints (fee, calendar, eligibility, enquiries) and frontend wiring                 |
+| [admin-dashboard-api.md](docs/admin-dashboard-api.md)                   | Portal Admin dashboard aggregates: endpoints, counting rules, periods, what is not built yet         |
+| [school-management-api.md](docs/school-management-api.md)               | School onboarding and management: endpoints, rules, invitations, deactivation, audit events          |
+| [school-admin-management-api.md](docs/school-admin-management-api.md)   | School Admin accounts: list, edit, deactivate, reset, history                                        |
+| [student-management-api.md](docs/student-management-api.md)             | Student search, details, corrections, merge, change requests                                         |
+| [configuration-api.md](docs/configuration-api.md)                       | System Settings: managed settings, validation, history, maintenance banner                           |
 | [deployment.md](docs/deployment.md)                                     | Environments, configuration sources, CD pipeline, bootstrapping                                      |
 | [adr/](docs/adr/README.md)                                              | Architecture decision records                                                                        |

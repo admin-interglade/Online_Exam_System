@@ -28,11 +28,19 @@ export function primaryRole(roles: readonly Role[]): Role | null {
 }
 
 /**
- * Which statuses may sign in. Students may sign in while their fee is pending (they need to
+ * Which statuses may sign in. `schoolActive` is whether the account's school is active (only
+ * consulted for School Admins; see `schoolActiveFor`). Students may sign in while their fee is pending (they need to
  * pay it). Admin accounts are provisioned, so they must be ACTIVE (decision OES-35 #4).
  */
-export function canSignIn(roles: readonly Role[], status: AccountStatus): boolean {
+export function canSignIn(
+  roles: readonly Role[],
+  status: AccountStatus,
+  schoolActive = true,
+): boolean {
   if (status === 'SUSPENDED' || status === 'DISABLED') return false;
+  // A deactivated school revokes its School Admins' access (ADR 0008). Their account status is
+  // untouched, so reactivating the school restores access. Students keep theirs.
+  if (primaryRole(roles) === ROLES.SCHOOL_ADMIN && !schoolActive) return false;
   const isAdmin = roles.some((role) => role !== ROLES.STUDENT);
   // Remaining statuses: ACTIVE and PENDING_PAYMENT.
   return isAdmin ? status === 'ACTIVE' : true;

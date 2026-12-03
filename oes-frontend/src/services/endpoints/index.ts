@@ -5,7 +5,12 @@
  * Only add endpoints that the backend has confirmed. Unconfirmed ones go in the README's
  * "Pending API contracts" list instead of being guessed.
  */
+export { ADMIN_DASHBOARD_ENDPOINTS } from './admin-dashboard-endpoints';
 export { AUTH_ENDPOINTS } from './auth-endpoints';
+export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
 export { PUBLIC_SITE_ENDPOINTS } from './public-site-endpoints';
 export { REGISTRATION_ENDPOINTS } from './registration-endpoints';
+export { SCHOOL_ADMIN_ENDPOINTS } from './school-admin-endpoints';
+export { SCHOOL_ENDPOINTS } from './school-endpoints';
+export { STUDENT_ADMIN_ENDPOINTS } from './student-admin-endpoints';
 export { STUDENT_ENDPOINTS } from './student-endpoints';

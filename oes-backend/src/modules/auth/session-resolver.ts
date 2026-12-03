@@ -8,6 +8,7 @@ import type { Database } from '../../database/schema.js';
 
 import { canSignIn, supportedRoles, tenantFor } from './access.js';
 import { AccessRepository } from './access.repository.js';
+import { schoolActiveFor } from './school-access.js';
 import { DbSessionStore } from './session-store.js';
 
 /** last_seen_at is written at most this often per session, to keep reads cheap. */
@@ -54,7 +55,15 @@ export class DbSessionResolver implements SessionResolver {
 
     const access = await new AccessRepository(this.deps.db).loadAccess(session.userId);
     const roles = supportedRoles(access?.roleCodes ?? []);
-    if (!access || roles.length === 0 || !canSignIn(roles, access.account.status)) {
+    if (
+      !access ||
+      roles.length === 0 ||
+      !canSignIn(
+        roles,
+        access.account.status,
+        await schoolActiveFor(this.deps.db, access.account, roles),
+      )
+    ) {
       await store.revoke(session.id, 'ACCOUNT_INACTIVE');
       return null;
     }
