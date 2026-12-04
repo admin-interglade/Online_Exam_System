@@ -119,3 +119,31 @@
 .counterOver {
   color: var(--color-danger);
 }
+
+/* Text variant of the password reveal toggle ("SHOW" / "HIDE"). */
+.revealText {
+  width: auto;
+  padding: 0 var(--space-2);
+  color: var(--color-primary);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.revealText:hover:not(:disabled) {
+  color: var(--color-primary-hover);
+}
+
+/* Large field (sign-in and recovery pages). */
+.controlLg {
+  min-height: var(--size-auth-control);
+  padding: 0 var(--space-4);
+  border-color: var(--color-deco-ring);
+  border-radius: var(--radius-lg);
+}
+
+.controlLg .input {
+  height: calc(var(--size-auth-control) - 2 * var(--border-width));
+  font-size: var(--font-size-md);
+}

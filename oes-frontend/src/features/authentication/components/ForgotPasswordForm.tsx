@@ -1,44 +1,56 @@
-import { Mail, Send, Smartphone } from 'lucide-react';
-
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
-import { RadioGroup } from '@/components/inputs/RadioGroup';
 import { TextInput } from '@/components/inputs/TextInput';
 import { useForm } from '@/hooks/use-form';
 import { type ForgotPasswordRequest, type PasswordRecoveryMethod } from '@/types/password-recovery';
 
 import {
   describeRequestFailure,
-  FORGOT_PASSWORD_VALIDATION,
+  forgotPasswordValidation,
   type ForgotPasswordValues,
-  METHOD_LABELS,
+  inferRecoveryMethod,
   RECOVERY_LIMITS,
 } from '../password-recovery-model';
 
 import styles from '../Authentication.module.css';
 
 export interface ForgotPasswordFormProps {
-  /** Configured recovery methods; a choice is shown only when there is more than one. */
+  /** Configured recovery methods. With both, the method follows from what is typed. */
   methods: readonly PasswordRecoveryMethod[];
+  /** Length of the SMS code, for the hint. */
+  otpLength: number;
   /** Resolves once the request is accepted; rejects with an ApiError otherwise. */
   onRequest: (request: ForgotPasswordRequest) => Promise<unknown>;
 }
 
-const METHOD_HINTS: Readonly<Record<PasswordRecoveryMethod, string>> = {
-  email: "We'll email you a link to choose a new password.",
-  mobile: "We'll text you a code to enter on the next screen.",
-};
+const FIELD = {
+  both: { label: 'Email or mobile number', placeholder: 'name@example.com or +91 98765 43210' },
+  email: { label: 'Email address', placeholder: 'name@example.com' },
+  mobile: { label: 'Mobile number', placeholder: '+91 98765 43210' },
+} as const;
 
-/** Step 1 of recovery: which method, and the email address or mobile number of the account. */
-export function ForgotPasswordForm({ methods, onRequest }: ForgotPasswordFormProps) {
+/** Step 1 of recovery: the email address or mobile number of the account. */
+export function ForgotPasswordForm({ methods, otpLength, onRequest }: ForgotPasswordFormProps) {
   const form = useForm<ForgotPasswordValues>({
     initialValues: { method: methods[0] ?? 'email', identifier: '' },
-    validate: FORGOT_PASSWORD_VALIDATION,
+    validate: forgotPasswordValidation(methods),
     onSubmit: async (values) => {
-      await onRequest({ method: values.method, identifier: values.identifier.trim() });
+      const identifier = values.identifier.trim();
+      await onRequest({ method: inferRecoveryMethod(identifier, methods), identifier });
     },
   });
-  const method = form.values.method;
+  const both = methods.length > 1;
+  const typed = form.values.identifier.trim();
+  const method = inferRecoveryMethod(typed, methods);
+  const field = both ? FIELD.both : FIELD[method];
+  const codeHint = `We'll send a ${String(otpLength)}-digit verification code to confirm it's you.`;
+  const linkHint = "We'll email you a link to choose a new password.";
+  const hint =
+    both && typed === ''
+      ? "We'll email you a reset link, or text a verification code to your mobile number."
+      : method === 'email'
+        ? linkHint
+        : codeHint;
   const isEmail = method === 'email';
 
   return (
@@ -49,33 +61,17 @@ export function ForgotPasswordForm({ methods, onRequest }: ForgotPasswordFormPro
       className={styles.form}
       onSubmit={(event) => void form.handleSubmit(event)}
     >
-      {methods.length > 1 && (
-        <RadioGroup
-          legend="How do you want to reset your password?"
-          name="method"
-          options={methods.map((value) => ({ value, label: METHOD_LABELS[value] }))}
-          value={method}
-          onChange={(value) => {
-            const next = methods.find((candidate) => candidate === value);
-            // One update: the other kind of identifier never carries over, nor do its errors.
-            if (next) form.reset({ method: next, identifier: '' });
-          }}
-          helperText={METHOD_HINTS[method]}
-        />
-      )}
-      {methods.length === 1 && <p className={styles.muted}>{METHOD_HINTS[method]}</p>}
-
       <TextInput
-        key={method}
-        label={isEmail ? 'Email address' : 'Mobile number'}
-        type={isEmail ? 'email' : 'tel'}
-        inputMode={isEmail ? 'email' : 'tel'}
-        autoComplete={isEmail ? 'email' : 'tel'}
+        label={field.label}
+        fieldSize="lg"
+        type={!both && method === 'email' ? 'email' : 'text'}
+        inputMode={!both && method === 'mobile' ? 'tel' : 'email'}
+        autoComplete={!both && method === 'mobile' ? 'tel' : 'username'}
         autoCapitalize="none"
         spellCheck={false}
-        placeholder={isEmail ? 'name@example.com' : '+91 98765 43210'}
-        prefix={isEmail ? <Mail aria-hidden="true" /> : <Smartphone aria-hidden="true" />}
-        maxLength={isEmail ? RECOVERY_LIMITS.email : RECOVERY_LIMITS.mobileInput}
+        placeholder={field.placeholder}
+        maxLength={both || method === 'email' ? RECOVERY_LIMITS.email : RECOVERY_LIMITS.mobileInput}
+        helperText={hint}
         required
         {...form.getInputProps('identifier')}
       />
@@ -90,11 +86,11 @@ export function ForgotPasswordForm({ methods, onRequest }: ForgotPasswordFormPro
         type="submit"
         size="lg"
         fullWidth
+        className={styles.submit}
         loading={form.isSubmitting}
         disabled={form.isSubmitting}
-        leadingIcon={<Send aria-hidden="true" />}
       >
-        {form.isSubmitting ? 'Sending…' : isEmail ? 'Send reset link' : 'Send code'}
+        {form.isSubmitting ? 'Sending…' : isEmail ? 'Send Reset Link' : 'Send Reset Code'}
       </Button>
     </form>
   );

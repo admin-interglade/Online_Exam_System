@@ -1,8 +1,12 @@
-import { ROUTES } from '@/app/routes/paths';
+import { FREE_QUIZ_ENTRY, ROUTES } from '@/app/routes/paths';
 
 export interface PublicLink {
   label: string;
   to: string;
+  /** Highlight only on an exact path match (e.g. Home). */
+  end?: boolean;
+  /** `false`: never shown as the current page (aliases and in-page anchors). */
+  highlight?: boolean;
 }
 
 export interface PublicLinkGroup {
@@ -10,13 +14,12 @@ export interface PublicLinkGroup {
   links: readonly PublicLink[];
 }
 
-/** Primary links in the public header. */
+/** Primary links in the public header (Figma 01 Landing). */
 export const PUBLIC_HEADER_LINKS: readonly PublicLink[] = [
-  { label: 'About', to: ROUTES.ABOUT },
-  { label: 'Exam levels', to: ROUTES.EXAM_LEVELS },
-  { label: 'Exam calendar', to: ROUTES.EXAM_CALENDAR },
-  { label: 'Eligibility', to: ROUTES.ELIGIBILITY },
-  { label: 'FAQ', to: ROUTES.FAQ },
+  { label: 'Home', to: ROUTES.HOME, end: true },
+  { label: 'Play Quiz', to: FREE_QUIZ_ENTRY, highlight: false },
+  { label: 'How It Works', to: `${ROUTES.HOME}#how-it-works`, highlight: false },
+  { label: 'Register', to: ROUTES.REGISTER },
 ];
 
 /** Footer link groups: program information, help and legal. */

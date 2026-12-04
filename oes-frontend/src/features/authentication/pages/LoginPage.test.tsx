@@ -36,7 +36,7 @@ async function fill(
 }
 
 const submit = (user: ReturnType<typeof userEvent.setup>, form: HTMLElement) =>
-  user.click(within(form).getByRole('button', { name: 'Sign in' }));
+  user.click(within(form).getByRole('button', { name: 'Sign In' }));
 
 describe('Login page', () => {
   beforeEach(() => {

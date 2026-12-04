@@ -4,7 +4,9 @@ import { SESSION_EXPIRED_MESSAGE, SESSION_IDLE_MESSAGE } from '@/app/providers/a
 import { type LoginRedirectState, ROUTES } from '@/app/routes/paths';
 import { Alert } from '@/components/alerts/Alert';
 import { useLogin } from '@/hooks/use-login';
+import { useAuthHero } from '@/layouts/AuthLayout/auth-hero';
 
+import { AuthPageHeader } from '../components/AuthPageHeader';
 import { LoginForm } from '../components/LoginForm';
 import { RECOVERY_MESSAGES } from '../password-recovery-model';
 
@@ -17,15 +19,22 @@ import styles from '../Authentication.module.css';
 export function LoginPage() {
   const state = useLocation().state as LoginRedirectState | null;
   const login = useLogin();
+  useAuthHero(
+    'Welcome back, mathematician.',
+    'Pick up your levels, check your rank and take your next attempt.',
+  );
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Sign in</h1>
-        <p className={styles.muted}>
-          Students, school admins, portal admins and organization admins.
-        </p>
-      </header>
+      <AuthPageHeader
+        title="Sign in"
+        backToHome
+        description={
+          <>
+            New here? <Link to={ROUTES.REGISTER}>Create an account</Link>
+          </>
+        }
+      />
       {state?.reason === 'expired' && <Alert status="warning">{SESSION_EXPIRED_MESSAGE}</Alert>}
       {state?.reason === 'idle' && <Alert status="warning">{SESSION_IDLE_MESSAGE}</Alert>}
       {state?.reason === 'signed-out' && (
@@ -49,8 +58,6 @@ export function LoginPage() {
       )}
       <LoginForm onLogin={login.mutateAsync} />
       <p className={styles.footer}>
-        New student? <Link to={ROUTES.REGISTER}>Register</Link>
-        <span aria-hidden="true"> · </span>
         Need help? <Link to={ROUTES.CONTACT}>Contact support</Link>
       </p>
     </div>

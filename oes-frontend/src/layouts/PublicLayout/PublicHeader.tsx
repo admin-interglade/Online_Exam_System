@@ -1,7 +1,7 @@
 import { Link, NavLink, useNavigate } from 'react-router';
-import { Menu } from 'lucide-react';
+import { ArrowRight, Menu, Sigma } from 'lucide-react';
 
-import { ROUTES } from '@/app/routes/paths';
+import { FREE_QUIZ_ENTRY, ROUTES } from '@/app/routes/paths';
 import { IconButton } from '@/components/buttons/IconButton';
 import { DropdownMenu } from '@/components/dropdowns/DropdownMenu';
 import { BrandMark } from '@/layouts/shared/BrandMark';
@@ -14,7 +14,7 @@ import { PUBLIC_HEADER_LINKS } from './public-navigation';
 
 import styles from './PublicHeader.module.css';
 
-/** Sticky, translucent public header: brand, page links, theme and account CTAs. */
+/** Sticky public header: brand, pill navigation, theme, Sign In and the free quiz CTA. */
 export function PublicHeader() {
   const navigate = useNavigate();
   const isAuthenticated = useAppSelector(selectIsAuthenticated);
@@ -22,17 +22,24 @@ export function PublicHeader() {
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
-        <BrandMark to={ROUTES.HOME} />
+        <BrandMark to={ROUTES.HOME} icon={Sigma} />
         <nav aria-label="Primary" className={styles.links}>
-          {PUBLIC_HEADER_LINKS.map((link) => (
-            <NavLink
-              key={link.to}
-              to={link.to}
-              className={({ isActive }) => cn(styles.link, isActive && styles.linkActive)}
-            >
-              {link.label}
-            </NavLink>
-          ))}
+          {PUBLIC_HEADER_LINKS.map((link) =>
+            link.highlight === false ? (
+              <Link key={link.label} to={link.to} className={styles.link}>
+                {link.label}
+              </Link>
+            ) : (
+              <NavLink
+                key={link.label}
+                to={link.to}
+                end={link.end}
+                className={({ isActive }) => cn(styles.link, isActive && styles.linkActive)}
+              >
+                {link.label}
+              </NavLink>
+            ),
+          )}
         </nav>
         <div className={styles.actions}>
           <ThemeMenu />
@@ -41,7 +48,7 @@ export function PublicHeader() {
               label="Site navigation"
               align="end"
               items={PUBLIC_HEADER_LINKS.map((link) => ({
-                id: link.to,
+                id: link.label,
                 label: link.label,
                 onSelect: () => void navigate(link.to),
               }))}
@@ -61,10 +68,10 @@ export function PublicHeader() {
           ) : (
             <>
               <Link to={ROUTES.LOGIN} className={cn(styles.cta, styles.ctaGhost)}>
-                Log in
+                Sign In
               </Link>
-              <Link to={ROUTES.REGISTER} className={cn(styles.cta, styles.ctaPrimary)}>
-                Register
+              <Link to={FREE_QUIZ_ENTRY} className={cn(styles.cta, styles.ctaAmber)}>
+                Play Quiz — Free <ArrowRight aria-hidden="true" />
               </Link>
             </>
           )}

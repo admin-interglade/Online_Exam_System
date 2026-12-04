@@ -13,6 +13,10 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    allowedHosts: true, // accept requests from the tunnel's domain
+    proxy: {
+      '/api': { target: 'http://localhost:8080', changeOrigin: true },
+    },
   },
   test: {
     globals: true,

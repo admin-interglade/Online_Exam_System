@@ -21,24 +21,35 @@
   display: none;
   align-items: center;
   gap: var(--space-1);
-  margin-left: var(--space-6);
+  margin: 0 auto;
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-full);
+  background-color: var(--color-bg);
+  box-shadow: var(--shadow-sm);
 }
 
 .link {
   display: inline-flex;
   align-items: center;
-  min-height: var(--size-control-md);
-  padding: 0 var(--space-3);
-  border-radius: var(--radius-md);
+  min-height: var(--size-control-sm);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
   color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
   font-weight: var(--font-weight-medium);
   text-decoration: none;
   transition: color var(--duration-fast) var(--easing-standard);
 }
 
-.link:hover,
-.linkActive {
+.link:hover {
   color: var(--color-text);
+}
+
+.linkActive,
+.linkActive:hover {
+  background-color: var(--color-primary-subtle);
+  color: var(--color-primary);
 }
 
 .actions {
@@ -66,12 +77,32 @@
 
 .ctaGhost {
   display: none;
-  color: var(--color-text);
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
 }
 
 .ctaGhost:hover {
   background-color: var(--color-surface-hover);
-  color: var(--color-text);
+  color: var(--color-primary-hover);
+}
+
+.ctaAmber {
+  display: none;
+  gap: var(--space-1);
+  background: var(--gradient-cta-amber);
+  box-shadow: var(--shadow-cta-amber);
+  color: var(--color-on-amber);
+  font-size: var(--font-size-sm);
+}
+
+.ctaAmber:hover {
+  color: var(--color-on-amber);
+  filter: brightness(1.04);
+}
+
+.ctaAmber svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
 }
 
 .ctaPrimary {
@@ -82,6 +113,12 @@
 .ctaPrimary:hover {
   background-color: var(--color-primary-hover);
   color: var(--color-on-primary);
+}
+
+@media (min-width: 480px) {
+  .ctaAmber {
+    display: inline-flex;
+  }
 }
 
 @media (min-width: 640px) {

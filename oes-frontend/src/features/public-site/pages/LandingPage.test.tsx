@@ -4,13 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app/App';
 import { queryClient } from '@/app/providers/app-services';
 import { AppProviders } from '@/app/providers/AppProviders';
+import { FREE_QUIZ_ENTRY } from '@/app/routes/paths';
 import { router } from '@/app/routes/router';
-import {
-  PUBLIC_SITE_QUERY_KEYS,
-  publicSiteService,
-} from '@/services/public-site/public-site-service';
 import { store } from '@/store';
 import { sessionCleared } from '@/store/slices/auth-slice';
+
+import { CHALLENGE_STAGES, HOW_IT_WORKS } from '../content/challenge-content';
 
 async function renderAt(path: string) {
   await act(() => router.navigate(path));
@@ -31,71 +30,45 @@ describe('Landing page', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders the hero with Register and Login CTAs that link to their flows', async () => {
+  it('renders the hero with the free quiz and student sign-in CTAs', async () => {
     await renderAt('/');
-    const hero = await screen.findByRole('region', {
-      name: 'Discover how far your knowledge can take you',
-    });
-    expect(within(hero).getByRole('link', { name: 'Register now' })).toHaveAttribute(
+    const hero = await screen.findByRole('region', { name: /Think Fast\./ });
+    expect(within(hero).getByRole('link', { name: /Start Free Quiz/ })).toHaveAttribute(
       'href',
-      '/register',
+      FREE_QUIZ_ENTRY,
     );
-    expect(within(hero).getByRole('link', { name: 'Log in' })).toHaveAttribute('href', '/login');
+    expect(within(hero).getByRole('link', { name: /Student Sign In/ })).toHaveAttribute(
+      'href',
+      '/login',
+    );
   });
 
-  it('renders the sections in the order the ticket specifies', async () => {
+  it('renders the sections in the design order, with the offer hidden until enabled', async () => {
     await renderAt('/');
     await screen.findByRole('heading', { level: 1 });
     const sectionIds = Array.from(document.querySelectorAll('main section[id]')).map(
       (section) => section.id,
     );
-    expect(sectionIds).toEqual([
-      'about',
-      'levels',
-      'categories',
-      'fee',
-      'benefits',
-      'testimonials',
-    ]);
+    expect(sectionIds).toEqual(['stages', 'stats', 'leaderboard', 'how-it-works', 'get-started']);
   });
 
-  it('describes all three exam levels and who can enter them', async () => {
+  it('shows every stage and every step of how it works', async () => {
     await renderAt('/');
-    const levels = await screen.findByRole('region', { name: 'Rise through three levels' });
-    expect(within(levels).getByText('7 sections')).toBeInTheDocument();
-    expect(within(levels).getByText('5 questions in each section')).toBeInTheDocument();
-    expect(within(levels).getByText('Only for Level 1 qualifiers')).toBeInTheDocument();
-    expect(within(levels).getByText('Only for Level 2 qualifiers')).toBeInTheDocument();
-    expect(within(levels).getByText('In person')).toBeInTheDocument();
-  });
-
-  it('shows the fee as "to be announced" when the backend publishes none', async () => {
-    vi.spyOn(publicSiteService, 'fetchRegistrationFee').mockResolvedValue(null);
-    vi.spyOn(publicSiteService, 'fetchCategories').mockResolvedValue(null);
-    await renderAt('/');
-    expect(await screen.findByText('To be announced')).toBeInTheDocument();
-    expect(await screen.findByText('Categories will be announced soon')).toBeInTheDocument();
-  });
-
-  it('shows the registration fee from the configuration service, never a hardcoded value', async () => {
-    vi.spyOn(publicSiteService, 'fetchRegistrationFee').mockResolvedValue({
-      amount: 750,
-      currency: 'INR',
+    const stages = await screen.findByRole('region', {
+      name: 'Your Mathematics Challenge Starts Here',
     });
-    await renderAt('/');
-    const expected = new Intl.NumberFormat(undefined, {
-      style: 'currency',
-      currency: 'INR',
-    }).format(750);
-    expect(await screen.findByText(expected)).toBeInTheDocument();
+    for (const stage of CHALLENGE_STAGES) {
+      expect(within(stages).getByRole('heading', { name: stage.title })).toBeInTheDocument();
+    }
+    const steps = screen.getByRole('region', { name: 'How it works' });
+    expect(within(steps).getAllByRole('listitem')).toHaveLength(HOW_IT_WORKS.length);
   });
 
-  it('offers a retry when the fee cannot be loaded', async () => {
-    // Production retries transient failures with backoff; skip that here to reach the error UI.
-    queryClient.setQueryDefaults(PUBLIC_SITE_QUERY_KEYS.registrationFee(), { retry: false });
-    vi.spyOn(publicSiteService, 'fetchRegistrationFee').mockRejectedValue(new Error('offline'));
+  it('labels the leaderboard as a demo and hides the sample rows from assistive tech', async () => {
     await renderAt('/');
-    expect(await screen.findByText("We couldn't load the current fee")).toBeInTheDocument();
+    const board = await screen.findByRole('region', { name: /Who's Rising to the Top/ });
+    expect(within(board).getByText(/Demo preview, not real results/)).toBeInTheDocument();
+    expect(within(board).queryByRole('listitem')).not.toBeInTheDocument();
   });
 
   it('links to contact and legal pages from the footer', async () => {
@@ -114,6 +87,14 @@ describe('Landing page', () => {
       'href',
       '/contact',
     );
+  });
+
+  it('still describes all three exam levels on the exam levels page', async () => {
+    await renderAt('/exam-levels');
+    const levels = await screen.findByRole('region', { name: 'Rise through three levels' });
+    expect(within(levels).getByText('7 sections')).toBeInTheDocument();
+    expect(within(levels).getByText('Only for Level 1 qualifiers')).toBeInTheDocument();
+    expect(within(levels).getByText('In person')).toBeInTheDocument();
   });
 
   it('renders a public information page without signing in', async () => {

@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
-import { ArrowLeft } from 'lucide-react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 
 import { type LoginRedirectState, ROUTES } from '@/app/routes/paths';
 import { Alert } from '@/components/alerts/Alert';
 import { useAcceptInvitation } from '@/hooks/use-school-queries';
+import { useAuthHero } from '@/layouts/AuthLayout/auth-hero';
 import { normalizeApiError } from '@/services/api/api-error';
 import { DEFAULT_RECOVERY_POLICY } from '@/services/auth/password-recovery-service';
 
+import { AuthPageHeader } from '../components/AuthPageHeader';
 import { ResetPasswordForm } from '../components/ResetPasswordForm';
 import {
   describeRequestFailure,
@@ -54,6 +55,10 @@ export function AcceptInvitationPage() {
   const accept = useAcceptInvitation();
   const [token] = useState(() => searchParams.get('token'));
   const [linkInvalid, setLinkInvalid] = useState(() => !isWellFormedResetToken(token));
+  useAuthHero(
+    'Welcome aboard.',
+    'Set a password for your School Admin account to manage your students and their competition.',
+  );
 
   useEffect(() => {
     if (searchParams.has('token')) void navigate(pathname, { replace: true });
@@ -61,15 +66,15 @@ export function AcceptInvitationPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.header}>
-        <h1 className={styles.title}>Set up your account</h1>
-        {!linkInvalid && (
-          <p className={styles.muted}>
-            You were invited as a School Admin. Choose a password, then sign in with your email
-            address.
-          </p>
-        )}
-      </header>
+      <AuthPageHeader
+        back={{ label: 'Go to sign in', to: ROUTES.LOGIN }}
+        title="Set up your account"
+        description={
+          linkInvalid
+            ? undefined
+            : 'You were invited as a School Admin. Choose a password, then sign in with your email address.'
+        }
+      />
 
       {linkInvalid || !isWellFormedResetToken(token) ? (
         <Alert status="error" title="This link can't be used">
@@ -78,7 +83,6 @@ export function AcceptInvitationPage() {
       ) : (
         <ResetPasswordForm
           policy={DEFAULT_RECOVERY_POLICY}
-          withCode={false}
           labels={LABELS}
           describeFailure={describeFailure}
           onSubmit={async (values) => {
@@ -99,12 +103,6 @@ export function AcceptInvitationPage() {
           }}
         />
       )}
-
-      <p className={styles.footer}>
-        <Link to={ROUTES.LOGIN}>
-          <ArrowLeft aria-hidden="true" size="1em" /> Go to sign in
-        </Link>
-      </p>
     </div>
   );
 }

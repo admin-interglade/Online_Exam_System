@@ -24,18 +24,6 @@ import { type FeatureGridItem } from '@/components/marketing/FeatureGrid';
  * written here: they come from the backend.
  */
 
-export const HERO_CONTENT = {
-  eyebrow: 'School examination program',
-  headline: 'Discover how far your knowledge can take you',
-  valueProposition:
-    'A three-level exam program for school students: start online, rise through the rounds and earn a certificate along the way.',
-  stats: [
-    { value: '3', label: 'Progressive levels' },
-    { value: '7 × 5', label: 'Level 1 sections × questions' },
-    { value: 'Online', label: 'Levels 1 and 2, from home' },
-  ],
-} as const;
-
 export const ABOUT_PILLARS: readonly FeatureGridItem[] = [
   {
     icon: Compass,
@@ -126,54 +114,4 @@ export const BENEFITS: readonly FeatureGridItem[] = [
     title: 'Detailed results',
     body: 'Get clear results that show your strengths and the areas to work on next.',
   },
-];
-
-export interface Testimonial {
-  id: string;
-  quote: string;
-  attribution: string;
-}
-
-/**
- * SAMPLE CONTENT. Replace these with approved quotes, used with consent, before launch.
- * While `SOCIAL_PROOF_IS_SAMPLE` is true the page labels the section as sample content so
- * that nobody reads these as real endorsements.
- */
-export const SOCIAL_PROOF_IS_SAMPLE: boolean = true;
-
-export const TESTIMONIALS: readonly Testimonial[] = [
-  {
-    id: 'sample-1',
-    quote:
-      'The practice tests made the real exam feel familiar. I knew exactly what to expect in every section.',
-    attribution: 'Student, Grade 7 (sample)',
-  },
-  {
-    id: 'sample-2',
-    quote:
-      'The results showed us exactly where our child needed help. It made our conversations about studying much easier.',
-    attribution: 'Parent (sample)',
-  },
-  {
-    id: 'sample-3',
-    quote: 'Reaching the in-person final round was the proudest moment of my school year so far.',
-    attribution: 'Student, Grade 9 (sample)',
-  },
-];
-
-export interface PartnerSchool {
-  id: string;
-  name: string;
-  /** Approved logo URL. Without one the tile shows the school's initials. */
-  logoSrc?: string;
-}
-
-/** SAMPLE CONTENT. Replace with approved partner schools and their logos. */
-export const PARTNER_SCHOOLS: readonly PartnerSchool[] = [
-  { id: 'sample-a', name: 'Partner School A' },
-  { id: 'sample-b', name: 'Partner School B' },
-  { id: 'sample-c', name: 'Partner School C' },
-  { id: 'sample-d', name: 'Partner School D' },
-  { id: 'sample-e', name: 'Partner School E' },
-  { id: 'sample-f', name: 'Partner School F' },
 ];

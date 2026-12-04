@@ -69,6 +69,63 @@
   --blur-glass: 12px;
   --blur-glow: 80px;
 
+  /* ---------- Competition brand (landing + auth pages, Figma "online-exam-portal") ---------- */
+  --color-brand-violet: light-dark(#6d4cf5, #8b72ff);
+  --color-brand-violet-strong: light-dark(#5b3fe8, #a495ff);
+  --color-brand-violet-subtle: color-mix(in srgb, var(--color-brand-violet) 10%, var(--color-bg));
+  --color-brand-amber: light-dark(#f59e0b, #fbbf24);
+  --color-brand-amber-soft: light-dark(#fcd34d, #fcd34d);
+  --color-on-brand: #fff;
+  --color-on-brand-muted: color-mix(in srgb, var(--color-on-brand) 82%, transparent);
+  --color-on-amber: #1f1a10;
+  --color-auth-surface: light-dark(#fcf9f3, #111a2e);
+  --color-landing-surface: light-dark(#f7f8fd, #0f172a);
+  --color-heading-strong: light-dark(#111827, #f8fafc);
+  --color-deco-blue: light-dark(#dde8fb, #1e2f55);
+  --color-deco-yellow: light-dark(#fcefc7, #3b3320);
+  --color-deco-peach: light-dark(#f4d9cb, #3e2c27);
+  --color-deco-ring: light-dark(#d6e3fb, #2a3b63);
+  --color-deco-glyph-warm: light-dark(#f5c9b5, #6b4a3e);
+  --color-deco-glyph-cool: color-mix(in srgb, var(--color-on-brand) 16%, transparent);
+  --color-tint-blue: light-dark(#eef4ff, #17233d);
+  --color-tint-pink: light-dark(#fff1f4, #2d1a22);
+  --color-tint-amber: light-dark(#fff8e6, #2d2614);
+  --color-tint-violet: light-dark(#f4f0ff, #221c3d);
+  --color-tint-green: light-dark(#e9f9ef, #14291d);
+  --color-icon-blue: light-dark(#38bdf8, #38bdf8);
+  --color-icon-pink: light-dark(#f43f5e, #fb7185);
+  --color-icon-amber: light-dark(#f59e0b, #fbbf24);
+  --color-icon-violet: light-dark(#7c3aed, #a78bfa);
+  --color-stage-green: light-dark(#10b981, #34d399);
+  --color-stat-mint: #86efc4;
+  --color-stat-pink: #fdb4c8;
+  --color-stage-blue: light-dark(#0ea5e9, #38bdf8);
+  --color-stage-violet: light-dark(#7c3aed, #a78bfa);
+  --color-stage-gold: light-dark(#f5b400, #facc15);
+  --gradient-auth-panel: linear-gradient(165deg, #7b4dfb 0%, #4f46e5 42%, #2f49d1 100%);
+  --gradient-brand-band: linear-gradient(120deg, #6c4cf6 0%, #5a3ff0 55%, #7a5cff 100%);
+  --gradient-cta-amber: linear-gradient(180deg, #fbbf24 0%, #f59e0b 100%);
+  --gradient-headline: linear-gradient(90deg, var(--color-brand-violet) 0%, #8b5cf6 100%);
+  --shadow-cta-amber: 0 10px 24px -10px color-mix(in srgb, #f59e0b 70%, transparent);
+  --shadow-card-soft: 0 18px 40px -24px light-dark(rgb(49 46 129 / 28%), rgb(0 0 0 / 60%));
+  --shadow-button-primary: 0 8px 18px -10px
+    color-mix(in srgb, var(--color-primary) 80%, transparent);
+  --font-weight-extrabold: 800;
+  --letter-spacing-display: -0.03em;
+  --letter-spacing-caps: 0.08em;
+  --font-size-display: clamp(40px, 6vw, 64px);
+  --font-size-auth-title: clamp(28px, 3.2vw, 40px);
+  --font-size-auth-hero: clamp(30px, 3.4vw, 44px);
+  --size-auth-panel: 41%;
+  --size-auth-form: 430px;
+  --size-auth-student: 360px;
+  --size-auth-mascot: 96px;
+  --size-auth-control: 52px;
+  --size-otp-box: 52px;
+  --size-brand-tile: 44px;
+  --size-stage-dot: 36px;
+  --size-hero-art: 560px;
+
   /* ---------- Typography ---------- */
   --font-family-base:
     'Inter Variable', inter, system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;
@@ -181,6 +238,7 @@
   --easing-standard: cubic-bezier(0, 0, 0.2, 1);
 
   /* ---------- Layering ---------- */
+  --z-raised: 1;
   --z-sticky: 10;
   --z-header: 100;
   --z-sidebar: 110;

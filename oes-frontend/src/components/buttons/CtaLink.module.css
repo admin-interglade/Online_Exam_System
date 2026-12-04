@@ -56,3 +56,30 @@
 .cta:hover .icon {
   transform: translateX(var(--space-1));
 }
+
+.amber {
+  background: var(--gradient-cta-amber);
+  box-shadow: var(--shadow-cta-amber);
+  color: var(--color-on-amber);
+  font-weight: var(--font-weight-bold);
+}
+
+.amber:hover {
+  color: var(--color-on-amber);
+  filter: brightness(1.04);
+}
+
+.md {
+  min-height: var(--size-control-md);
+  padding: 0 var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+.leading {
+  display: inline-flex;
+}
+
+.leading svg {
+  width: var(--size-icon-md);
+  height: var(--size-icon-md);
+}

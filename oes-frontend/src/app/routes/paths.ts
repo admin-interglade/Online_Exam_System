@@ -36,6 +36,12 @@ export const ROUTES = {
   NOT_FOUND: '*',
 } as const;
 
+/**
+ * Where "Play the free quiz" links go. There is no quiz route yet, so they lead to registration;
+ * point this at the quiz route once it exists and every CTA follows.
+ */
+export const FREE_QUIZ_ENTRY: string = ROUTES.REGISTER;
+
 /** Location state passed when redirecting to the login page. */
 export interface LoginRedirectState {
   /** Where to return after signing in. */

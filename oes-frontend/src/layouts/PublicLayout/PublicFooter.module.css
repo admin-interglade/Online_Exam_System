@@ -1,56 +1,44 @@
 .footer {
   border-top: var(--border-width) solid var(--color-border);
-  background-color: var(--color-surface);
+  background-color: var(--color-landing-surface);
 }
 
 .inner {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: var(--space-8);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-6) var(--space-12);
   max-width: var(--size-content-max);
   margin: 0 auto;
-  padding: var(--space-12) var(--space-4) var(--space-8);
+  padding: var(--space-8) var(--space-4) var(--space-6);
 }
 
-.brand {
+.group {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-}
-
-.tagline {
-  max-width: var(--size-modal-sm);
-  color: var(--color-text-muted);
-}
-
-.email {
-  display: inline-flex;
-  align-items: center;
   gap: var(--space-2);
-  font-weight: var(--font-weight-medium);
-}
-
-.email svg {
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
 }
 
 .groupTitle {
-  margin-bottom: var(--space-3);
-  font-size: var(--font-size-sm);
-  font-weight: var(--font-weight-semibold);
+  color: var(--color-heading-strong);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
 }
 
 .list {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin: 0;
+  padding: 0;
+  gap: var(--space-1) var(--space-4);
   list-style: none;
 }
 
 .link {
   color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
   text-decoration: none;
 }
 
@@ -59,7 +47,25 @@
   text-decoration: underline;
 }
 
+.email {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.email svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
 .legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-6);
   max-width: var(--size-content-max);
   margin: 0 auto;
   padding: var(--space-4);
@@ -68,22 +74,9 @@
   font-size: var(--font-size-xs);
 }
 
-@media (min-width: 640px) {
-  .inner {
-    grid-template-columns: repeat(3, 1fr);
-  }
-
-  .brand {
-    grid-column: 1 / -1;
-  }
-}
-
 @media (min-width: 1024px) {
-  .inner {
-    grid-template-columns: 2fr repeat(3, 1fr);
-  }
-
-  .brand {
-    grid-column: auto;
+  .inner,
+  .legal {
+    padding-inline: var(--space-8);
   }
 }

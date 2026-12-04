@@ -1,14 +1,14 @@
-import { useState } from 'react';
-import { CheckCircle2, Circle, LockKeyhole } from 'lucide-react';
+import { CheckCircle2, Circle, Info } from 'lucide-react';
 
-import { Checkbox } from '@/components/inputs/Checkbox';
 import { TextInput } from '@/components/inputs/TextInput';
 import { type useForm } from '@/hooks/use-form';
 import { type RecoveryPolicy } from '@/types/password-recovery';
+import { cn } from '@/utils/class-names';
 
 import {
   type NewPasswordValues,
   passwordRequirements,
+  passwordStrength,
   RECOVERY_MESSAGES,
   SERVER_ONLY_PASSWORD_RULES,
 } from '../password-recovery-model';
@@ -20,25 +20,32 @@ export interface NewPasswordFieldsProps {
   policy: RecoveryPolicy['password'];
 }
 
+const STRENGTH_TONE = {
+  0: undefined,
+  1: styles.strengthWeak,
+  2: styles.strengthFair,
+  3: styles.strengthStrong,
+  4: styles.strengthStrong,
+} as const;
+
 /**
- * New password, its confirmation, a reveal toggle and the configured requirements as a live
+ * New password, its confirmation, a strength meter and the configured requirements as a live
  * checklist. Nothing here is stored anywhere; values live only in React state.
  */
 export function NewPasswordFields({ form, policy }: NewPasswordFieldsProps) {
-  const [visible, setVisible] = useState(false);
-  const type = visible ? 'text' : 'password';
   const password = form.getInputProps('newPassword');
   const requirements = passwordRequirements(form.values.newPassword, policy);
+  const strength = passwordStrength(form.values.newPassword, policy.minLength);
 
   return (
     <>
       <TextInput
         label="New password"
-        type={type}
+        type="password"
+        fieldSize="lg"
+        revealToggle="text"
         autoComplete="new-password"
-        prefix={<LockKeyhole aria-hidden="true" />}
         maxLength={policy.maxLength}
-        helperText={`At least ${String(policy.minLength)} characters. See the requirements below.`}
         required
         {...password}
         onChange={(event) => {
@@ -55,13 +62,25 @@ export function NewPasswordFields({ form, policy }: NewPasswordFieldsProps) {
           }
         }}
       />
-      <div>
-        <p className={styles.requirementsTitle}>Password requirements</p>
-        <ul className={styles.requirements}>
+      <div className={cn(styles.strength, STRENGTH_TONE[strength.score])}>
+        <div className={styles.strengthBar} aria-hidden="true">
+          {[1, 2, 3, 4].map((segment) => (
+            <span
+              key={segment}
+              className={cn(styles.strengthSegment, segment <= strength.score && styles.strengthOn)}
+            />
+          ))}
+        </div>
+        {strength.label && (
+          <p className={styles.strengthLabel} aria-live="polite">
+            Password strength: {strength.label}
+          </p>
+        )}
+        <ul className={styles.requirements} aria-label="Password requirements">
           {requirements.map((requirement) => (
             <li
               key={requirement.id}
-              className={`${styles.requirement} ${requirement.met ? styles.requirementMet : ''}`}
+              className={cn(styles.requirement, requirement.met && styles.requirementMet)}
             >
               {requirement.met ? (
                 <CheckCircle2 aria-hidden="true" />
@@ -75,25 +94,20 @@ export function NewPasswordFields({ form, policy }: NewPasswordFieldsProps) {
             </li>
           ))}
           <li className={styles.requirement}>
+            <Info aria-hidden="true" />
             <span>{SERVER_ONLY_PASSWORD_RULES}</span>
           </li>
         </ul>
       </div>
       <TextInput
         label="Confirm new password"
-        type={type}
+        type="password"
+        fieldSize="lg"
+        revealToggle="text"
         autoComplete="new-password"
-        prefix={<LockKeyhole aria-hidden="true" />}
         maxLength={policy.maxLength}
         required
         {...form.getInputProps('confirmPassword')}
-      />
-      <Checkbox
-        label="Show passwords"
-        checked={visible}
-        onChange={(event) => {
-          setVisible(event.target.checked);
-        }}
       />
     </>
   );

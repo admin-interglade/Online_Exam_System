@@ -14,17 +14,16 @@ import {
 
 export const RECOVERY_LIMITS = { email: 254, mobileInput: 20 } as const;
 
+/** Recovery is shown as three steps: account, verification (code or link), new password. */
+export const RECOVERY_STEPS = 3;
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_INPUT = /^\+?[\d\s().-]+$/;
 /** What the backend generates: 256 bits, base64url, 43 characters. */
 const RESET_TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
-export const METHOD_LABELS: Readonly<Record<PasswordRecoveryMethod, string>> = {
-  email: 'Email address',
-  mobile: 'Mobile number',
-};
-
 export const RECOVERY_MESSAGES = {
+  identifierRequired: 'Enter the email address or mobile number of your account.',
   emailRequired: 'Enter the email address of your account.',
   emailInvalid: 'Enter a valid email address, like name@example.com.',
   mobileRequired: 'Enter the mobile number of your account.',
@@ -79,9 +78,31 @@ export function validateIdentifier(
   return digits >= 7 && digits <= 15 ? undefined : RECOVERY_MESSAGES.mobileInvalid;
 }
 
-export const FORGOT_PASSWORD_VALIDATION: ValidationSchema<ForgotPasswordValues> = {
-  identifier: [(value, values) => validateIdentifier(values.method, value)],
-};
+/**
+ * Which recovery method an identifier asks for. With one configured method that is the answer;
+ * with both, anything containing "@" is an email address and the rest a mobile number.
+ */
+export function inferRecoveryMethod(
+  identifier: string,
+  methods: readonly PasswordRecoveryMethod[],
+): PasswordRecoveryMethod {
+  if (methods.length === 1 && methods[0]) return methods[0];
+  return identifier.includes('@') ? 'email' : 'mobile';
+}
+
+/** One field for both methods: the method follows from what was typed. */
+export function forgotPasswordValidation(
+  methods: readonly PasswordRecoveryMethod[],
+): ValidationSchema<ForgotPasswordValues> {
+  return {
+    identifier: [
+      (value) => {
+        if (methods.length > 1 && value.trim() === '') return RECOVERY_MESSAGES.identifierRequired;
+        return validateIdentifier(inferRecoveryMethod(value.trim(), methods), value);
+      },
+    ],
+  };
+}
 
 // --- Reset link token -----------------------------------------------------------------------
 
@@ -148,6 +169,25 @@ export function passwordRequirements(
       met: password.length > 0 && !isOneRepeatedCharacter(password),
     },
   ];
+}
+
+export type PasswordStrength = { score: 0 | 1 | 2 | 3 | 4; label: string };
+
+/**
+ * A rough strength hint for the meter: length, mixed case, digits and symbols. Guidance only;
+ * it never blocks submission. The rules that do are the policy checks above and the backend's.
+ */
+export function passwordStrength(password: string, minLength: number): PasswordStrength {
+  if (password === '') return { score: 0, label: '' };
+  let score = 0;
+  if (password.length >= minLength) score += 1;
+  if (/[a-z]/.test(password) && /[A-Z]/.test(password)) score += 1;
+  if (/\d/.test(password)) score += 1;
+  if (/[^A-Za-z0-9]/.test(password) || password.length >= minLength * 2) score += 1;
+  if (isOneRepeatedCharacter(password)) score = 1;
+  const clamped = Math.max(1, score) as 1 | 2 | 3 | 4;
+  const labels = { 1: 'Weak', 2: 'Fair', 3: 'Good', 4: 'Strong' } as const;
+  return { score: clamped, label: labels[clamped] };
 }
 
 /** Checked by the server only; shown as guidance under the checklist. */

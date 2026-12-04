@@ -15,6 +15,12 @@ export interface TextInputProps extends Omit<ComponentPropsWithRef<'input'>, 'si
   prefix?: ReactNode;
   /** Icon or short text rendered inside the field after the value. */
   suffix?: ReactNode;
+  /** `lg`: taller field with larger text, used on the sign-in and recovery pages. */
+  fieldSize?: 'md' | 'lg';
+  /** Content aligned right of the label, e.g. a "Forgot password?" link. */
+  labelAddon?: ReactNode;
+  /** Password fields only: show/hide toggle as an eye icon (default) or a SHOW/HIDE text button. */
+  revealToggle?: 'icon' | 'text';
   /** Wrapper class; use `inputClassName` to target the <input>. */
   className?: string;
   inputClassName?: string;
@@ -31,6 +37,9 @@ export function TextInput({
   hideLabel,
   prefix,
   suffix,
+  labelAddon,
+  revealToggle = 'icon',
+  fieldSize = 'md',
   required,
   disabled,
   type = 'text',
@@ -51,10 +60,18 @@ export function TextInput({
       error={error}
       required={required}
       hideLabel={hideLabel}
+      labelAddon={labelAddon}
       className={className}
     >
       {(control) => (
-        <div className={cn(styles.control, error && styles.invalid, disabled && styles.disabled)}>
+        <div
+          className={cn(
+            styles.control,
+            fieldSize === 'lg' && styles.controlLg,
+            error && styles.invalid,
+            disabled && styles.disabled,
+          )}
+        >
           {prefix && <span className={styles.affix}>{prefix}</span>}
           <input
             {...rest}
@@ -68,7 +85,7 @@ export function TextInput({
           {isPassword && (
             <button
               type="button"
-              className={styles.affixButton}
+              className={cn(styles.affixButton, revealToggle === 'text' && styles.revealText)}
               onClick={() => {
                 setPasswordVisible((visible) => !visible);
               }}
@@ -77,7 +94,13 @@ export function TextInput({
               aria-controls={control.id}
               disabled={disabled}
             >
-              {passwordVisible ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}
+              {revealToggle === 'text' ? (
+                <span aria-hidden="true">{passwordVisible ? 'Hide' : 'Show'}</span>
+              ) : passwordVisible ? (
+                <EyeOff aria-hidden="true" />
+              ) : (
+                <Eye aria-hidden="true" />
+              )}
             </button>
           )}
         </div>

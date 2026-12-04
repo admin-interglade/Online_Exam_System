@@ -1,7 +1,4 @@
 import { useEffect, useState } from 'react';
-import { RotateCw } from 'lucide-react';
-
-import { Button } from '@/components/buttons/Button';
 
 import { formatDuration } from '../password-recovery-model';
 
@@ -48,23 +45,22 @@ export function ResendCodeControl({
 
   return (
     <div className={styles.resend}>
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={waiting || exhausted || sending}
-        loading={sending}
-        leadingIcon={<RotateCw aria-hidden="true" />}
-        onClick={onResend}
-      >
-        Send a new code
-      </Button>
       <p className={styles.note}>
         {exhausted
           ? 'No more new codes can be sent right now. Try again later.'
           : waiting
-            ? `You can request a new code in ${formatDuration(secondsLeft)}.`
-            : `${String(resendsLeft)} new ${resendsLeft === 1 ? 'code' : 'codes'} left.`}
+            ? `Didn't get the code? Resend in ${formatDuration(secondsLeft)}`
+            : `Didn't get the code? ${String(resendsLeft)} new ${resendsLeft === 1 ? 'code' : 'codes'} left.`}
       </p>
+      <button
+        type="button"
+        className={styles.resendButton}
+        disabled={waiting || exhausted || sending}
+        aria-busy={sending || undefined}
+        onClick={onResend}
+      >
+        {sending ? 'Sending…' : 'Resend code'}
+      </button>
     </div>
   );
 }

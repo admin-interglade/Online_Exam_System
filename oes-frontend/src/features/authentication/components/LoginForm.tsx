@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { Link } from 'react-router';
-import { LockKeyhole, LogIn, UserRound } from 'lucide-react';
 
-import { ROUTES } from '@/app/routes/paths';
+import { FREE_QUIZ_ENTRY, ROUTES } from '@/app/routes/paths';
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
 import { Checkbox } from '@/components/inputs/Checkbox';
@@ -39,7 +37,6 @@ const FAILURE_TITLES = {
  * is locked is decided by the backend, and its answer is shown in our own words.
  */
 export function LoginForm({ onLogin }: LoginFormProps) {
-  const [showPassword, setShowPassword] = useState(false);
   const form = useForm<LoginFormValues>({
     initialValues: EMPTY_LOGIN_FORM,
     validate: LOGIN_VALIDATION,
@@ -59,21 +56,28 @@ export function LoginForm({ onLogin }: LoginFormProps) {
     >
       <TextInput
         label="Email, mobile number or username"
+        fieldSize="lg"
         autoComplete="username"
         autoCapitalize="none"
         spellCheck={false}
-        prefix={<UserRound aria-hidden="true" />}
+        placeholder="name@example.com"
         maxLength={LOGIN_LIMITS.identifier}
         required
         {...form.getInputProps('identifier')}
       />
       <TextInput
         label="Password"
-        type={showPassword ? 'text' : 'password'}
+        type="password"
+        fieldSize="lg"
+        revealToggle="text"
         autoComplete="current-password"
-        prefix={<LockKeyhole aria-hidden="true" />}
         maxLength={LOGIN_LIMITS.password}
         required
+        labelAddon={
+          <Link to={ROUTES.FORGOT_PASSWORD} className={styles.labelLink}>
+            Forgot password?
+          </Link>
+        }
         {...form.getInputProps('password')}
       />
       <div className={styles.options}>
@@ -84,13 +88,6 @@ export function LoginForm({ onLogin }: LoginFormProps) {
           checked={rememberMe.value}
           onChange={(event) => {
             rememberMe.onChange(event.target.checked);
-          }}
-        />
-        <Checkbox
-          label="Show password"
-          checked={showPassword}
-          onChange={(event) => {
-            setShowPassword(event.target.checked);
           }}
         />
       </div>
@@ -110,18 +107,19 @@ export function LoginForm({ onLogin }: LoginFormProps) {
         </Alert>
       )}
 
+      <p className={styles.inline}>
+        Or <Link to={FREE_QUIZ_ENTRY}>play the free quiz</Link> without signing in
+      </p>
+
       <Button
         type="submit"
         size="lg"
         fullWidth
+        className={styles.submit}
         loading={form.isSubmitting}
-        leadingIcon={<LogIn aria-hidden="true" />}
       >
-        {form.isSubmitting ? 'Signing in…' : 'Sign in'}
+        {form.isSubmitting ? 'Signing in…' : 'Sign In'}
       </Button>
-      <p className={styles.forgot}>
-        <Link to={ROUTES.FORGOT_PASSWORD}>Forgot your password?</Link>
-      </p>
     </form>
   );
 }
