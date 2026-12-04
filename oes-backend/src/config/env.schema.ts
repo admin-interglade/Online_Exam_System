@@ -271,6 +271,18 @@ export const envSchema = z
     SCHOOLS_LOGO_MAX_BYTES: int(1_048_576, 10_240, 5_242_880),
     SCHOOLS_EXPORT_MAX_ROWS: int(10_000, 1, 50_000),
 
+    // Bulk student registration (ADR 0013): file size and data-row limits, how long a validated
+    // upload waits for confirmation, and how long original files are kept.
+    BULK_UPLOAD_MAX_BYTES: int(5_242_880, 10_240, 20_971_520),
+    BULK_UPLOAD_MAX_ROWS: int(5_000, 1, 20_000),
+    BULK_UPLOAD_CONFIRM_WITHIN_HOURS: int(72, 1, 720),
+    BULK_UPLOAD_RETENTION_DAYS: int(90, 1, 3_650),
+
+    // Background jobs (bulk student uploads, report exports). Each API instance polls the job
+    // tables; set JOBS_ENABLED=false on instances that must only serve HTTP.
+    JOBS_ENABLED: flag(true),
+    JOBS_POLL_INTERVAL_MS: int(2_000, 200, 60_000),
+
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   })

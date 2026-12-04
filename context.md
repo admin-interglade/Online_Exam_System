@@ -68,6 +68,40 @@ the URL). Bulk uploads and system alerts do not exist yet and show "Not availabl
 drill-down listing pages other than schools are not built, so those `drill-down.ts` paths are
 `null`.
 
+**School Admin dashboard (2026-12-04).** Backend module `school-admin-dashboard`:
+`GET /api/v1/school-admin/dashboard/{overview,students,payments,exams,performance,top-performers,ranking}`
+(permission `school-admin-dashboard:view`, School Admins only; ADR 0012 proposed,
+`oes-backend/docs/school-admin-dashboard-api.md`). The school comes only from the session
+(`tenant.schoolId`); every query filters by organization and school, a `schoolId` parameter is a
+400, and the ranking returns only the caller's rank plus organization-wide aggregates. Default
+period: last 365 days. Calculation rules marked "to confirm" in the API doc need business
+sign-off. Frontend: `/app/school-admin` renders `features/dashboards/school-admin/` (filters in
+the URL, one query per widget, manual refresh). Bulk uploads show "Not available yet" (no table);
+School Admin drill-down pages do not exist, so `school-admin/drill-down.ts` paths are `null`.
+
+**School results and reports (2026-12-04).** Backend module `school-results`
+(`/api/v1/school-admin/results`: `/`, `/options`, `/qualified-students`, `/section-performance`,
+`/exports`, `/exports/:id`, `/exports/:id/download`; needs `results:read` + `reports:read` and a
+school scope; ADR 0014 proposed, `oes-backend/docs/school-results-api.md`). The school comes only
+from the session. Unpublished results show PENDING without marks. The overall average is hidden
+when fewer than 5 results come from other schools. XLSX/PDF exports are background jobs (table
+`school_report_exports`, row limits, 3 attempts, files expire after 24 h). Rules marked "to
+confirm" need sign-off. Frontend: `/app/school/results` renders `features/school-results/`
+(sidebar "Results and reports"; filters and section in the URL; the export list polls while a job runs).
+
+**School student registration and bulk uploads (2026-12-04).** Backend modules
+`school-students` (`/api/v1/school-admin/students`: options, category preview, list, register,
+detail, correct, deactivate/reactivate, re-send activation; plus the student's own
+`/api/v1/student/guardian-consent`) and `school-bulk-uploads` (`/api/v1/school-admin/bulk-uploads`:
+options, template, history, upload + preview, rows, commit, cancel, reports). ADR 0013 proposed;
+`oes-backend/docs/school-students-api.md` and `school-bulk-uploads-api.md`. The school comes only
+from the session. Single and bulk registration share `studentFieldsSchema`; students start
+`PENDING_PAYMENT` and activate through `account_invitations` (the accept endpoint now also takes
+`PENDING_PAYMENT`); under-18s give guardian consent at first sign-in. Bulk uploads validate into a
+preview, are confirmed, then registered row by row by a background job. Modules declare jobs via
+`AppModule.jobs`; `server.ts` runs them with `PollingWorker` when `JOBS_ENABLED`. Migrations
+`202612040001`–`0002`. Rules marked "to confirm" need sign-off.
+
 **School management (2026-12-03).** Backend module `school-management` (no tables of its own):
 `/api/v1/schools` list/export/options/code-suggestion/code-availability/logos/create/read/
 update/deactivate/activate and `/{id}/admins` (+ `/{userId}/invitation` re-send), plus public

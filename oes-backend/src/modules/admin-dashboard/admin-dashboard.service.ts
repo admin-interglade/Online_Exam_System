@@ -72,6 +72,42 @@ function sumAmounts(
     .map(([currency, amount]) => ({ currency, amount }));
 }
 
+/**
+ * Payment rows (one per status and currency) → every schema status (zeros included) and the
+ * PAID / PENDING / UNSUCCESSFUL / REFUNDED groups, with exact per-currency amounts. Shared with
+ * the School Admin dashboard so both apply the same grouping.
+ */
+export function summarizePayments(
+  rows: readonly { status: string; currency: string; count: string | number; amount: string }[],
+): Pick<PaymentsSummaryDto, 'total' | 'byStatus' | 'byGroup'> {
+  const statuses = [
+    ...new Set([...Object.keys(PAYMENT_STATUS_GROUPS), ...rows.map((r) => r.status)]),
+  ];
+  const byStatus = statuses.map((status) => {
+    const matching = rows.filter((row) => row.status === status);
+    return {
+      status,
+      // A status added later without a mapping is shown as pending rather than dropped.
+      group: PAYMENT_STATUS_GROUPS[status] ?? ('PENDING' as const),
+      count: matching.reduce((sum, row) => sum + toCount(row.count), 0),
+      amounts: sumAmounts(matching),
+    };
+  });
+  return {
+    total: byStatus.reduce((sum, entry) => sum + entry.count, 0),
+    byStatus,
+    byGroup: PAYMENT_GROUPS.map((group) => {
+      const members = byStatus.filter((entry) => entry.group === group);
+      return {
+        group,
+        statuses: members.map((entry) => entry.status),
+        count: members.reduce((sum, entry) => sum + entry.count, 0),
+        amounts: sumAmounts(members.flatMap((entry) => entry.amounts)),
+      };
+    }),
+  };
+}
+
 function eachDay(period: ReportingPeriod): string[] {
   const days: string[] = [];
   for (
@@ -235,36 +271,7 @@ export class AdminDashboardService {
     const { timeZone } = this.deps;
     const range = resolvePeriod(query, now, timeZone);
     const rows = await this.repository().paymentsByStatus(tenant, range, timeZone);
-
-    const statuses = [
-      ...new Set([...Object.keys(PAYMENT_STATUS_GROUPS), ...rows.map((r) => r.status)]),
-    ];
-    const byStatus = statuses.map((status) => {
-      const matching = rows.filter((row) => row.status === status);
-      return {
-        status,
-        // A status added later without a mapping is shown as pending rather than dropped.
-        group: PAYMENT_STATUS_GROUPS[status] ?? ('PENDING' as const),
-        count: matching.reduce((sum, row) => sum + toCount(row.count), 0),
-        amounts: sumAmounts(matching),
-      };
-    });
-    return {
-      generatedAt: now.toISOString(),
-      timeZone,
-      range,
-      total: byStatus.reduce((sum, entry) => sum + entry.count, 0),
-      byStatus,
-      byGroup: PAYMENT_GROUPS.map((group) => {
-        const members = byStatus.filter((entry) => entry.group === group);
-        return {
-          group,
-          statuses: members.map((entry) => entry.status),
-          count: members.reduce((sum, entry) => sum + entry.count, 0),
-          amounts: sumAmounts(members.flatMap((entry) => entry.amounts)),
-        };
-      }),
-    };
+    return { generatedAt: now.toISOString(), timeZone, range, ...summarizePayments(rows) };
   }
 
   async exams(principal: Principal, query: ExamsSummaryQuery): Promise<ExamsSummaryDto> {

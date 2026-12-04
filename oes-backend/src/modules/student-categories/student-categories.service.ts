@@ -85,6 +85,38 @@ export class StudentCategoriesService {
     };
   }
 
+  /**
+   * A resolver for many students (bulk upload previews): the organization's active categories
+   * are read once and matched in memory with exactly the rules of `resolve`.
+   */
+  async matcher(
+    db: DbExecutor,
+    organizationId: string,
+  ): Promise<(age: number, grade: number) => CategoryResolution> {
+    const categories = await new StudentCategoriesRepository(db).listActiveRanges(organizationId);
+    return (age, grade) => {
+      const matches = categories.filter(
+        (category) =>
+          category.min_age <= age &&
+          category.max_age >= age &&
+          category.min_grade <= grade &&
+          category.max_grade >= grade,
+      );
+      const picked = pickCategory(matches);
+      if (picked.kind === 'matched') {
+        const { id, name } = picked.category;
+        return {
+          status: 'ASSIGNED',
+          category: { id, name, appliesTo: describeCategory(picked.category) },
+        };
+      }
+      return {
+        status: 'PENDING_REVIEW',
+        reason: picked.kind === 'none' ? 'NO_MATCHING_CATEGORY' : 'MULTIPLE_MATCHING_CATEGORIES',
+      };
+    };
+  }
+
   /** Active categories as published on the public website (no internal fields). */
   async listPublic(db: DbExecutor, organizationId: string): Promise<PublicCategory[]> {
     const rows = await new StudentCategoriesRepository(db).listActive(organizationId);

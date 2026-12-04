@@ -1,5 +1,6 @@
 import type { AppDependencies } from '../app.js';
 import type { ApiRouter } from '../common/http/api-router.js';
+import type { BackgroundJob } from '../common/jobs/polling-worker.js';
 
 /**
  * A feature module's public surface. A module is registered by adding it to `appModules`
@@ -12,4 +13,9 @@ export interface AppModule {
   readonly prefix: `/${string}`;
   /** Declares the module's routes on a router already mounted at its prefix. */
   readonly routes: (api: ApiRouter, deps: AppDependencies) => void;
+  /**
+   * Background jobs the module processes (optional). `server.ts` polls them when
+   * `JOBS_ENABLED` is true; tests call `runOnce()` themselves.
+   */
+  readonly jobs?: (deps: AppDependencies) => readonly BackgroundJob[];
 }

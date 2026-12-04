@@ -74,12 +74,29 @@ export const requireVerifiedContacts: RequestHandler = async (request, _response
   }).assertContactVerified(principal.userId);
   next();
 };
+export { AccountInvitationsRepository } from './account-invitations.repository.js';
+export type { InvitationStoredStatus } from './auth.tables.js';
 export {
+  generateResetToken as generateInvitationToken,
+  hashResetToken as hashInvitationToken,
+  RESET_TOKEN_PATTERN as INVITATION_TOKEN_PATTERN,
+} from './password-reset-secrets.js';
+export {
+  ACCOUNT_STATUSES,
+  type AccountStatus,
   AGE_RANGE,
+  calculateAge,
   checkDateOfBirth,
   DATE_OF_BIRTH_MESSAGES,
+  type DateOfBirthIssue,
+  FIELD_LIMITS,
+  type Gender,
+  GENDER_LABELS,
+  GENDERS,
   GRADES,
   isValidMobile,
+  MAX_GRADE,
+  MIN_GRADE,
   normalizeMobile,
   todayInTimeZone,
 } from './registration.rules.js';

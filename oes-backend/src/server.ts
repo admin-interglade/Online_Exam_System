@@ -1,12 +1,14 @@
 import closeWithGrace from 'close-with-grace';
 
 import { buildApp } from './app.js';
+import { PollingWorker } from './common/jobs/polling-worker.js';
 import { ScryptPasswordHasher } from './common/security/password.js';
 import { ConfigValidationError, loadConfig } from './config/index.js';
 import { StaticFeatureFlagProvider } from './config/settings.js';
 import { createDatabase } from './database/client.js';
 import { createIntegrations } from './integrations/index.js';
 import { DbSessionResolver } from './modules/auth/index.js';
+import { appModules } from './modules/index.js';
 import { DbTenantSettingsProvider } from './modules/system-settings/index.js';
 import { AuditService, LogAuditSink } from './observability/audit/audit-service.js';
 import { DatabaseAuditSink } from './observability/audit/database-audit-sink.js';
@@ -53,6 +55,21 @@ async function main(): Promise<void> {
     metrics: new NoopMetricsRecorder(),
     health,
   });
+  // Background jobs stop (finishing the job in hand) before the database pool closes.
+  const workers = config.jobs.enabled
+    ? appModules.flatMap((module) =>
+        (module.jobs?.(app.deps) ?? []).map(
+          (job) =>
+            new PollingWorker(job, {
+              intervalMs: config.jobs.pollIntervalMs,
+              logger: logger.child({ component: 'jobs', job: job.name }),
+            }),
+        ),
+      )
+    : [];
+  app.onClose(async () => {
+    await Promise.all(workers.map((worker) => worker.stop()));
+  });
   app.onClose(() => database.close());
 
   closeWithGrace({ delay: config.server.shutdownGraceMs, logger }, async ({ signal, err }) => {
@@ -62,6 +79,7 @@ async function main(): Promise<void> {
   });
 
   await app.listen({ host: config.server.host, port: config.server.port });
+  for (const worker of workers) worker.start();
   logger.info(
     {
       port: config.server.port,

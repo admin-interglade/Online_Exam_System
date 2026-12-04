@@ -3,12 +3,16 @@ import { authModule } from './auth/index.js';
 import { contactRequestsAdminModule, contactRequestsModule } from './contact-requests/index.js';
 import type { AppModule } from './module.types.js';
 import { publicSiteModule } from './public-site/index.js';
+import { schoolAdminDashboardModule } from './school-admin-dashboard/index.js';
+import { schoolAdminManagementModule } from './school-admin-management/index.js';
+import { bulkUploadsModule } from './school-bulk-uploads/index.js';
+import { schoolManagementModule } from './school-management/index.js';
+import { schoolResultsModule } from './school-results/index.js';
+import { guardianConsentModule, schoolStudentsModule } from './school-students/index.js';
 import { studentDashboardModule } from './student-dashboard/index.js';
+import { ownChangeRequestsModule, studentManagementModule } from './student-management/index.js';
 import { studentNotificationsModule } from './student-notifications/index.js';
 import { studentProfileModule } from './student-profile/index.js';
-import { schoolAdminManagementModule } from './school-admin-management/index.js';
-import { schoolManagementModule } from './school-management/index.js';
-import { ownChangeRequestsModule, studentManagementModule } from './student-management/index.js';
 import {
   configurationModule,
   maintenanceModule,
@@ -31,10 +35,15 @@ export const appModules: readonly AppModule[] = [
   studentProfileModule,
   studentNotificationsModule,
   adminDashboardModule,
+  schoolAdminDashboardModule,
+  schoolResultsModule,
   schoolManagementModule,
   schoolAdminManagementModule,
   studentManagementModule,
   ownChangeRequestsModule,
+  schoolStudentsModule,
+  guardianConsentModule,
+  bulkUploadsModule,
   configurationModule,
   maintenanceModule,
 ];

@@ -16,4 +16,7 @@ editing an accepted one; mark the old one "Superseded by NNNN".
 | [0009](0009-school-admin-management.md)               | School Admin management: derived access, reset via the normal flow | Accepted |
 | [0010](0010-student-management.md)                    | Student management: corrections, merge, change requests            | Accepted |
 | [0011](0011-configuration-service.md)                 | Configuration service: typed catalog, atomic updates, history      | Accepted                  |
+| [0012](0012-school-admin-dashboard.md)                | School Admin dashboard: school from session, aggregate-only rank   | Proposed                  |
+| [0013](0013-school-student-registration-and-bulk-uploads.md)  | School student registration and bulk uploads: shared rules, jobs   | Proposed                  |
+| [0014](0014-school-results-and-reports.md)            | School results: result of record, guarded comparison, async exports | Proposed                 |
 | [0007](0007-access-and-refresh-tokens.md)             | Opaque access + refresh tokens on the server-side session       | Proposed                  |

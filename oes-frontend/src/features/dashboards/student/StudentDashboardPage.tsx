@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
+import { GuardianConsentPrompt } from '@/features/guardian-consent/GuardianConsentPrompt';
 import { useRefreshStudentDashboard, useStudentDashboard } from '@/hooks/use-student-dashboard';
 import { useAppSelector } from '@/store/hooks';
 import { selectCurrentUser } from '@/store/slices/auth-slice';
@@ -67,6 +68,7 @@ export function StudentDashboardPage() {
   return (
     <>
       {header}
+      <GuardianConsentPrompt />
       <div className={styles.grid}>
         <RegistrationCard registration={data.registration} payment={data.payment} />
         <LevelCard level={data.level} />

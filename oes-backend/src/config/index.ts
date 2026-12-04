@@ -140,6 +140,20 @@ export interface AppConfig {
     readonly logoMaxBytes: number;
     readonly exportMaxRows: number;
   };
+  readonly bulkUploads: {
+    readonly maxBytes: number;
+    /** Data rows per file, the header excluded. */
+    readonly maxRows: number;
+    /** A validated upload not confirmed within this expires. */
+    readonly confirmWithinHours: number;
+    /** Original files are deleted this long after upload; results stay. */
+    readonly retentionDays: number;
+  };
+  readonly jobs: {
+    /** Whether this process polls the background job tables. */
+    readonly enabled: boolean;
+    readonly pollIntervalMs: number;
+  };
 }
 
 /** Thrown when the environment is invalid. Lists variable names only, never their values. */
@@ -330,6 +344,16 @@ export function loadConfig(
     schools: {
       logoMaxBytes: env.SCHOOLS_LOGO_MAX_BYTES,
       exportMaxRows: env.SCHOOLS_EXPORT_MAX_ROWS,
+    },
+    bulkUploads: {
+      maxBytes: env.BULK_UPLOAD_MAX_BYTES,
+      maxRows: env.BULK_UPLOAD_MAX_ROWS,
+      confirmWithinHours: env.BULK_UPLOAD_CONFIRM_WITHIN_HOURS,
+      retentionDays: env.BULK_UPLOAD_RETENTION_DAYS,
+    },
+    jobs: {
+      enabled: env.JOBS_ENABLED,
+      pollIntervalMs: env.JOBS_POLL_INTERVAL_MS,
     },
   };
 }

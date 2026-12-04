@@ -476,22 +476,9 @@ export class StudentManagementService {
 
   async deactivate(principal: Principal, id: string, reason: string) {
     const organizationId = organizationOf(principal);
-    const outcome = await withTransaction(this.deps.db, async (trx) => {
-      const repository = new StudentManagementRepository(trx);
-      await repository.lock(organizationId, [id]);
-      const current = await this.row(trx, organizationId, id);
-      const status = studentStatus(current);
-      if (status === 'MERGED') throw new AppError('STUDENT_MERGED');
-      if (status === 'DEACTIVATED') return { changed: false, revoked: 0 };
-      await repository.deactivate(id, {
-        by: principal.userId,
-        reason,
-        previous: status,
-        at: new Date(),
-      });
-      const revoked = await new DbSessionStore(trx).revokeAllForUser(id, 'ADMIN');
-      return { changed: true, revoked };
-    });
+    const outcome = await withTransaction(this.deps.db, (trx) =>
+      this.deactivateIn(trx, { organizationId, actorId: principal.userId, id, reason }),
+    );
     if (outcome.changed) {
       await this.deps.audit.record({
         action: 'students.account.deactivated',
@@ -508,19 +495,37 @@ export class StudentManagementService {
     };
   }
 
+  /**
+   * Deactivates inside the caller's transaction (records who, when, why and the status to
+   * restore, and ends the student's sessions). The caller audits. Payments, attempts, results
+   * and history are kept.
+   */
+  async deactivateIn(
+    trx: DbExecutor,
+    input: { organizationId: string; actorId: string; id: string; reason: string },
+  ): Promise<{ changed: boolean; revoked: number }> {
+    const repository = new StudentManagementRepository(trx);
+    await repository.lock(input.organizationId, [input.id]);
+    const current = await this.row(trx, input.organizationId, input.id);
+    const status = studentStatus(current);
+    if (status === 'MERGED') throw new AppError('STUDENT_MERGED');
+    if (status === 'DEACTIVATED') return { changed: false, revoked: 0 };
+    await repository.deactivate(input.id, {
+      by: input.actorId,
+      reason: input.reason,
+      previous: status,
+      at: new Date(),
+    });
+    const revoked = await new DbSessionStore(trx).revokeAllForUser(input.id, 'ADMIN');
+    return { changed: true, revoked };
+  }
+
   /** Restores the status the account had before it was deactivated. */
   async reactivate(principal: Principal, id: string, reason: string) {
     const organizationId = organizationOf(principal);
-    const changed = await withTransaction(this.deps.db, async (trx) => {
-      const repository = new StudentManagementRepository(trx);
-      await repository.lock(organizationId, [id]);
-      const current = await this.row(trx, organizationId, id);
-      const status = studentStatus(current);
-      if (status === 'MERGED') throw new AppError('STUDENT_MERGED');
-      if (status !== 'DEACTIVATED') return false;
-      await repository.reactivate(id, current.status_before_deactivation ?? 'ACTIVE');
-      return true;
-    });
+    const changed = await withTransaction(this.deps.db, (trx) =>
+      this.reactivateIn(trx, { organizationId, id }),
+    );
     if (changed) {
       await this.deps.audit.record({
         action: 'students.account.reactivated',
@@ -531,6 +536,21 @@ export class StudentManagementService {
       });
     }
     return { student: await this.get(principal, id), changed, sessionsRevoked: 0 };
+  }
+
+  /** Reactivation inside the caller's transaction; the caller audits. */
+  async reactivateIn(
+    trx: DbExecutor,
+    input: { organizationId: string; id: string },
+  ): Promise<boolean> {
+    const repository = new StudentManagementRepository(trx);
+    await repository.lock(input.organizationId, [input.id]);
+    const current = await this.row(trx, input.organizationId, input.id);
+    const status = studentStatus(current);
+    if (status === 'MERGED') throw new AppError('STUDENT_MERGED');
+    if (status !== 'DEACTIVATED') return false;
+    await repository.reactivate(input.id, current.status_before_deactivation ?? 'ACTIVE');
+    return true;
   }
 
   async row(db: DbExecutor, organizationId: string, id: string): Promise<StudentRow> {

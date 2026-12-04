@@ -19,3 +19,9 @@ export const ownChangeRequestsModule: AppModule = {
   prefix: '/student/profile-change-requests',
   routes: ownChangeRequestsController,
 };
+
+/**
+ * Correction, deactivation and reactivation primitives (transaction-scoped), reused by the
+ * School Admin's student management (ADR 0013) after it has checked school ownership.
+ */
+export { type AppliedChange, StudentManagementService } from './student-management.service.js';

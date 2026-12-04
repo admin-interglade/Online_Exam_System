@@ -13,5 +13,7 @@ export {
   type Eligibility,
   evaluateExamEligibility,
   examWindow,
+  qualificationFromOutcome,
+  type QualificationStatus,
   type StartBlockedReason,
 } from './dashboard.rules.js';

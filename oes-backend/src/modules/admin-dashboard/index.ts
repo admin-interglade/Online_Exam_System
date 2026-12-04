@@ -9,4 +9,17 @@ export const adminDashboardModule: AppModule = {
   routes: adminDashboardController,
 };
 
-export { PAYMENT_STATUS_GROUPS } from './admin-dashboard.service.js';
+export { PAYMENT_STATUS_GROUPS, summarizePayments } from './admin-dashboard.service.js';
+// Shared with the School Admin dashboard so both count days, weeks and payment groups alike.
+export {
+  PAYMENT_GROUPS,
+  type PaymentGroup,
+  reportingPeriodSchema,
+} from './admin-dashboard.schemas.js';
+export {
+  currentPeriods,
+  daysInPeriod,
+  MAX_PERIOD_DAYS,
+  type ReportingPeriod,
+  resolvePeriod,
+} from './reporting-period.js';

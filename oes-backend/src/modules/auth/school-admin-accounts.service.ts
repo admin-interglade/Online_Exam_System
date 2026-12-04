@@ -61,6 +61,9 @@ export type InvitationColumns = Pick<
   | 'invitation_accepted_at'
 >;
 
+/** Account statuses whose invitation can still be accepted (not disabled or suspended). */
+const ACCEPTING_STATUSES: ReadonlySet<string> = new Set(['ACTIVE', 'PENDING_PAYMENT']);
+
 const plural = (count: number, unit: string) => `${String(count)} ${unit}${count === 1 ? '' : 's'}`;
 
 /**
@@ -208,7 +211,10 @@ export class SchoolAdminAccountsService {
     return this.one(school, userId);
   }
 
-  /** PUBLIC: sets the password with an invitation token. One generic error for every failure. */
+  /**
+   * PUBLIC: sets the password with an invitation token (admin invitations and student activation
+   * links alike). One generic error for every failure.
+   */
   async accept(body: AcceptInvitationBody): Promise<void> {
     const now = this.now();
     if (!RESET_TOKEN_PATTERN.test(body.token)) {
@@ -230,7 +236,9 @@ export class SchoolAdminAccountsService {
       if (invitation.expires_at <= now) {
         return { kind: 'invalid', reason: 'EXPIRED', userId: invitation.user_id };
       }
-      if (invitation.account_status !== 'ACTIVE') {
+      // Students registered by their school (ADR 0013) activate while their registration fee is
+      // still unpaid, exactly like self-registered students sign in before paying it.
+      if (!ACCEPTING_STATUSES.has(invitation.account_status)) {
         return { kind: 'invalid', reason: 'ACCOUNT_INACTIVE', userId: invitation.user_id };
       }
       const issues = checkPassword(body.newPassword, invitation);

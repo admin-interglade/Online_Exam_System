@@ -24,6 +24,19 @@ export class StudentCategoriesRepository {
       .execute();
   }
 
+  /** Every active category with its ranges and priority (to match many students at once). */
+  listActiveRanges(organizationId: string) {
+    return this.db
+      .selectFrom('student_categories')
+      .select(['id', 'name', 'priority', 'min_age', 'max_age', 'min_grade', 'max_grade'])
+      .where('organization_id', '=', organizationId)
+      .where('is_active', '=', true)
+      .orderBy('priority')
+      .orderBy('id')
+      .limit(MAX_CATEGORIES)
+      .execute();
+  }
+
   /** Active categories with their public age/grade ranges, youngest first. */
   listActive(organizationId: string) {
     return this.db

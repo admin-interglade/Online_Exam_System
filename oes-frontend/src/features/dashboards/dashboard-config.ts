@@ -23,7 +23,7 @@ export const DASHBOARDS: Readonly<Record<Role, DashboardDefinition>> = {
     path: '/app/school-admin',
     permission: 'school-admin-dashboard:view',
     title: 'School admin dashboard',
-    description: "Your school's students, registrations and results will appear here.",
+    description: "Your school's students, payments, exams, results and ranking.",
   },
   [ROLES.PORTAL_ADMIN]: {
     path: '/app/portal-admin',

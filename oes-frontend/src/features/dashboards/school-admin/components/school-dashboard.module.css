@@ -1,0 +1,127 @@
+/* School Admin dashboard: filters and widget internals not covered by the shared dashboard CSS. */
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.updatedAt {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* --- filters --------------------------------------------------------------------------- */
+
+.filterCard {
+  margin-bottom: var(--space-6);
+}
+
+.filterGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.period {
+  grid-column: 1 / -1;
+}
+
+.filterFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.muted {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.appliedFilters {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* --- tables ---------------------------------------------------------------------------- */
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rank {
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- rate meter ------------------------------------------------------------------------ */
+
+.rate {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.meter {
+  position: relative;
+  width: var(--space-16);
+  height: var(--space-2);
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-active);
+}
+
+.meterFill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--fill);
+  border-radius: inherit;
+  background: var(--color-primary);
+}
+
+/* --- ranking --------------------------------------------------------------------------- */
+
+.rankFigure {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.rankValue {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-text);
+}
+
+@media (max-width: 1023px) {
+  .filterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 639px) {
+  .filterGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .meter {
+    display: none;
+  }
+}
