@@ -295,7 +295,8 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
           parent_guardian_name: 'Guardian',
           address: 'Test address',
           category_id: options.categoryId ?? null,
-          category_status: 'ASSIGNED',
+          category_status: options.categoryId ? 'ASSIGNED' : 'PENDING_REVIEW',
+          category_review_reason: options.categoryId ? null : 'NO_MATCHING_CATEGORY',
         })
         .execute();
     }
@@ -341,7 +342,12 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
     return row.id;
   }
 
-  async function register(organizationId: string, schoolId: string, examId: string, studentId: string) {
+  async function register(
+    organizationId: string,
+    schoolId: string,
+    examId: string,
+    studentId: string,
+  ) {
     const { rows } = await sql<{ id: string }>`
       insert into exam_registrations
         (organization_id, school_id, exam_id, student_id, status, confirmed_at)
@@ -417,7 +423,12 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
   ) {
     const studentId =
       existingStudentId ??
-      (await createUser(ROLES.STUDENT, organizationId, { schoolId, categoryId: id('cat') })).userId;
+      (
+        await createUser(ROLES.STUDENT, organizationId, {
+          schoolId,
+          categoryId: organizationId === orgB ? id('catB') : id('cat'),
+        })
+      ).userId;
     const registrationId = await register(organizationId, schoolId, examId, studentId);
     let number = 0;
     for (const spec of attempts) {
@@ -633,7 +644,7 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
       },
     });
     app = built.app;
-    auditEvents = built.auditSink.events as typeof auditEvents;
+    auditEvents = built.auditSink.events;
     const first = schoolPerformanceModule.jobs?.(app.deps)[0];
     if (!first) throw new Error('school-performance registers no job');
     job = first;
@@ -665,9 +676,7 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
     expect((await get('orgAdminA', '/rankings?metric=POPULARITY')).statusCode).toBe(400);
     expect(await fieldOf('orgAdminA', `/rankings?examId=${id('eB')}`)).toBe('examId');
     expect(await fieldOf('orgAdminA', `/rankings?categoryId=${id('catB')}`)).toBe('categoryId');
-    expect(await fieldOf('orgAdminA', `/rankings?examLevelId=${id('levelB')}`)).toBe(
-      'examLevelId',
-    );
+    expect(await fieldOf('orgAdminA', `/rankings?examLevelId=${id('levelB')}`)).toBe('examLevelId');
     expect(await fieldOf('orgAdminA', `/rankings?schoolId=${id('b1')}`)).toBe('schoolId');
     expect(
       await fieldOf('orgAdminA', `/rankings?examId=${id('e2')}&examLevelId=${id('level1')}`),
@@ -770,7 +779,9 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
   // --- heatmap -------------------------------------------------------------------------------
 
   it('builds the section heatmap of one exam; no data is null, never 0', async () => {
-    const heatmap = data<Heatmap>(await get('orgAdminA', `/section-performance?examId=${id('e1')}`));
+    const heatmap = data<Heatmap>(
+      await get('orgAdminA', `/section-performance?examId=${id('e1')}`),
+    );
     expect(heatmap.sections).toEqual(['Algebra', 'Geometry']);
     const cells = (line: Line | undefined) =>
       line?.cells.map((cell) => [cell.section, cell.average, cell.students]);
@@ -808,7 +819,10 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
     expect((await get('orgAdminA', '/section-performance')).statusCode).toBe(400);
     expect(await fieldOf('orgAdminA', `/section-performance?examId=${id('eB')}`)).toBe('examId');
     expect(
-      await fieldOf('orgAdminA', `/section-performance?examId=${id('e1')}&categoryId=${id('catK')}`),
+      await fieldOf(
+        'orgAdminA',
+        `/section-performance?examId=${id('e1')}&categoryId=${id('catK')}`,
+      ),
     ).toBe('examId');
     expect(
       await fieldOf('orgAdminA', `/section-performance?examId=${id('e1')}&schoolIds=${id('b1')}`),
@@ -882,7 +896,9 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
     expect(detail.sections).toBeNull();
     expect(detail.sectionsUnavailableReason).toBe('SELECT_ONE_EXAM');
 
-    const withExam = data<Detail>(await get('orgAdminA', `/schools/${id('a1')}?examId=${id('e1')}`));
+    const withExam = data<Detail>(
+      await get('orgAdminA', `/schools/${id('a1')}?examId=${id('e1')}`),
+    );
     expect(withExam.sections?.names).toEqual(['Algebra', 'Geometry']);
     expect(withExam.sections?.school.whole.average).toBe(72);
 
@@ -922,9 +938,9 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
     );
     // Downloads are the organization's own.
     expect((await download('orgAdminB', created.id)).status).toBe(404);
-    expect(auditEvents.some((event) => event.action === 'school-performance.export.downloaded')).toBe(
-      true,
-    );
+    expect(
+      auditEvents.some((event) => event.action === 'school-performance.export.downloaded'),
+    ).toBe(true);
   });
 
   it('exports a comparison and the heatmap to CSV, blank cells for no data', async () => {
@@ -1047,7 +1063,8 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
     );
     for (const message of sent) {
       expect(message.text).toContain(`/app/school/shared-reports/${share.id}`);
-      expect(message.text).not.toContain('72');
+      // A link only: no figures (percentages) in the email.
+      expect(message.text.replace(/https?:\/\/\S+/g, '')).not.toContain('%');
     }
 
     const again = data<{ share: Share; replayed: boolean }>(
@@ -1079,9 +1096,7 @@ describe.skipIf(!url)('School Performance Comparison API (PostgreSQL)', () => {
       (await post('orgAdminA', '/shares', { schoolId: id('a1'), requestId: randomUUID(), x: 1 }))
         .statusCode,
     ).toBe(400);
-    expect(
-      (await get('orgAdminB', `/shares/${id('share')}`)).statusCode,
-    ).toBe(404);
+    expect((await get('orgAdminB', `/shares/${id('share')}`)).statusCode).toBe(404);
   });
 
   it("shows a shared report to its school's admins only and records the view", async () => {
