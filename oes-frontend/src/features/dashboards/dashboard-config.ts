@@ -35,6 +35,6 @@ export const DASHBOARDS: Readonly<Record<Role, DashboardDefinition>> = {
     path: '/app/organization-admin',
     permission: 'organization-admin-dashboard:view',
     title: 'Organization admin dashboard',
-    description: 'Organization-wide reports and administration will appear here.',
+    description: 'Schools, students, exams and results across your organization.',
   },
 };

@@ -50,10 +50,14 @@ export const ERROR_CODES = {
   CHANGE_REQUEST_PENDING: 'CHANGE_REQUEST_PENDING',
   // School student registration and bulk uploads (ADR 0013)
   STUDENT_CONTACT_LOCKED: 'STUDENT_CONTACT_LOCKED',
+  LAST_ORGANIZATION_ADMIN: 'LAST_ORGANIZATION_ADMIN',
   ACTIVATION_ALREADY_COMPLETED: 'ACTIVATION_ALREADY_COMPLETED',
   ACTIVATION_RESEND_COOLDOWN: 'ACTIVATION_RESEND_COOLDOWN',
   BULK_UPLOAD_INVALID_FILE: 'BULK_UPLOAD_INVALID_FILE',
   BULK_UPLOAD_STATE: 'BULK_UPLOAD_STATE',
+  // Financial report exports (ADR 0018)
+  EXPORT_NOT_READY: 'EXPORT_NOT_READY',
+  EXPORT_EXPIRED: 'EXPORT_EXPIRED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -99,10 +103,13 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   CHANGE_REQUEST_DECIDED: 409,
   CHANGE_REQUEST_PENDING: 409,
   STUDENT_CONTACT_LOCKED: 409,
+  LAST_ORGANIZATION_ADMIN: 409,
   ACTIVATION_ALREADY_COMPLETED: 409,
   ACTIVATION_RESEND_COOLDOWN: 429,
   BULK_UPLOAD_INVALID_FILE: 422,
   BULK_UPLOAD_STATE: 409,
+  EXPORT_NOT_READY: 409,
+  EXPORT_EXPIRED: 410,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -151,6 +158,8 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   STUDENT_MERGED: 'This account was merged into another one and can no longer be changed.',
   CHANGE_REQUEST_DECIDED: 'This request has already been decided.',
   CHANGE_REQUEST_PENDING: 'A change request is already waiting for review.',
+  LAST_ORGANIZATION_ADMIN:
+    'The organization must keep at least one Organization Admin who can sign in.',
   STUDENT_CONTACT_LOCKED:
     'The email address and mobile number can be corrected only until the student activates the account.',
   ACTIVATION_ALREADY_COMPLETED: 'This student has already activated the account.',
@@ -158,6 +167,8 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
     'Activation instructions were sent a moment ago. Please wait before sending them again.',
   BULK_UPLOAD_INVALID_FILE: 'The file cannot be read as a student registration file.',
   BULK_UPLOAD_STATE: 'This upload cannot do that in its current state.',
+  EXPORT_NOT_READY: 'This report is not ready to download.',
+  EXPORT_EXPIRED: 'This report has expired and its file was deleted. Generate it again.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

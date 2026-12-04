@@ -1,0 +1,173 @@
+/* Organization Admin dashboard: filters and widget internals not covered by the shared CSS. */
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.updatedAt {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+/* --- filters --------------------------------------------------------------------------- */
+
+.filterCard {
+  margin-bottom: var(--space-6);
+}
+
+.filterGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  align-items: end;
+}
+
+.period {
+  grid-column: 1 / -1;
+}
+
+.filterFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.muted {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.appliedFilters,
+.denominator {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--font-size-xs);
+  color: var(--color-text-muted);
+}
+
+/* --- tables ---------------------------------------------------------------------------- */
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.rank {
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- funnel ---------------------------------------------------------------------------- */
+
+.funnel {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.funnelStage {
+  display: grid;
+  grid-template-columns: minmax(7rem, 10rem) 1fr minmax(9rem, auto);
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.funnelLabel {
+  font-weight: var(--font-weight-medium);
+}
+
+.funnelTrack {
+  height: var(--space-6);
+  background: var(--color-surface-hover);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.funnelBar {
+  display: block;
+  width: var(--fill, 0%);
+  height: 100%;
+  background: var(--color-primary);
+  border-radius: var(--radius-sm);
+}
+
+.funnelValue {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- metric switch --------------------------------------------------------------------- */
+
+.switch {
+  display: inline-flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--color-surface-hover);
+  border-radius: var(--radius-md);
+}
+
+.switchButton {
+  padding: var(--space-1) var(--space-3);
+  font: inherit;
+  font-size: var(--font-size-sm);
+  color: var(--color-text);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.switchButton[aria-pressed='true'] {
+  background: var(--color-surface);
+  font-weight: var(--font-weight-semibold);
+  box-shadow: var(--shadow-sm);
+}
+
+.switchButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* --- drill-down ------------------------------------------------------------------------ */
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  font-size: var(--font-size-sm);
+}
+
+@media (width <= 64rem) {
+  .filterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (width <= 40rem) {
+  .filterGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .funnelStage {
+    grid-template-columns: 1fr;
+    gap: var(--space-1);
+  }
+
+  .funnelValue {
+    text-align: left;
+  }
+}

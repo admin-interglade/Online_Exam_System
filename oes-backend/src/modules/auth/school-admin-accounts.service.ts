@@ -385,7 +385,7 @@ export class SchoolAdminAccountsService {
   }
 
   /** End of the cooldown after a successful send; null when there is none. */
-  private resendAvailableAt(status: InvitationStoredStatus, lastSentAt: Date | null): Date | null {
+  resendAvailableAt(status: InvitationStoredStatus, lastSentAt: Date | null): Date | null {
     if (status !== 'SENT' || lastSentAt === null) return null;
     const cooldown = this.deps.config.auth.invitations.resendCooldownSeconds;
     return new Date(lastSentAt.getTime() + cooldown * 1000);

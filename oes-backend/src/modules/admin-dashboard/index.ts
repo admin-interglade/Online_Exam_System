@@ -14,6 +14,7 @@ export { PAYMENT_STATUS_GROUPS, summarizePayments } from './admin-dashboard.serv
 export {
   PAYMENT_GROUPS,
   type PaymentGroup,
+  paymentsSummarySchema,
   reportingPeriodSchema,
 } from './admin-dashboard.schemas.js';
 export {

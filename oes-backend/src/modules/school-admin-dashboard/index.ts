@@ -8,3 +8,14 @@ export const schoolAdminDashboardModule: AppModule = {
   prefix: '/school-admin/dashboard',
   routes: schoolAdminDashboardController,
 };
+
+// Shared with the Organization Admin dashboard so both apply the same period, rate and ranking
+// rules.
+export {
+  DEFAULT_PERIOD_DAYS,
+  defaultPeriod,
+  MIN_RANKING_RESULTS,
+  rate,
+  resolveSchoolPeriod as resolveDashboardPeriod,
+  toPercentage,
+} from './school-admin-dashboard.rules.js';

@@ -102,6 +102,16 @@ preview, are confirmed, then registered row by row by a background job. Modules 
 `AppModule.jobs`; `server.ts` runs them with `PollingWorker` when `JOBS_ENABLED`. Migrations
 `202612040001`–`0002`. Rules marked "to confirm" need sign-off.
 
+**Organization revenue dashboard (2026-12-04).** Backend module `organization-revenue`
+(`/api/v1/organization-admin/revenue/{options,summary,trends,by-school,by-category,by-payment-mode,payment-status,discounts,transactions,reconciliation}`;
+Organization Admins only; ADR 0016 proposed, `oes-backend/docs/organization-revenue-api.md`).
+Built from `payments` and `payment_transactions` only: taxes, discounts/coupons, offline and
+school-sponsored payments, reversals, exam cycles and gateway reconciliation have no data and are
+returned as `available: false` with a reason, never zero. One currency per request; refunds are
+dated by their refund transaction. The transaction list is audited. Formulas marked "to confirm"
+need finance sign-off. Frontend: `/app/organization-admin/revenue` renders
+`features/organization-revenue/` (nav "Revenue"; filters and table state in the URL).
+
 **School management (2026-12-03).** Backend module `school-management` (no tables of its own):
 `/api/v1/schools` list/export/options/code-suggestion/code-availability/logos/create/read/
 update/deactivate/activate and `/{id}/admins` (+ `/{userId}/invitation` re-send), plus public
@@ -422,3 +432,11 @@ Frontend:
 ## Student portal APIs (R18, R8, R9, notifications)
 
 Backend for the student dashboard, profile and notification centre lives in `oes-backend/src/modules/student-dashboard`, `student-profile` and `student-notifications`, matching the contracts in `oes-frontend/docs/api-contracts/`. See `oes-backend/docs/student-portal-api.md` for rules, decisions to confirm and the (still unmeasured) performance target. Notifications are created through `NotificationPublisher`; no event publishes them yet.
+
+## Organization Admin dashboard
+
+`/app/organization-admin` is served by `oes-backend/src/modules/organization-dashboard` (one endpoint per widget under `/api/v1/organization-admin/dashboard/*`, plus the school drill-down `/api/v1/organization-admin/schools/:schoolId/dashboard`). The organization comes only from the session; filter ids are checked against it. Frontend: `oes-frontend/src/features/dashboards/organization-admin/` (filters in the URL, per-widget retry, drill-down page). The exam-cycle filter is reported as unavailable (no cycles in the data model). Rules to confirm, indexes and the no-cache stance: `oes-backend/docs/organization-dashboard-api.md`, ADR 0015.
+
+## Administrator user management
+
+Organization Admins manage Portal Admin and Organization Admin accounts at `/app/organization-admin/admin-users` (`oes-frontend/src/features/admin-users/`), served by `oes-backend/src/modules/admin-user-management` (`/api/v1/admin-users/*`, role ORGANIZATION_ADMIN plus `users:manage`; account logic in `auth/admin-accounts.*`). The organization must always keep one Organization Admin who can sign in: deactivation and role changes take a per-organization advisory lock and answer 409 `LAST_ORGANIZATION_ADMIN`. Email and mobile are editable only until the invitation is accepted. Rules to confirm: `oes-backend/docs/admin-user-management-api.md`, ADR 0017.

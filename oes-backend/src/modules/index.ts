@@ -1,12 +1,20 @@
 import { adminDashboardModule } from './admin-dashboard/index.js';
+import { adminUserManagementModule } from './admin-user-management/index.js';
 import { authModule } from './auth/index.js';
 import { contactRequestsAdminModule, contactRequestsModule } from './contact-requests/index.js';
+import { financialReportsModule } from './financial-reports/index.js';
 import type { AppModule } from './module.types.js';
+import { organizationDashboardModule } from './organization-dashboard/index.js';
+import { organizationRevenueModule } from './organization-revenue/index.js';
 import { publicSiteModule } from './public-site/index.js';
 import { schoolAdminDashboardModule } from './school-admin-dashboard/index.js';
 import { schoolAdminManagementModule } from './school-admin-management/index.js';
 import { bulkUploadsModule } from './school-bulk-uploads/index.js';
 import { schoolManagementModule } from './school-management/index.js';
+import {
+  schoolPerformanceModule,
+  sharedPerformanceReportsModule,
+} from './school-performance/index.js';
 import { schoolResultsModule } from './school-results/index.js';
 import { guardianConsentModule, schoolStudentsModule } from './school-students/index.js';
 import { studentDashboardModule } from './student-dashboard/index.js';
@@ -36,9 +44,15 @@ export const appModules: readonly AppModule[] = [
   studentNotificationsModule,
   adminDashboardModule,
   schoolAdminDashboardModule,
+  organizationRevenueModule,
+  financialReportsModule,
+  organizationDashboardModule,
   schoolResultsModule,
+  schoolPerformanceModule,
+  sharedPerformanceReportsModule,
   schoolManagementModule,
   schoolAdminManagementModule,
+  adminUserManagementModule,
   studentManagementModule,
   ownChangeRequestsModule,
   schoolStudentsModule,

@@ -31,10 +31,26 @@ function dashboardRoute(role: Role): RouteObject {
             const { PortalAdminDashboard } = await import('./portal-admin/PortalAdminDashboard');
             return { element: <PortalAdminDashboard /> };
           }
-          const { RoleDashboardPage } = await import('./pages/RoleDashboardPage');
-          return { element: <RoleDashboardPage role={role} /> };
+          // Every role now has its own dashboard: the last one left is the Organization Admin's.
+          const { OrganizationAdminDashboard } =
+            await import('./organization-admin/OrganizationAdminDashboard');
+          return { element: <OrganizationAdminDashboard /> };
         },
       },
+      ...(role === ROLES.ORGANIZATION_ADMIN
+        ? [
+            {
+              // A school's figures inside the organization dashboard (same access).
+              path: `${path}/schools/:schoolId`,
+              handle: { title: 'School dashboard', breadcrumb: 'School dashboard' },
+              lazy: async () => {
+                const { OrganizationSchoolDashboard } =
+                  await import('./organization-admin/OrganizationSchoolDashboard');
+                return { element: <OrganizationSchoolDashboard /> };
+              },
+            },
+          ]
+        : []),
     ],
   };
 }

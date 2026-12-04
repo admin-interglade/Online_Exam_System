@@ -67,7 +67,8 @@ export class AccountInvitationsRepository {
   async insertInvitation(values: {
     userId: string;
     organizationId: string;
-    schoolId: string;
+    /** Null for organization-level admins (Portal and Organization Admins, ADR 0017). */
+    schoolId: string | null;
     tokenHash: string;
     expiresAt: Date;
     invitedBy: string;
@@ -135,6 +136,30 @@ export class AccountInvitationsRepository {
       .where('account_invitations.user_id', '=', userId)
       .where('users.school_id', '=', schoolId)
       .where('user_roles.role_code', '=', ROLES.SCHOOL_ADMIN)
+      .forUpdate('account_invitations')
+      .executeTakeFirst();
+  }
+
+  /**
+   * The invitation of an organization-level admin (no school), locked for the rest of the
+   * transaction (ADR 0017).
+   */
+  lockInvitationForUser(organizationId: string, userId: string) {
+    return this.db
+      .selectFrom('account_invitations')
+      .innerJoin('users', 'users.id', 'account_invitations.user_id')
+      .select([
+        'account_invitations.id',
+        'account_invitations.status',
+        'account_invitations.last_sent_at',
+        'users.id as user_id',
+        'users.email',
+        'users.display_name',
+        'users.status as account_status',
+      ])
+      .where('account_invitations.organization_id', '=', organizationId)
+      .where('account_invitations.user_id', '=', userId)
+      .where('account_invitations.school_id', 'is', null)
       .forUpdate('account_invitations')
       .executeTakeFirst();
   }

@@ -14,6 +14,25 @@ export const authModule: AppModule = {
 };
 
 export {
+  ADMIN_STATUSES,
+  type AdminRole,
+  type AdminStatus,
+  ADMIN_ROLES as CENTRAL_ADMIN_ROLES,
+} from './admin-accounts.rules.js';
+export {
+  adminStatusChangeBodySchema,
+  adminStatusChangeResultSchema,
+  adminUserIdParamsSchema,
+  adminUserPageSchema,
+  adminUserSchema,
+  noQuerySchema as adminUsersNoQuerySchema,
+  inviteAdminUserBodySchema,
+  inviteAdminUserResultSchema,
+  listAdminUsersQuerySchema,
+  updateAdminUserBodySchema,
+} from './admin-accounts.schemas.js';
+export { AdminAccountsService } from './admin-accounts.service.js';
+export {
   type ContactVerificationCheck,
   ContactVerificationService,
 } from './contact-verification.service.js';
