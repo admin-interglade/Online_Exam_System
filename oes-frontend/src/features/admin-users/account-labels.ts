@@ -84,7 +84,8 @@ export function describeEntry(entry: AuditEntry): { title: string; detail: strin
     parts.push(`${String(sessionsRevoked)} session(s) ended`);
   }
   if (self === true) parts.push('Own account');
-  if (typeof result === 'string' && result !== 'SENT') parts.push(`Result: ${result.toLowerCase()}`);
+  if (typeof result === 'string' && result !== 'SENT')
+    parts.push(`Result: ${result.toLowerCase()}`);
   if (entry.outcome !== 'success') parts.push('Not successful');
   return { title, detail: parts.length > 0 ? parts.join(' · ') : null };
 }

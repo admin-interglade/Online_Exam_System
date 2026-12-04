@@ -93,7 +93,9 @@ export function AdminUserDetailsPage() {
               <Button
                 variant="secondary"
                 leadingIcon={<Pencil aria-hidden="true" />}
-                onClick={() => void navigate(ADMIN_USER_PATHS.edit(data.id), { state: returnState })}
+                onClick={() =>
+                  void navigate(ADMIN_USER_PATHS.edit(data.id), { state: returnState })
+                }
               >
                 Edit
               </Button>

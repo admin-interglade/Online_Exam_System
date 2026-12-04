@@ -112,6 +112,16 @@ dated by their refund transaction. The transaction list is audited. Formulas mar
 need finance sign-off. Frontend: `/app/organization-admin/revenue` renders
 `features/organization-revenue/` (nav "Revenue"; filters and table state in the URL).
 
+**Financial reports export (2026-12-04).** Backend module `financial-reports`
+(`/api/v1/organization-admin/financial-reports/{options,transactions,school-summary,exports}`;
+Organization Admins with `payments:read` + `reports:read`; ADR 0018 proposed,
+`oes-backend/docs/financial-reports-api.md`). Reuses the revenue module's filters and formulas.
+Transaction report and school-wise *payment* summary (not invoices: no invoice, tax or settlement
+data, columns flagged unavailable). XLSX/CSV/PDF built by the `financial-report-exports`
+background job from `financial_report_exports` (SKIP LOCKED, row limits, 7-day retention,
+formula-injection guard, audited). Scheduled reports not built. Frontend:
+`/app/organization-admin/financial-reports` (`features/financial-reports/`, nav "Financial reports").
+
 **School management (2026-12-03).** Backend module `school-management` (no tables of its own):
 `/api/v1/schools` list/export/options/code-suggestion/code-availability/logos/create/read/
 update/deactivate/activate and `/{id}/admins` (+ `/{userId}/invitation` re-send), plus public
@@ -440,3 +450,7 @@ Backend for the student dashboard, profile and notification centre lives in `oes
 ## Administrator user management
 
 Organization Admins manage Portal Admin and Organization Admin accounts at `/app/organization-admin/admin-users` (`oes-frontend/src/features/admin-users/`), served by `oes-backend/src/modules/admin-user-management` (`/api/v1/admin-users/*`, role ORGANIZATION_ADMIN plus `users:manage`; account logic in `auth/admin-accounts.*`). The organization must always keep one Organization Admin who can sign in: deactivation and role changes take a per-organization advisory lock and answer 409 `LAST_ORGANIZATION_ADMIN`. Email and mobile are editable only until the invitation is accepted. Rules to confirm: `oes-backend/docs/admin-user-management-api.md`, ADR 0017.
+
+## School performance comparison
+
+Organization Admins compare schools at `/app/organization-admin/school-performance` (`oes-frontend/src/features/school-performance/`: rankings by four metrics, a section heatmap for one exam with a plain-table alternative, a 2–10 school comparison, exports, and a school detail page at `…/schools/:schoolId` that keeps the filters). The backend module `oes-backend/src/modules/school-performance` serves `/api/v1/organization-admin/school-performance/*` (role ORGANIZATION_ADMIN plus `organization-admin-dashboard:view`, `results:read` and `reports:read`). It reuses the dashboards' figure: the best published percentage per student and exam. Ranking uses competition ranks, a minimum sample of 5, and leaves out inactive schools. XLSX/CSV exports run as a background job. Sharing freezes a school's report and emails that school's active School Admins a link only; they read it at `/app/school/shared-reports` (`/api/v1/school-admin/shared-performance-reports`). There is no exam-cycle filter. Rules to confirm: `oes-backend/docs/school-performance-api.md`, ADR 0019.

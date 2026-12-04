@@ -48,8 +48,7 @@ function useRefreshAccount() {
     void queryClient.invalidateQueries({
       queryKey: ADMIN_USER_QUERY_KEYS.all,
       predicate: (query) =>
-        JSON.stringify(query.queryKey) !==
-        JSON.stringify(ADMIN_USER_QUERY_KEYS.detail(account.id)),
+        JSON.stringify(query.queryKey) !== JSON.stringify(ADMIN_USER_QUERY_KEYS.detail(account.id)),
     });
   };
 }
@@ -88,7 +87,10 @@ export function useAdminUserCommand() {
         case 'reactivate':
           return { kind: 'status' as const, result: await adminUserService.reactivate(id) };
         case 'reset':
-          return { kind: 'reset' as const, result: await adminUserService.triggerPasswordReset(id) };
+          return {
+            kind: 'reset' as const,
+            result: await adminUserService.triggerPasswordReset(id),
+          };
         default:
           return { kind: 'invite' as const, result: await adminUserService.resendInvitation(id) };
       }

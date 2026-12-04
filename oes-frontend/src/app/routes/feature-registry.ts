@@ -16,6 +16,7 @@ import { publicSiteModule } from '@/features/public-site/routes';
 import { registrationModule } from '@/features/registration/routes';
 import { schoolAdminsModule } from '@/features/school-admins/routes';
 import { schoolBulkUploadsModule } from '@/features/school-bulk-uploads/routes';
+import { schoolPerformanceModule } from '@/features/school-performance/routes';
 import { schoolResultsModule } from '@/features/school-results/routes';
 import { schoolStudentsModule } from '@/features/school-students/routes';
 import { schoolsModule } from '@/features/schools/routes';
@@ -42,6 +43,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   organizationRevenueModule,
   financialReportsModule,
   adminUsersModule,
+  schoolPerformanceModule,
   schoolResultsModule,
   schoolStudentsModule,
   schoolBulkUploadsModule,

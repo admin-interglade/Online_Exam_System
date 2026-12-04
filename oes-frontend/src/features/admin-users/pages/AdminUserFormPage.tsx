@@ -13,7 +13,11 @@ import { Textarea } from '@/components/inputs/Textarea';
 import { TextInput } from '@/components/inputs/TextInput';
 import { Skeleton } from '@/components/loaders/Skeleton';
 import { ConfirmDialog } from '@/components/modals/ConfirmDialog';
-import { useAdminUser, useInviteAdminUser, useUpdateAdminUser } from '@/hooks/use-admin-user-queries';
+import {
+  useAdminUser,
+  useInviteAdminUser,
+  useUpdateAdminUser,
+} from '@/hooks/use-admin-user-queries';
 import { useForm } from '@/hooks/use-form';
 import { useNotify } from '@/hooks/use-notify';
 import { useUnsavedChangesWarning } from '@/hooks/use-unsaved-changes-warning';
@@ -80,8 +84,7 @@ function EditLoader({ id }: { id: string }) {
 
 /** What the confirmation step is about to send. */
 type Confirmation =
-  | { kind: 'invite'; input: AdminUserInput }
-  | { kind: 'role'; changes: AdminUserUpdate };
+  { kind: 'invite'; input: AdminUserInput } | { kind: 'role'; changes: AdminUserUpdate };
 
 function AdminForm({ account }: { account: AdminUser | null }) {
   const navigate = useNavigate();
@@ -160,7 +163,8 @@ function AdminForm({ account }: { account: AdminUser | null }) {
   const failureSource = confirmError ?? form.submitError;
   const failure = failureSource === null ? null : saveFailure(failureSource);
   const backTo = account ? ADMIN_USER_PATHS.detail(account.id) : listPathFrom(returnState);
-  const nextRole = confirmation?.kind === 'invite' ? confirmation.input.role : confirmation?.changes.role;
+  const nextRole =
+    confirmation?.kind === 'invite' ? confirmation.input.role : confirmation?.changes.role;
 
   return (
     <div className={styles.page}>
@@ -258,8 +262,8 @@ function AdminForm({ account }: { account: AdminUser | null }) {
         </Card>
         {editing && (
           <p className={styles.muted}>
-            Status and password are not edited here. Use deactivate, reactivate or password reset
-            on the account page.
+            Status and password are not edited here. Use deactivate, reactivate or password reset on
+            the account page.
           </p>
         )}
         {failure && (

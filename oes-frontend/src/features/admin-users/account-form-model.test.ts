@@ -3,7 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { ApiError } from '@/services/api/api-error';
 import { type AdminUser } from '@/types/admin-users';
 
-import { adminServerErrors, changedInput, saveFailure, valuesFromAccount } from './account-form-model';
+import {
+  adminServerErrors,
+  changedInput,
+  saveFailure,
+  valuesFromAccount,
+} from './account-form-model';
 import { LAST_ADMIN_ERROR } from './account-labels';
 
 const ACCOUNT: AdminUser = {
@@ -34,7 +39,10 @@ describe('admin user form model', () => {
       ),
     ).toEqual({ role: 'ORGANIZATION_ADMIN', reason: 'promoted' });
     expect(
-      changedInput({ ...values, email: 'Other@Example.com ' }, { ...ACCOUNT, contactEditable: true }),
+      changedInput(
+        { ...values, email: 'Other@Example.com ' },
+        { ...ACCOUNT, contactEditable: true },
+      ),
     ).toEqual({ email: 'other@example.com' });
   });
 

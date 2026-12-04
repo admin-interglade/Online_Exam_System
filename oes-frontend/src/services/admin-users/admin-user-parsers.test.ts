@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '@/services/api/api-error';
 
-import { parseAdminStatusChange, parseAdminUserPage, parseInviteResult } from './admin-user-parsers';
+import {
+  parseAdminStatusChange,
+  parseAdminUserPage,
+  parseInviteResult,
+} from './admin-user-parsers';
 import { listParams } from './admin-user-service';
 
 const ADMIN = {
@@ -51,12 +55,12 @@ describe('admin user parsers', () => {
   });
 
   it('rejects an unknown role or status instead of guessing', () => {
-    expect(() => parseAdminUserPage({ data: { items: [{ ...ADMIN, role: 'SCHOOL_ADMIN' }], page: {} } })).toThrow(
-      ApiError,
-    );
-    expect(() => parseInviteResult({ data: { account: { ...ADMIN, status: 'DELETED' }, replayed: false } })).toThrow(
-      ApiError,
-    );
+    expect(() =>
+      parseAdminUserPage({ data: { items: [{ ...ADMIN, role: 'SCHOOL_ADMIN' }], page: {} } }),
+    ).toThrow(ApiError);
+    expect(() =>
+      parseInviteResult({ data: { account: { ...ADMIN, status: 'DELETED' }, replayed: false } }),
+    ).toThrow(ApiError);
   });
 
   it('sends only the filters that are set', () => {

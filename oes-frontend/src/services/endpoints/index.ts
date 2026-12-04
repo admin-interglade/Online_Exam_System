@@ -22,6 +22,7 @@ export { SCHOOL_ADMIN_DASHBOARD_ENDPOINTS } from './school-admin-dashboard-endpo
 export { SCHOOL_ADMIN_ENDPOINTS } from './school-admin-endpoints';
 export { BULK_UPLOAD_ENDPOINTS } from './school-bulk-upload-endpoints';
 export { SCHOOL_ENDPOINTS } from './school-endpoints';
+export { SCHOOL_PERFORMANCE_ENDPOINTS } from './school-performance-endpoints';
 export { SCHOOL_RESULTS_ENDPOINTS } from './school-results-endpoints';
 export { GUARDIAN_CONSENT_ENDPOINTS, SCHOOL_STUDENT_ENDPOINTS } from './school-students-endpoints';
 export { STUDENT_ADMIN_ENDPOINTS } from './student-admin-endpoints';

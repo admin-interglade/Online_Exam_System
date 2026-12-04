@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import { Trophy } from 'lucide-react';
 
+import { SCHOOL_PERFORMANCE_PATH } from '@/features/school-performance/paths';
 import {
   ORG_TOP_SCHOOLS_LIMIT,
   useOrgTopSchools,
@@ -143,7 +144,8 @@ export function TopSchoolsWidget({ available, supported, filters }: OrgWidgetPro
           <p className={dashboard.footnote}>
             {formatCount(data.rankedSchools)} of {formatCount(data.participatingSchools)} schools
             with activity qualify. Schools with equal figures share a rank. Organization average
-            result: {formatRate(data.organizationAveragePercentage)}.
+            result: {formatRate(data.organizationAveragePercentage)}.{' '}
+            <Link to={SCHOOL_PERFORMANCE_PATH}>Compare all schools</Link>
           </p>
         </div>
       )}

@@ -79,7 +79,11 @@ export function AdminUserListPage() {
       hideable: false,
       cell: (account) => (
         <span className={styles.stack}>
-          <Link to={ADMIN_USER_PATHS.detail(account.id)} state={returnState} className={styles.name}>
+          <Link
+            to={ADMIN_USER_PATHS.detail(account.id)}
+            state={returnState}
+            className={styles.name}
+          >
             {who(account)}
           </Link>
           {account.isSelf && <span className={styles.muted}>You</span>}

@@ -211,10 +211,12 @@ function renderPage(url = '/app/organization-admin/financial-reports') {
 
 describe('Financial reports page', () => {
   let mocks: ReturnType<typeof mockServices>;
+  let createObjectURL: ReturnType<typeof vi.fn<(blob: Blob) => string>>;
 
   beforeEach(() => {
     mocks = mockServices();
-    URL.createObjectURL = vi.fn(() => 'blob:report');
+    createObjectURL = vi.fn(() => 'blob:report');
+    URL.createObjectURL = createObjectURL;
     URL.revokeObjectURL = vi.fn();
   });
 
@@ -289,7 +291,7 @@ describe('Financial reports page', () => {
 
     await user.click(screen.getByRole('button', { name: 'Download FR-1001' }));
     expect(mocks.download).toHaveBeenCalledWith('job-1');
-    expect(URL.createObjectURL).toHaveBeenCalled();
+    expect(createObjectURL).toHaveBeenCalled();
 
     await user.click(screen.getByRole('button', { name: 'Retry FR-1002' }));
     expect(mocks.retry).toHaveBeenCalledWith('job-2');

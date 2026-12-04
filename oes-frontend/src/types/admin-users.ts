@@ -12,12 +12,7 @@ export type AdminRole = 'PORTAL_ADMIN' | 'ORGANIZATION_ADMIN';
 export type AdminStatus = 'ACTIVE' | 'INVITATION_PENDING' | 'INACTIVE';
 
 export type AdminAction =
-  | 'EDIT'
-  | 'CHANGE_ROLE'
-  | 'DEACTIVATE'
-  | 'REACTIVATE'
-  | 'RESET_PASSWORD'
-  | 'RESEND_INVITATION';
+  'EDIT' | 'CHANGE_ROLE' | 'DEACTIVATE' | 'REACTIVATE' | 'RESET_PASSWORD' | 'RESEND_INVITATION';
 
 export interface AdminUser {
   id: string;

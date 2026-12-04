@@ -22,4 +22,6 @@ editing an accepted one; mark the old one "Superseded by NNNN".
 | [0015](0015-organization-dashboard.md)                | Organization Admin dashboard: organization from session, per-widget | Proposed                 |
 | [0016](0016-organization-revenue-dashboard.md)        | Organization revenue: existing payment data only, unavailable ≠ 0  | Proposed                  |
 | [0017](0017-admin-user-management.md)                 | Admin user management: central admins, last Organization Admin lock | Proposed                 |
+| [0018](0018-financial-report-exports.md)              | Financial report exports: revenue rules, background jobs, no invoices | Proposed                 |
+| [0019](0019-school-performance-comparison.md)         | School performance comparison: shared figures, guarded ranking, snapshot sharing | Proposed      |
 | [0007](0007-access-and-refresh-tokens.md)             | Opaque access + refresh tokens on the server-side session       | Proposed                  |

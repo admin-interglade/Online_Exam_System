@@ -1,0 +1,255 @@
+/* School Performance Comparison: filters, rankings, heatmap, comparison, exports, shared reports. */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.stackLarge {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.spread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.muted {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.name {
+  font-weight: var(--font-weight-semibold);
+}
+
+.errorText {
+  font-size: var(--font-size-sm);
+  color: var(--color-danger);
+}
+
+/* --- filters ------------------------------------------------------------------------------ */
+
+.filterGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: end;
+}
+
+@media (min-width: 640px) {
+  .filterGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .filterGrid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+.filterFooter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.picker {
+  max-width: calc(var(--size-sidebar) * 2);
+}
+
+/* --- section headers ---------------------------------------------------------------------- */
+
+.sectionHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.sectionTitle {
+  margin: 0;
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+}
+
+/* --- tables ------------------------------------------------------------------------------- */
+
+.tableScroll {
+  overflow-x: auto;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--border-width) solid var(--color-border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table thead th {
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-muted);
+}
+
+.table .numeric {
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* --- heatmap: colour always comes with the number, and "no data" has its own pattern ------- */
+
+.heatCell {
+  min-width: calc(var(--space-12) * 1.5);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.heat0 {
+  background: color-mix(in srgb, var(--color-primary) 8%, var(--color-surface));
+}
+
+.heat1 {
+  background: color-mix(in srgb, var(--color-primary) 22%, var(--color-surface));
+}
+
+.heat2 {
+  background: color-mix(in srgb, var(--color-primary) 40%, var(--color-surface));
+}
+
+.heat3 {
+  background: color-mix(in srgb, var(--color-primary) 62%, var(--color-surface));
+  color: var(--color-on-primary);
+}
+
+.heat4 {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.heatNone {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--color-surface),
+    var(--color-surface) var(--space-1),
+    var(--color-surface-active) var(--space-1),
+    var(--color-surface-active) var(--space-2)
+  );
+  color: var(--color-text-muted);
+}
+
+.heatLegend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.legendSwatch {
+  display: inline-block;
+  width: var(--space-6);
+  height: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.orgRow th,
+.orgRow td {
+  font-weight: var(--font-weight-semibold);
+}
+
+/* --- figures (school detail, shared report) ----------------------------------------------- */
+
+.statGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (min-width: 640px) {
+  .statGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .statGrid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.statLabel {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-muted);
+}
+
+.statValue {
+  margin: var(--space-1) 0;
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+}
+
+/* --- exports and sharing ------------------------------------------------------------------ */
+
+.exportForm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: end;
+}
+
+@media (min-width: 768px) {
+  .exportForm {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  }
+}
+
+.recipientList {
+  margin: 0;
+  padding-left: var(--space-6);
+}
+
+.reportList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
