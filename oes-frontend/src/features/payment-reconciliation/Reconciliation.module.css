@@ -1,0 +1,91 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.messages {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.messages:empty {
+  display: none;
+}
+
+.muted {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.back {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  justify-self: start;
+  font-weight: var(--font-weight-medium);
+}
+
+.back svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.reference {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.stack {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.summary {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.summaryStatus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+/* Summary figures: one column on phones (320px), more as space allows. */
+.stats,
+.drawerDetails {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--size-dashboard-fact-min)), 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+
+.drawerDetails {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.stat {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.stat dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+.stat dd {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.messageList {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}

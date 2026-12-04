@@ -1,85 +1,110 @@
-# Registration-fee payment — frontend proposal (pending the approved payment API)
+# Registration-fee payment — frontend contract
 
-**Status:** the approved payment API reference has not been shared with the frontend, and the
-ticket forbids guessing it. So `src/services/endpoints/payment-endpoints.ts` keeps every path
-`null`, and the payment page says "Online payment is not available yet". Once the backend confirms
-its API, fill in those paths (and adjust `src/services/payments/payment-service.ts` if the shapes
-differ). Below is the shape the UI is built for.
+**Source:** ticket "Student pays registration fee". The frontend calls exactly the five endpoints
+below (`src/services/endpoints/payment-endpoints.ts`). Paths are relative to `VITE_API_BASE_URL`
+(`…/api/v1`). Every request is an authenticated Student identified by the session cookie; no
+student id is sent. Permissions: `payments:read` (view the page), `payments:create` (Pay Now,
+coupon).
 
-All requests: authenticated Student, identified by the session cookie only (no student id).
-Permissions in the matrix: `payments:read` (view), `payments:create` (pay).
+The frontend never calculates, sends or overrides an amount. It shows the backend's numbers and
+treats only a backend `SUCCESS` as paid.
 
-## 1. Status — `GET` (proposed `/api/v1/student/payments/registration`)
+## Endpoints
+
+| Method | Path                                          | Used for                                     |
+| ------ | --------------------------------------------- | -------------------------------------------- |
+| GET    | `/student/registration-fee`                   | Page load, refresh, window focus             |
+| POST   | `/student/registration-fee/validate-coupon`   | Apply Coupon                                 |
+| POST   | `/student/registration-fee/create-order`      | Pay Now / Retry Payment                      |
+| POST   | `/payments/verify`                            | After the gateway reports a payment          |
+| GET    | `/student/registration-fee/status/:paymentId` | Confirming state (polled every 10 s), return |
+
+### GET `/student/registration-fee`
 
 ```jsonc
 {
+  "success": true,
   "data": {
-    "status": "DUE", // DUE | PENDING | PAID | FAILED | REFUNDED | PARTIALLY_REFUNDED | SPONSORED | EXEMPT
-    "fee": { "amountMinor": 49900, "currency": "INR" }, // configured fee; null when none applies
-    "canPay": true, // backend decides whether Pay Now is offered
-    "retryAllowed": false, // after FAILED: may the student try again?
-    "sponsorName": null, // e.g. "Demo Public School" when SPONSORED
-    "latestTransaction": {
-      // or null
-      "reference": "OES-PAY-0001",
-      "gatewayReference": "pay_ABC123", // or null
-      "amount": { "amountMinor": 49900, "currency": "INR" },
-      "paidAt": "2026-12-03T10:00:00Z", // or null
-      "status": "SUCCEEDED", // payments.status
-      "receiptUrl": "/api/v1/student/payments/OES-PAY-0001/receipt", // in-app path or https URL; or null
-    },
+    "baseAmount": 1000,
+    "taxAmount": 180, // optional: missing → "Not applicable"
+    "discountAmount": 0, // optional: 0 or missing → "None"
+    "totalAmount": 1180, // authoritative, shown as "Total payable"
+    "currency": "INR",
+    "paymentStatus": "PENDING", // PENDING | SUCCESS | FAILED
+    "paymentId": "PAY-1001", // OPTIONAL, see "Requests to the backend" below
   },
 }
 ```
 
-The frontend never decides sponsorship, exemption or payment completion; it shows these values.
+### POST `/student/registration-fee/validate-coupon`
 
-## 2. Create order — `POST` with `Idempotency-Key` header (proposed `/api/v1/student/payments/registration/orders`)
+Request `{ "couponCode": "WELCOME10" }` → `{ "data": { "discountAmount": 100, "totalAmount": 1080 } }`.
+Base and tax still come from the fee GET. Removing a coupon is client-side only (no API): the page
+goes back to the fee GET amounts and Pay Now sends no `couponCode`.
 
-Body `{}`. The fee comes from server configuration, never from the browser. One idempotency key
-per Pay Now attempt.
+### POST `/student/registration-fee/create-order`
 
-```jsonc
-{
-  "data": {
-    "orderId": "uuid", // OES order id
-    "amount": { "amountMinor": 49900, "currency": "INR" },
-    "checkout": { "provider": "razorpay", "keyId": "rzp_live_…", "providerOrderId": "order_…" },
-    // or, for hosted checkout pages (PayU, Stripe Checkout):
-    // "checkout": { "provider": "redirect", "url": "https://…" }
-  },
-}
-```
+Header `Idempotency-Key: <uuid>`. Body `{ "couponCode": "WELCOME10" }` or `{}` without a coupon.
+Response `201` `{ "data": { "paymentId", "orderId", "amount", "currency", "gatewayKey" } }`.
 
-`keyId` is the gateway's **public** key; secret keys stay on the server.
+How the frontend uses the key: one key per payment attempt, kept in `sessionStorage`. Repeating
+Pay Now after a cancelled checkout, a refresh or a network retry sends **the same key and body**,
+so the backend must return the same order. A new key is used only after the backend reports
+`FAILED` (Retry Payment) or when the coupon changes.
 
-## 3. Verify — `POST` (proposed `/api/v1/student/payments/registration/orders/{orderId}/verify`)
+### POST `/payments/verify`
 
-Body `{ "gatewayResult": { …the gateway's callback fields… } }`, e.g. for Razorpay
-`razorpay_payment_id`, `razorpay_order_id`, `razorpay_signature`. The backend verifies the
-signature (and should also rely on the gateway webhook). Response: the same shape as (1).
+Request `{ "paymentId", "gatewayOrderId", "gatewayPaymentId", "signature" }` (Razorpay's
+`razorpay_order_id`, `razorpay_payment_id`, `razorpay_signature`). Response
+`{ "data": { "paymentStatus": "SUCCESS", "accountStatus": "ACTIVE", "examAccess": true } }`.
 
-## How the UI behaves
+- `SUCCESS` → confirmation screen; the session is re-read (`/auth/me`) to pick up new permissions.
+- `FAILED` → failure message with Retry Payment.
+- `PENDING`, or any error (network, 5xx, 4xx) → "confirming": the page polls the status endpoint and
+  never shows a failure or success on its own.
 
-| Situation                   | UI                                                                                         |
-| --------------------------- | ------------------------------------------------------------------------------------------ |
-| `DUE` + `canPay`            | Pay Now (needs `payments:create`). One attempt at a time; repeated clicks ignored.         |
-| Gateway success callback    | Sent to verify; the page then re-reads (1). "Paid" appears only when (1) says `PAID`.      |
-| Verify fails (network etc.) | "We could not confirm your payment yet" + **Check payment status**. Never shown as paid.   |
-| Student closes checkout     | "Payment cancelled"; nothing changes.                                                      |
-| Gateway decline             | "Payment not completed"; retry stays available.                                            |
-| Hosted checkout redirect    | Browser goes to the https URL; on return the page re-reads (1). The return proves nothing. |
-| `PENDING`                   | "Confirming" + Check payment status.                                                       |
-| `FAILED`                    | Try payment again only when `retryAllowed`.                                                |
-| `SPONSORED` / `EXEMPT`      | Status message, never Pay Now.                                                             |
-| `PAID`                      | Transaction details from `latestTransaction`; receipt link only when `receiptUrl` is safe. |
+### GET `/student/registration-fee/status/:paymentId`
 
-## Gateway notes
+Expected `{ "data": { "paymentStatus", "accountStatus"?, "examAccess"?, "amount"?, "currency"?,
+"gatewayPaymentId"?, "paidAt"? } }`. Only `paymentStatus` is required. The optional fields fill
+the confirmation screen ("Amount paid", "Transaction ID", "Paid on", "Account status", "Exam
+access"); each is omitted when missing.
 
-- Gateway code is isolated in `src/features/payments/gateways/` (one adapter per provider). Razorpay
-  Standard Checkout and a generic hosted-redirect adapter exist; PayU/Stripe hosted pages use the
-  redirect adapter. Payment methods (UPI, cards, net banking, wallets) are configured in the gateway
-  account/order, not in the frontend.
-- Razorpay loads `https://checkout.razorpay.com/v1/checkout.js`; allow it (and its frames) in the
-  Content-Security-Policy of the deployed frontend.
-- The frontend never sees card data or secrets, and logs nothing about payments.
+## Requests to the backend (not in the ticket; the frontend works without them)
+
+1. **Amount units.** The ticket's examples use main units (`1180` = ₹1,180.00), and the frontend
+   displays them that way. `docs/api-conventions.md` says money is in minor units. Please confirm
+   main units for these endpoints.
+2. **`paymentId` in the fee GET.** If included, a student returning on another device or tab sees
+   the latest payment's details and status.
+3. **Coupon error codes.** The frontend maps these `error.code` values to specific messages:
+   `COUPON_INVALID` / `COUPON_NOT_FOUND`, `COUPON_EXPIRED`, `COUPON_NOT_ELIGIBLE` /
+   `COUPON_INELIGIBLE`, `COUPON_EXHAUSTED` / `COUPON_USAGE_LIMIT_REACHED`. Any other 400/404/409/422
+   shows "This coupon code could not be applied."
+4. **Already paid or in progress.** On create-order, `409 CONFLICT` shows "Payment already in
+   progress or complete" and reloads the status; checkout is not opened.
+5. **CSP.** Razorpay Checkout loads `https://checkout.razorpay.com/v1/checkout.js` and opens
+   Razorpay frames; allow them in the deployed Content-Security-Policy.
+
+## Payment history and receipts (ticket "Payment receipt / invoice generation and payment history")
+
+Page: `/app/student/payments` (STUDENT + `payments:read`; sidebar "Payments", plus links from the
+dashboard's registration card and the payment success screen). PDF generation, numbering and the
+automatic email are backend-only.
+
+| Method | Path                                          | Used for                                   |
+| ------ | --------------------------------------------- | ------------------------------------------ |
+| GET    | `/student/payments?page=1&limit=10`           | History list (10 / 20 / 50 per page)       |
+| GET    | `/student/payments/:paymentId/receipt`        | Download Receipt (expects application/pdf) |
+| POST   | `/student/payments/:paymentId/resend-receipt` | Email receipt (`{ "email" }`, 202)         |
+
+- The list reads `data.payments[]` (`paymentId`, `receiptNumber`, `amount`, `currency`, `status`,
+  `paymentDate`, `receiptAvailable`) and `data.pagination` (`page`, `limit`, `total`), in the
+  order sent. Statuses: `PENDING`, `SUCCESS`, `FAILED`, `REFUNDED`.
+- Download is offered only when `receiptAvailable` is `true` **and** `status` is `SUCCESS`. The
+  file is saved as `receipt-<receiptNumber>.pdf`. A non-PDF response is refused.
+- Receipt errors: `409` → "still being prepared", `404` → "not found", `403` → "only your own".
+- Resend pre-fills the email from the student profile (R8) and the student can change it.
+  `429` shows the `Retry-After` wait; `202` shows "Receipt email requested".
+- Status/date filters are mentioned in the ticket without parameter names, so the page does not
+  send any. Please share the names if filters are wanted.

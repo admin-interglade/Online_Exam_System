@@ -4,10 +4,13 @@ import { accountModule } from '@/features/account/routes';
 import { adminUsersModule } from '@/features/admin-users/routes';
 import { authenticationModule } from '@/features/authentication/routes';
 import { dashboardsModule } from '@/features/dashboards/routes';
+import { feeConfigurationModule } from '@/features/fee-configuration/routes';
 import { financialReportsModule } from '@/features/financial-reports/routes';
 import { guardianConsentModule } from '@/features/guardian-consent/routes';
 import { notificationsModule } from '@/features/notifications/routes';
 import { organizationRevenueModule } from '@/features/organization-revenue/routes';
+import { paymentManagementModule } from '@/features/payment-management/routes';
+import { paymentReconciliationModule } from '@/features/payment-reconciliation/routes';
 import { paymentsModule } from '@/features/payments/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
 import { registrationModule } from '@/features/registration/routes';
@@ -45,11 +48,13 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   studentsModule,
   systemSettingsModule,
   accountModule,
-
   studentProfileModule,
   guardianConsentModule,
   notificationsModule,
   paymentsModule,
+  paymentReconciliationModule,
+  feeConfigurationModule,
+  paymentManagementModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */

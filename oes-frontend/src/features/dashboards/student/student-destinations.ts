@@ -7,6 +7,8 @@
 export interface StudentDestinations {
   /** Registration-fee payment workflow. */
   readonly payment: string | null;
+  /** Payment history and receipts. */
+  readonly paymentHistory: string | null;
   /** Exam start for an exam id (the start endpoint revalidates eligibility). */
   readonly examStart: ((examId: string) => string) | null;
   /** Full result for a result id. */
@@ -17,6 +19,7 @@ export interface StudentDestinations {
 
 export const STUDENT_DESTINATIONS: StudentDestinations = {
   payment: '/app/student/payment',
+  paymentHistory: '/app/student/payments',
   examStart: null,
   result: null,
   notifications: null,

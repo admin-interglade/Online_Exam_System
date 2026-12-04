@@ -1,20 +1,25 @@
 /**
- * Registration-fee payment endpoints — PENDING BACKEND CONFIRMATION.
- *
- * The payment API reference has not been shared with the frontend yet, and the ticket forbids
- * guessing it, so every path stays `null`. While null, the payment page shows "online payment
- * is not available yet" instead of calling a guessed URL. The frontend's proposal is in
- * docs/api-contracts/registration-payment.md; fill these in once the backend confirms.
+ * Student payment endpoints, as listed in the tickets "Student pays registration fee" and
+ * "Payment receipt / invoice generation and payment history" (docs/api-contracts/). Paths are relative to VITE_API_BASE_URL. The
+ * student is identified by the session cookie only: no student id is ever sent.
  */
-export const PAYMENT_ENDPOINTS: {
-  /** GET: the student's registration-fee status, fee and latest transaction. */
-  readonly registrationStatus: string | null;
-  /** POST (with Idempotency-Key): creates a payment order and returns checkout instructions. */
-  readonly createRegistrationOrder: string | null;
-  /** POST: sends the gateway's result for server-side signature verification. */
-  readonly verifyRegistrationOrder: ((orderId: string) => string) | null;
-} = {
-  registrationStatus: null,
-  createRegistrationOrder: null,
-  verifyRegistrationOrder: null,
-};
+export const PAYMENT_ENDPOINTS = {
+  /** GET: fee breakdown (base, tax, discount, total, currency) and payment status. */
+  registrationFee: '/student/registration-fee',
+  /** POST { couponCode }: the backend's revised discount and total. */
+  validateCoupon: '/student/registration-fee/validate-coupon',
+  /** POST { couponCode? } with Idempotency-Key: creates or reuses a gateway order. */
+  createOrder: '/student/registration-fee/create-order',
+  /** POST: gateway references and signature for server-side verification. */
+  verify: '/payments/verify',
+  /** GET: the latest verified status of one payment. */
+  status: (paymentId: string) =>
+    `/student/registration-fee/status/${encodeURIComponent(paymentId)}`,
+  /** GET ?page&limit: the student's own payments, latest first, with receipt availability. */
+  history: '/student/payments',
+  /** GET: the PDF receipt for one of the student's payments (application/pdf). */
+  receipt: (paymentId: string) => `/student/payments/${encodeURIComponent(paymentId)}/receipt`,
+  /** POST { email }: queue the existing receipt for email delivery again (202). */
+  resendReceipt: (paymentId: string) =>
+    `/student/payments/${encodeURIComponent(paymentId)}/resend-receipt`,
+} as const;

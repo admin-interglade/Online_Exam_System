@@ -3,89 +3,142 @@ import { useCallback, useRef, useState } from 'react';
 import { env } from '@/app/configuration/env';
 import { useRefreshPaymentStatus } from '@/hooks/use-registration-payment';
 import { normalizeApiError } from '@/services/api/api-error';
+import { type PaymentAttempt, paymentAttemptStore } from '@/services/payments/payment-attempt';
 import { paymentService } from '@/services/payments/payment-service';
+import { type PaymentOrder, type PaymentVerification } from '@/types/payments';
 
-import { GATEWAYS, GatewayUnavailableError } from './gateways';
-
-/**
- * `creating`: asking the backend for an order. `checkout`: the gateway is open.
- * `verifying`: sending the gateway's result to the backend. `redirecting`: leaving for a hosted
- * checkout page.
- */
-export type CheckoutPhase = 'idle' | 'creating' | 'checkout' | 'verifying' | 'redirecting';
-
-export type CheckoutNotice =
-  | { kind: 'cancelled' }
-  | { kind: 'declined' }
-  | { kind: 'order-failed'; message: string }
-  | { kind: 'verify-failed'; message: string }
-  | { kind: 'gateway-unavailable' };
+import { GatewayUnavailableError, paymentGateway } from './gateways';
+import { type CheckoutNotice } from './payment-model';
 
 /**
- * Runs one payment attempt: backend order → gateway checkout → backend verification, then
- * always re-reads the status from the backend. The browser never decides that the fee is paid.
- * A ref blocks a second attempt while one is running (double clicks, Enter key repeats).
+ * `creating`: asking the backend for an order. `checkout`: the gateway window is open.
+ * `verifying`: sending the gateway's result to the backend.
  */
-export function useCheckout() {
+export type CheckoutPhase = 'idle' | 'creating' | 'checkout' | 'verifying';
+
+/** The current attempt, in React state and sessionStorage together. */
+export function usePaymentAttempt(userId: string) {
+  const [attempt, setAttemptState] = useState<PaymentAttempt | null>(() =>
+    paymentAttemptStore.read(userId),
+  );
+  const setAttempt = useCallback((next: PaymentAttempt | null) => {
+    if (next) paymentAttemptStore.write(next);
+    else paymentAttemptStore.clear();
+    setAttemptState(next);
+  }, []);
+  return { attempt, setAttempt };
+}
+
+/**
+ * Runs one payment: backend order → gateway checkout → backend verification, then re-reads the
+ * status from the backend. The browser never decides that the fee is paid and never sends an
+ * amount. A ref blocks a second run while one is in progress (double clicks, Enter repeats), and
+ * the attempt's idempotency key makes any repeated create-order return the same order.
+ */
+export function useCheckout(userId: string, setAttempt: (attempt: PaymentAttempt | null) => void) {
   const refresh = useRefreshPaymentStatus();
   const running = useRef(false);
   const [phase, setPhase] = useState<CheckoutPhase>('idle');
   const [notice, setNotice] = useState<CheckoutNotice | null>(null);
+  const [order, setOrder] = useState<PaymentOrder | null>(null);
+  const [verification, setVerification] = useState<PaymentVerification | null>(null);
 
-  const start = useCallback(async () => {
-    if (running.current) return;
-    running.current = true;
-    setNotice(null);
-    setPhase('creating');
-    let leaving = false;
-    try {
-      let order;
+  const start = useCallback(
+    async (request: {
+      couponCode: string | null;
+      fresh: boolean;
+      examCycleId: string | null;
+      /** The failed or abandoned payment being retried. */
+      retryPaymentId: string | null;
+    }) => {
+      if (running.current) return;
+      running.current = true;
+      setNotice(null);
+      setVerification(null);
+      setPhase('creating');
       try {
-        order = await paymentService.createRegistrationOrder(crypto.randomUUID());
+        // A retry after a failed payment needs a new order; otherwise reuse the open attempt.
+        if (request.fresh) paymentAttemptStore.clear();
+        let attempt = paymentAttemptStore.begin(userId, request.couponCode);
+        setAttempt(attempt);
+
+        let created: PaymentOrder;
+        try {
+          created = await paymentService.createOrder({
+            couponCode: request.couponCode,
+            idempotencyKey: attempt.idempotencyKey,
+            examCycleId: request.examCycleId,
+            retryPaymentId: request.retryPaymentId,
+          });
+        } catch (error: unknown) {
+          const apiError = normalizeApiError(error);
+          setNotice(
+            apiError.kind === 'conflict'
+              ? { kind: 'already-handled' }
+              : { kind: 'order-failed', message: apiError.userMessage },
+          );
+          return;
+        }
+        attempt = { ...attempt, paymentId: created.paymentId };
+        setAttempt(attempt);
+        setOrder(created);
+
+        if (!created.checkoutRequired) {
+          // Nothing to pay in a checkout: follow the backend's status for this payment.
+          setAttempt({ ...attempt, submitted: true });
+          return;
+        }
+
+        setPhase('checkout');
+        const outcome = await paymentGateway.open(created, { appName: env.appName });
+        if (outcome.kind === 'dismissed') {
+          setNotice({ kind: 'cancelled' });
+          return;
+        }
+        if (outcome.kind === 'failed') {
+          setNotice({ kind: 'declined' });
+          return;
+        }
+
+        // From here the payment may have gone through: only the backend can say.
+        attempt = { ...attempt, submitted: true };
+        setAttempt(attempt);
+        setPhase('verifying');
+        try {
+          const result = await paymentService.verifyPayment({
+            paymentId: created.paymentId,
+            ...outcome.result,
+          });
+          setVerification(result);
+          // A failed payment is final: the next Pay Now starts a new order.
+          if (result.paymentStatus === 'FAILED') setAttempt(null);
+        } catch (error: unknown) {
+          // Uncertain, not failed: the attempt stays "confirming" and its status is re-checked.
+          setNotice({ kind: 'unconfirmed', message: normalizeApiError(error).userMessage });
+        }
       } catch (error: unknown) {
-        setNotice({ kind: 'order-failed', message: normalizeApiError(error).userMessage });
-        return;
-      }
-
-      setPhase('checkout');
-      const outcome = await GATEWAYS[order.checkout.provider].open(order, {
-        appName: env.appName,
-      });
-
-      if (outcome.kind === 'redirected') {
-        leaving = true;
-        setPhase('redirecting');
-        return;
-      }
-      if (outcome.kind === 'dismissed') {
-        setNotice({ kind: 'cancelled' });
-        return;
-      }
-      if (outcome.kind === 'failed') {
-        setNotice({ kind: 'declined' });
-        return;
-      }
-
-      setPhase('verifying');
-      try {
-        await paymentService.verifyRegistrationOrder(order.orderId, outcome.result);
-      } catch (error: unknown) {
-        setNotice({ kind: 'verify-failed', message: normalizeApiError(error).userMessage });
-      }
-    } catch (error: unknown) {
-      setNotice(
-        error instanceof GatewayUnavailableError
-          ? { kind: 'gateway-unavailable' }
-          : { kind: 'order-failed', message: normalizeApiError(error).userMessage },
-      );
-    } finally {
-      if (!leaving) {
+        setNotice(
+          error instanceof GatewayUnavailableError
+            ? { kind: 'gateway-unavailable' }
+            : { kind: 'order-failed', message: normalizeApiError(error).userMessage },
+        );
+      } finally {
         await refresh();
+        setOrder(null);
         setPhase('idle');
         running.current = false;
       }
-    }
-  }, [refresh]);
+    },
+    [refresh, setAttempt, userId],
+  );
 
-  return { phase, notice, start, busy: phase !== 'idle', clearNotice: () => setNotice(null) };
+  return {
+    phase,
+    notice,
+    order,
+    verification,
+    start,
+    busy: phase !== 'idle',
+    clearNotice: useCallback(() => setNotice(null), []),
+  };
 }

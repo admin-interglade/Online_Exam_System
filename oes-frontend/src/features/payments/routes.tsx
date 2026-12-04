@@ -1,23 +1,27 @@
+import { Receipt } from 'lucide-react';
+
 import { RequireAccess } from '@/app/access';
 import { type FeatureModule } from '@/app/routes/route-handle';
 import { ROLES } from '@/constants/roles';
+import { type AccessRequirement } from '@/types/auth';
 
-/** Registration-fee payment page. Hosted checkouts return the student here. */
-export const REGISTRATION_PAYMENT_PATH = '/app/student/payment';
+import { PAYMENT_HISTORY_PATH, REGISTRATION_PAYMENT_PATH } from './paths';
+
+const STUDENT_PAYMENTS_ACCESS: AccessRequirement = {
+  anyRole: [ROLES.STUDENT],
+  allPermissions: ['payments:read'],
+};
 
 /**
- * Students with `payments:read`. Pay Now additionally needs `payments:create`. Usability only:
- * the backend authorizes and scopes every payment request itself.
+ * Student payments: the registration-fee page and the payment history with receipts. Needs
+ * `payments:read`; Pay Now additionally needs `payments:create`. Usability only: the backend
+ * authorizes and scopes every payment request to the signed-in student.
  */
 export const paymentsModule: FeatureModule = {
   id: 'payments',
   routes: [
     {
-      element: (
-        <RequireAccess
-          requirement={{ anyRole: [ROLES.STUDENT], allPermissions: ['payments:read'] }}
-        />
-      ),
+      element: <RequireAccess requirement={STUDENT_PAYMENTS_ACCESS} />,
       children: [
         {
           path: REGISTRATION_PAYMENT_PATH,
@@ -26,7 +30,24 @@ export const paymentsModule: FeatureModule = {
             Component: (await import('./pages/RegistrationPaymentPage')).RegistrationPaymentPage,
           }),
         },
+        {
+          path: PAYMENT_HISTORY_PATH,
+          handle: { title: 'Payment history', breadcrumb: 'Payment history' },
+          lazy: async () => ({
+            Component: (await import('./pages/PaymentHistoryPage')).PaymentHistoryPage,
+          }),
+        },
       ],
+    },
+  ],
+  navigation: [
+    {
+      id: 'payment-history',
+      label: 'Payments',
+      to: PAYMENT_HISTORY_PATH,
+      icon: Receipt,
+      access: STUDENT_PAYMENTS_ACCESS,
+      order: 40,
     },
   ],
 };

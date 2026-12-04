@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { CreditCard } from 'lucide-react';
 
 import { Badge } from '@/components/common/Badge';
@@ -37,9 +38,15 @@ export function RegistrationCard({ registration, payment }: RegistrationCardProp
   }
   const reg = registration ? REGISTRATION_LABELS[registration.status] : null;
   const pay = payment ? PAYMENT_LABELS[payment.status] : null;
+  const historyHref = STUDENT_DESTINATIONS.paymentHistory;
 
   return (
-    <Card as="section" aria-label={title} title={title}>
+    <Card
+      as="section"
+      aria-label={title}
+      title={title}
+      actions={historyHref ? <Link to={historyHref}>Payment history and receipts</Link> : undefined}
+    >
       <dl className={styles.facts}>
         {reg && (
           <div className={styles.fact}>

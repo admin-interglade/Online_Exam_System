@@ -19,11 +19,107 @@
   font-size: var(--font-size-3xl);
   font-weight: var(--font-weight-bold);
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .note {
   color: var(--color-text-muted);
   font-size: var(--font-size-sm);
+}
+
+/* Fee breakdown: label left, amount right; wraps on very narrow screens. */
+.breakdown {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.line,
+.totalLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.line dt {
+  color: var(--color-text-muted);
+}
+
+.line dd,
+.totalLine dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.totalLine {
+  padding-block-start: var(--space-2);
+  border-block-start: var(--border-width) solid var(--color-border-strong);
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-bold);
+}
+
+.discount {
+  color: var(--color-success);
+  font-weight: var(--font-weight-medium);
+}
+
+.couponTag {
+  font-size: var(--font-size-sm);
+}
+
+.coupon {
+  display: grid;
+  gap: var(--space-3);
+  margin-block: var(--space-4);
+}
+
+.couponTitle {
+  font-size: var(--font-size-md);
+  font-weight: var(--font-weight-medium);
+}
+
+.couponForm {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-start;
+}
+
+.couponInput {
+  flex: 1 1 var(--size-dashboard-card-min);
+  min-width: 0;
+}
+
+/* Lines the button up with the input, below the label. */
+.couponForm > button {
+  margin-block-start: calc(var(--font-size-sm) * 1.5 + var(--space-1));
+}
+
+.appliedCoupon {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--color-success-subtle);
+}
+
+.appliedCoupon svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.messages {
+  display: grid;
+  gap: var(--space-3);
 }
 
 .actions {
@@ -32,6 +128,25 @@
   gap: var(--space-3);
   align-items: center;
   margin-block: var(--space-4) var(--space-2);
+}
+
+.success {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  margin-block-end: var(--space-4);
+}
+
+.successIcon {
+  flex: none;
+  width: var(--size-icon-lg);
+  height: var(--size-icon-lg);
+  color: var(--color-success);
+}
+
+.successTitle {
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
 }
 
 .details {
@@ -57,20 +172,36 @@
   overflow-wrap: anywhere;
 }
 
-.receipt {
-  display: inline-flex;
-  gap: var(--space-2);
-  align-items: center;
-  font-weight: var(--font-weight-medium);
-}
-
-.receipt svg {
-  width: var(--size-icon-sm);
-  height: var(--size-icon-sm);
-}
-
 @media (min-width: 1280px) {
   .layout {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.page {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.messages:empty {
+  display: none;
+}
+
+.reference {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.rowActions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.confirmationActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
 }

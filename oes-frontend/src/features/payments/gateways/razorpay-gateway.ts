@@ -1,5 +1,6 @@
 import { type PaymentOrder } from '@/types/payments';
 
+import { toMinorUnits } from '../payment-model';
 import {
   type GatewayOutcome,
   GatewayUnavailableError,
@@ -12,7 +13,7 @@ export const RAZORPAY_SCRIPT_URL = 'https://checkout.razorpay.com/v1/checkout.js
 interface RazorpaySuccess {
   razorpay_payment_id: string;
   razorpay_order_id: string;
-  razorpay_signature: string;
+  razorpay_signature?: string;
 }
 
 interface RazorpayOptions {
@@ -64,24 +65,25 @@ export function loadRazorpay(): Promise<RazorpayConstructor> {
 
 /**
  * Razorpay Standard Checkout: Razorpay's own window collects UPI, card, net-banking or wallet
- * details. Which methods appear is configured in the Razorpay account and the backend's order.
- * Only the public key id and the backend-created order id are used here.
+ * details (which methods appear is configured in the Razorpay account). Only the public key and
+ * the backend-created order are used here; the order fixes the amount charged.
  */
 export const razorpayGateway: PaymentGatewayAdapter = {
   async open(order: PaymentOrder, context: { appName: string }): Promise<GatewayOutcome> {
-    if (order.checkout.provider !== 'razorpay') {
-      throw new GatewayUnavailableError('This order is not a Razorpay order.');
+    const { orderId, gatewayKey } = order;
+    if (!orderId || !gatewayKey) {
+      throw new GatewayUnavailableError('The order has no checkout details.');
     }
-    const { keyId, providerOrderId } = order.checkout;
     const Razorpay = await loadRazorpay();
 
     return new Promise<GatewayOutcome>((resolve) => {
       let failedAttempt = false;
       const checkout = new Razorpay({
-        key: keyId,
-        order_id: providerOrderId,
-        amount: order.amount.amountMinor,
-        currency: order.amount.currency,
+        key: gatewayKey,
+        order_id: orderId,
+        // Razorpay expects subunits (paise); display only, the order defines the charge.
+        amount: toMinorUnits(order.amount, order.currency),
+        currency: order.currency,
         name: context.appName,
         description: 'Registration fee',
         // Forwarded to the backend for signature verification; never treated as paid here.
@@ -89,9 +91,9 @@ export const razorpayGateway: PaymentGatewayAdapter = {
           resolve({
             kind: 'completed',
             result: {
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_signature: response.razorpay_signature,
+              gatewayOrderId: response.razorpay_order_id,
+              gatewayPaymentId: response.razorpay_payment_id,
+              signature: response.razorpay_signature ?? null,
             },
           });
         },

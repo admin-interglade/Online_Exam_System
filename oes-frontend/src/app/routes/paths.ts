@@ -44,8 +44,14 @@ export interface LoginRedirectState {
    * Why the user is on the login page. `password-reset`: the password was just reset (a
    * confirmation, not an error). `idle`: signed out after inactivity. `signed-out`: the user
    * signed out (here or in another tab). `password-changed`: the policy ended the session after
-   * a password change.
+   * a password change. `invitation-accepted`: an invited admin just set their password.
    */
   reason?:
-    'expired' | 'unauthenticated' | 'password-reset' | 'idle' | 'signed-out' | 'password-changed';
+    | 'expired'
+    | 'unauthenticated'
+    | 'password-reset'
+    | 'idle'
+    | 'signed-out'
+    | 'password-changed'
+    | 'invitation-accepted';
 }

@@ -1,89 +1,106 @@
+import { type ApiError } from '@/services/api/api-error';
+import { type PaymentAttempt } from '@/services/payments/payment-attempt';
 import {
-  type PaymentMoney,
-  type PaymentTransaction,
-  type RegistrationPayment,
-  type RegistrationPaymentStatus,
+  type PaymentStatusDetails,
+  type PaymentVerification,
+  type RegistrationFee,
 } from '@/types/payments';
-import { type Tone } from '@/types/ui';
-
-import { type CheckoutNotice } from './use-checkout';
-
-interface StatusText {
-  label: string;
-  tone: Tone;
-  description: string;
-}
-
-/** Display wording for the backend's status. Nothing here decides a status. */
-export const PAYMENT_STATUS_TEXT: Readonly<Record<RegistrationPaymentStatus, StatusText>> = {
-  DUE: {
-    label: 'Payment due',
-    tone: 'warning',
-    description: 'Pay the registration fee to activate your account.',
-  },
-  PENDING: {
-    label: 'Confirming',
-    tone: 'info',
-    description: 'We are confirming your payment with the bank. This can take a few minutes.',
-  },
-  PAID: { label: 'Paid', tone: 'success', description: 'Your registration fee has been received.' },
-  FAILED: {
-    label: 'Failed',
-    tone: 'error',
-    description: 'Your last payment did not go through. No fee was taken for it.',
-  },
-  REFUNDED: {
-    label: 'Refunded',
-    tone: 'neutral',
-    description: 'Your registration fee was refunded.',
-  },
-  PARTIALLY_REFUNDED: {
-    label: 'Partially refunded',
-    tone: 'neutral',
-    description: 'Part of your registration fee was refunded.',
-  },
-  SPONSORED: {
-    label: 'Sponsored',
-    tone: 'success',
-    description: 'Your registration fee is paid by your school. You do not need to pay.',
-  },
-  EXEMPT: {
-    label: 'Not required',
-    tone: 'success',
-    description: 'You do not need to pay a registration fee.',
-  },
-};
-
-export const TRANSACTION_STATUS_LABELS: Readonly<Record<PaymentTransaction['status'], string>> = {
-  CREATED: 'Started',
-  PENDING: 'Confirming',
-  SUCCEEDED: 'Successful',
-  FAILED: 'Failed',
-  CANCELLED: 'Cancelled',
-  PARTIALLY_REFUNDED: 'Partially refunded',
-  REFUNDED: 'Refunded',
-};
+import { type Status, type Tone } from '@/types/ui';
 
 /**
- * Pay Now appears only when the backend allows a payment (`canPay`) for a fee that is due, or
- * after a failure when a retry is allowed. Paid, confirming, sponsored and exempt never show it.
+ * What the page shows, derived only from backend answers (fee status, payment status, verify
+ * response) plus whether this browser handed a payment to the backend for confirmation.
+ *
+ * `due`: unpaid, Pay Now. `confirming`: a submitted payment awaits the backend's final status;
+ * no new payment may start. `paid`: the backend confirmed it. `failed`: the backend reported the
+ * last payment failed; Retry Payment. `refunded`: the backend refunded the fee; no action.
+ * `unknown`: a status the app doesn't know; no action.
  */
-export function payAction(payment: RegistrationPayment): 'pay' | 'retry' | null {
-  if (!payment.canPay) return null;
-  if (payment.status === 'DUE') return 'pay';
-  if (payment.status === 'FAILED' && payment.retryAllowed) return 'retry';
-  return null;
+export type PaymentView = 'due' | 'confirming' | 'paid' | 'failed' | 'refunded' | 'unknown';
+
+export function paymentView(input: {
+  fee: RegistrationFee;
+  attempt: PaymentAttempt | null;
+  status: PaymentStatusDetails | undefined;
+  verification: PaymentVerification | null;
+}): PaymentView {
+  const { fee, attempt, status, verification } = input;
+  // A refund comes after the payment, so it outranks an earlier SUCCESS.
+  if (fee.paymentStatus === 'REFUNDED') return 'refunded';
+  const reported = [fee.paymentStatus, status?.paymentStatus, verification?.paymentStatus];
+  if (reported.includes('SUCCESS')) return 'paid';
+  const ended = (value: string | undefined) => value === 'FAILED' || value === 'ABANDONED';
+  const attemptFailed = ended(status?.paymentStatus) || ended(verification?.paymentStatus);
+  // Until the backend says otherwise, a submitted payment is unresolved: never a failure.
+  if (attempt?.submitted && !attemptFailed) return 'confirming';
+  if (attemptFailed || ended(fee.paymentStatus)) return 'failed';
+  if (fee.paymentStatus === 'PENDING') return 'due';
+  return 'unknown';
 }
 
-/** "₹499.00" for { amountMinor: 49900, currency: 'INR' }. */
-export function formatPaymentMoney(money: PaymentMoney, locale?: string): string {
+export const VIEW_TEXT: Readonly<
+  Record<PaymentView, { label: string; tone: Tone; description: string }>
+> = {
+  due: {
+    label: 'Payment pending',
+    tone: 'warning',
+    description: 'Pay the registration fee to activate your account and unlock your exams.',
+  },
+  confirming: {
+    label: 'Confirming',
+    tone: 'info',
+    description:
+      'We are confirming your payment with the payment provider. This can take a few minutes. Please do not pay again.',
+  },
+  refunded: {
+    label: 'Refunded',
+    tone: 'neutral',
+    description:
+      'Your registration fee was refunded. Contact support if you need to register again.',
+  },
+  paid: {
+    label: 'Paid',
+    tone: 'success',
+    description: 'Your registration fee has been received.',
+  },
+  failed: {
+    label: 'Payment failed',
+    tone: 'error',
+    description:
+      'Your last payment did not go through or was not completed. Your registration details are kept.',
+  },
+  unknown: {
+    label: 'Status unavailable',
+    tone: 'neutral',
+    description:
+      'We cannot show your payment status right now. Please try again later or contact support.',
+  },
+};
+
+/** Fraction digits the currency uses (2 for INR, 0 for JPY). */
+function currencyDigits(currency: string): number {
   try {
-    const format = new Intl.NumberFormat(locale, { style: 'currency', currency: money.currency });
-    const digits = format.resolvedOptions().maximumFractionDigits ?? 2;
-    return format.format(money.amountMinor / 10 ** digits);
+    return (
+      new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
+        .maximumFractionDigits ?? 2
+    );
   } catch {
-    return `${(money.amountMinor / 100).toFixed(2)} ${money.currency}`;
+    return 2;
   }
+}
+
+/** "₹1,180.00" for (1180, 'INR'). The amount is shown exactly as the backend sent it. */
+export function formatAmount(amount: number, currency: string, locale?: string): string {
+  try {
+    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(amount);
+  } catch {
+    return `${amount.toFixed(2)} ${currency}`;
+  }
+}
+
+/** 1080 INR → 108000 paise, for gateways that take subunits. */
+export function toMinorUnits(amount: number, currency: string): number {
+  return Math.round(amount * 10 ** currencyDigits(currency));
 }
 
 export function formatPaymentTime(iso: string, locale?: string): string {
@@ -92,23 +109,57 @@ export function formatPaymentTime(iso: string, locale?: string): string {
   );
 }
 
-/** A receipt link the page may open: an in-app path or an https URL. */
-export function receiptLink(url: string | null): { href: string; external: boolean } | null {
-  if (!url) return null;
-  if (url.startsWith('/') && !url.startsWith('//') && !url.includes('\\')) {
-    return { href: url, external: false };
-  }
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' ? { href: parsed.href, external: true } : null;
-  } catch {
-    return null;
-  }
+/** "ACTIVE" → "Active", "PENDING_PAYMENT" → "Pending payment". */
+export function formatAccountStatus(status: string): string {
+  const words = status.toLowerCase().replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-/** One message per checkout outcome. None of them claims the fee is paid. */
+/** Longest coupon code accepted before asking the backend. */
+export const COUPON_MAX_LENGTH = 64;
+
+/** Client-side check before asking the backend; returns an error message or null. */
+export function couponInputError(code: string): string | null {
+  if (code === '') return 'Enter a coupon code.';
+  if (code.length > COUPON_MAX_LENGTH) {
+    return `A coupon code has at most ${COUPON_MAX_LENGTH} characters.`;
+  }
+  return null;
+}
+
+/**
+ * Copy for the backend's coupon error codes (the backend message is never shown verbatim).
+ * Codes are those proposed in docs/api-contracts/registration-payment.md.
+ */
+const COUPON_ERROR_TEXT: Readonly<Record<string, string>> = {
+  COUPON_INVALID: 'This coupon code is not valid. Check the code and try again.',
+  COUPON_NOT_FOUND: 'This coupon code is not valid. Check the code and try again.',
+  COUPON_EXPIRED: 'This coupon has expired.',
+  COUPON_NOT_ELIGIBLE: 'This coupon cannot be used for your registration.',
+  COUPON_INELIGIBLE: 'This coupon cannot be used for your registration.',
+  COUPON_EXHAUSTED: 'This coupon has reached its usage limit.',
+  COUPON_USAGE_LIMIT_REACHED: 'This coupon has reached its usage limit.',
+};
+
+export function couponErrorText(error: ApiError): string {
+  if (error.code && COUPON_ERROR_TEXT[error.code]) return COUPON_ERROR_TEXT[error.code] ?? '';
+  if (error.kind === 'validation' || error.kind === 'notFound' || error.kind === 'conflict') {
+    return 'This coupon code could not be applied. Check the code and try again.';
+  }
+  return error.userMessage;
+}
+
+/** Outcomes of a checkout that are not a backend verdict. None of them claims the fee is paid. */
+export type CheckoutNotice =
+  | { kind: 'cancelled' }
+  | { kind: 'declined' }
+  | { kind: 'gateway-unavailable' }
+  | { kind: 'order-failed'; message: string }
+  | { kind: 'already-handled' }
+  | { kind: 'unconfirmed'; message: string };
+
 export function checkoutNoticeText(notice: CheckoutNotice): {
-  status: 'info' | 'warning' | 'error';
+  status: Status;
   title: string;
   body: string;
 } {
@@ -117,31 +168,37 @@ export function checkoutNoticeText(notice: CheckoutNotice): {
       return {
         status: 'info',
         title: 'Payment cancelled',
-        body: 'You closed the payment window, so nothing was paid. You can try again whenever you are ready.',
+        body: 'You closed the payment window, so nothing was paid. You can pay whenever you are ready.',
       };
     case 'declined':
       return {
         status: 'error',
         title: 'Payment not completed',
-        body: 'The payment was declined or failed. No fee was taken. You can try again or use another payment method.',
+        body: 'The payment was declined or failed. You can try again or use another payment method.',
       };
     case 'gateway-unavailable':
       return {
         status: 'error',
         title: 'Payment window unavailable',
-        body: 'The payment window could not open. Check your connection and try again.',
-      };
-    case 'verify-failed':
-      return {
-        status: 'warning',
-        title: 'We could not confirm your payment yet',
-        body: `${notice.message} If money was taken, it will show here once confirmed. Check the status before paying again.`,
+        body: 'The payment window could not open. Check your connection and try again. You were not charged.',
       };
     case 'order-failed':
       return {
         status: 'error',
         title: 'Payment could not start',
         body: `${notice.message} You were not charged.`,
+      };
+    case 'already-handled':
+      return {
+        status: 'info',
+        title: 'Payment already in progress or complete',
+        body: 'A payment for your registration fee already exists. The latest status is shown here.',
+      };
+    case 'unconfirmed':
+      return {
+        status: 'warning',
+        title: 'We could not confirm your payment yet',
+        body: `${notice.message} If money was taken, it will show here once confirmed. Check the status before paying again.`,
       };
   }
 }

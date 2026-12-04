@@ -6,13 +6,16 @@
  * "Pending API contracts" list instead of being guessed.
  */
 export { ADMIN_DASHBOARD_ENDPOINTS } from './admin-dashboard-endpoints';
+export { ADMIN_PAYMENT_ENDPOINTS } from './admin-payment-endpoints';
 export { ADMIN_USER_ENDPOINTS } from './admin-user-endpoints';
 export { AUTH_ENDPOINTS } from './auth-endpoints';
 export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
+export { FEE_CONFIGURATION_ENDPOINTS } from './fee-configuration-endpoints';
 export { FINANCIAL_REPORT_ENDPOINTS } from './financial-report-endpoints';
 export { ORGANIZATION_DASHBOARD_ENDPOINTS } from './organization-dashboard-endpoints';
 export { ORGANIZATION_REVENUE_ENDPOINTS } from './organization-revenue-endpoints';
 export { PAYMENT_ENDPOINTS } from './payment-endpoints';
+export { PAYMENT_RECONCILIATION_ENDPOINTS } from './payment-reconciliation-endpoints';
 export { PUBLIC_SITE_ENDPOINTS } from './public-site-endpoints';
 export { REGISTRATION_ENDPOINTS } from './registration-endpoints';
 export { SCHOOL_ADMIN_DASHBOARD_ENDPOINTS } from './school-admin-dashboard-endpoints';
