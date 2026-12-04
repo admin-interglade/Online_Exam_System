@@ -48,7 +48,11 @@ function period(value: unknown): ReportingPeriod {
 
 function column(value: unknown): ReportColumn {
   const raw = record(value);
-  const base = { key: text(raw.key), header: text(raw.header), kind: oneOf(raw.kind, COLUMN_KINDS) };
+  const base = {
+    key: text(raw.key),
+    header: text(raw.header),
+    kind: oneOf(raw.kind, COLUMN_KINDS),
+  };
   return raw.available === true ? { ...base, available: true } : { ...base, ...unavailable(raw) };
 }
 

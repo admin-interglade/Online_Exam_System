@@ -1,8 +1,4 @@
-import {
-  type ExportFormat,
-  type ExportStatus,
-  type ReportType,
-} from '@/types/financial-reports';
+import { type ExportFormat, type ExportStatus, type ReportType } from '@/types/financial-reports';
 import { type Tone } from '@/types/ui';
 
 export const REPORT_LABELS: Record<ReportType, string> = {

@@ -1,9 +1,5 @@
 import { readFilters as readRevenueFilters } from '@/features/organization-revenue/revenue-model';
-import {
-  REPORT_TYPES,
-  type ReportFilters,
-  type ReportType,
-} from '@/types/financial-reports';
+import { REPORT_TYPES, type ReportFilters, type ReportType } from '@/types/financial-reports';
 import { PAYMENT_STATUSES, type PaymentStatus } from '@/types/organization-revenue';
 
 /*
@@ -27,7 +23,14 @@ export const NO_REPORT_FILTERS: ReportFilters = {
 /** Sort fields per report, as the backend accepts them. */
 export const SORT_FIELDS: Record<ReportType, readonly string[]> = {
   TRANSACTIONS: ['transactionDate', 'amount', 'schoolName', 'status', 'studentName'],
-  SCHOOL_PAYMENT_SUMMARY: ['schoolName', 'gross', 'net', 'refunds', 'collectedCount', 'pendingAmount'],
+  SCHOOL_PAYMENT_SUMMARY: [
+    'schoolName',
+    'gross',
+    'net',
+    'refunds',
+    'collectedCount',
+    'pendingAmount',
+  ],
 };
 
 export const DEFAULT_SORT: Record<ReportType, string> = {

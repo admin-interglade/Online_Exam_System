@@ -58,8 +58,7 @@ export function useFinancialExports() {
   return useQuery({
     queryKey: FINANCIAL_REPORT_QUERY_KEYS.exports(),
     queryFn: ({ signal }) => financialReportsService.fetchExports(signal),
-    refetchInterval: (query) =>
-      (query.state.data ?? []).some(isRunning) ? EXPORT_POLL_MS : false,
+    refetchInterval: (query) => ((query.state.data ?? []).some(isRunning) ? EXPORT_POLL_MS : false),
     meta: SECTION_META,
   });
 }

@@ -5,9 +5,16 @@ import { Badge } from '@/components/common/Badge';
 import { Card } from '@/components/common/Card';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { DataTable, type DataTableColumn } from '@/components/tables';
-import { formatCount, formatPeriod, humanizeStatus } from '@/features/dashboards/portal-admin/format';
+import {
+  formatCount,
+  formatPeriod,
+  humanizeStatus,
+} from '@/features/dashboards/portal-admin/format';
 import { formatMethod, formatMoney } from '@/features/organization-revenue/format';
-import { useSchoolSummaryPreview, useTransactionPreview } from '@/hooks/use-financial-reports-queries';
+import {
+  useSchoolSummaryPreview,
+  useTransactionPreview,
+} from '@/hooks/use-financial-reports-queries';
 import { type ReportParams } from '@/services/financial-reports/financial-reports-service';
 import {
   type ReportColumn,
@@ -86,11 +93,14 @@ const empty = (
   />
 );
 
-export function TransactionsPreview({ params, sort, page, onSortChange, onPageChange }: PreviewProps) {
-  const query = useTransactionPreview(
-    { ...params, sort, page, pageSize: PREVIEW_PAGE_SIZE },
-    true,
-  );
+export function TransactionsPreview({
+  params,
+  sort,
+  page,
+  onSortChange,
+  onPageChange,
+}: PreviewProps) {
+  const query = useTransactionPreview({ ...params, sort, page, pageSize: PREVIEW_PAGE_SIZE }, true);
   const data = query.data;
   const timeZone = data?.timeZone ?? 'UTC';
 
@@ -259,8 +269,20 @@ export function SchoolSummaryPreview({ params, sort, onSortChange }: PreviewProp
       align: 'end',
       cell: (row) => formatCount(row.collectedCount),
     },
-    { id: 'gross', header: 'Amount paid', sortable: true, align: 'end', cell: (row) => money(row.gross) },
-    { id: 'refunds', header: 'Refunds', sortable: true, align: 'end', cell: (row) => money(row.refunds) },
+    {
+      id: 'gross',
+      header: 'Amount paid',
+      sortable: true,
+      align: 'end',
+      cell: (row) => money(row.gross),
+    },
+    {
+      id: 'refunds',
+      header: 'Refunds',
+      sortable: true,
+      align: 'end',
+      cell: (row) => money(row.refunds),
+    },
     { id: 'net', header: 'Net', sortable: true, align: 'end', cell: (row) => money(row.net) },
     {
       id: 'pendingAmount',
