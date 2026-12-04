@@ -110,6 +110,9 @@ async function renderDashboard() {
 }
 
 const section = (name: string) => screen.getByRole('region', { name });
+/** The competition banner: its heading changes with the exam window. */
+const findHero = () =>
+  screen.findByRole('region', { name: /The Competition|This Round Has Closed/ });
 
 describe('Student dashboard', () => {
   beforeEach(() => {
@@ -133,7 +136,9 @@ describe('Student dashboard', () => {
   it('loads every widget with one request that carries no student id', async () => {
     const get = vi.spyOn(http, 'get').mockResolvedValue({ data: FULL });
     await renderDashboard();
-    expect(await screen.findByRole('heading', { name: 'Student dashboard' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /Welcome back, Kavya!/ }),
+    ).toBeInTheDocument();
     expect(await screen.findByText('Winter Olympiad')).toBeInTheDocument();
     // The session check (/auth/me) also uses http.get; count only dashboard requests.
     const dashboardCalls = get.mock.calls.filter(([url]) => url === '/student/dashboard');
@@ -141,17 +146,20 @@ describe('Student dashboard', () => {
     expect(JSON.stringify(dashboardCalls[0]?.[1] ?? {})).not.toMatch(/student.?id|u1/i);
   });
 
-  it('shows payment due with Pay Now, and the backend amount', async () => {
+  it('shows the fee due, and Enroll opens the competition registration form', async () => {
     vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue(FULL);
     await renderDashboard();
-    const card = await screen.findByRole('region', { name: 'Registration and payment' });
+    const card = await findHero();
     expect(within(card).getByText('Pending payment')).toBeInTheDocument();
-    expect(within(card).getByText('₹499.00')).toBeInTheDocument();
-    // Pay Now leads to the registration-fee payment page (OES payments feature).
-    expect(within(card).getByRole('link', { name: /Pay Now/ })).toHaveAttribute(
+    expect(within(card).getByText(/₹499\.00 due/)).toBeInTheDocument();
+    // Enroll leads to the registration form for the upcoming exam, which then leads to payment.
+    expect(within(card).getByRole('link', { name: /Enroll for Examination/ })).toHaveAttribute(
       'href',
-      '/app/student/payment',
+      '/app/student/competitions/e1/register',
     );
+    expect(
+      within(card).getByRole('link', { name: /Payment history and receipts/ }),
+    ).toHaveAttribute('href', '/app/student/payments');
   });
 
   it('never shows Pay Now once paid', async () => {
@@ -161,29 +169,36 @@ describe('Student dashboard', () => {
       payment: { status: 'PAID', amountDue: null, canPay: false },
     });
     await renderDashboard();
-    const card = await screen.findByRole('region', { name: 'Registration and payment' });
+    const card = await findHero();
+    expect(within(card).getByText('Active')).toBeInTheDocument();
     expect(within(card).getByText('Paid')).toBeInTheDocument();
-    expect(within(card).queryByRole('link', { name: /Pay Now/ })).not.toBeInTheDocument();
+    expect(
+      within(card).queryByRole('link', { name: /Enroll for Examination/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('counts down to an exam that is not open, without a Start Exam action', async () => {
     vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue(FULL);
     await renderDashboard();
-    const card = await screen.findByRole('region', { name: 'Upcoming exam' });
+    const card = await findHero();
+    expect(within(card).getByText('Upcoming')).toBeInTheDocument();
     expect(within(card).getByText(/Opens in 3d 2h 00m/)).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Start Exam' })).not.toBeInTheDocument();
-    expect(within(card).getByText('90 minutes')).toBeInTheDocument();
   });
 
   it('offers Start Exam when the window is open and the student is eligible', async () => {
     vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue({
       ...FULL,
+      registration: { status: 'ACTIVE' },
+      payment: { status: 'PAID', amountDue: null, canPay: false },
       upcomingExam: { ...OPEN_EXAM, canStart: true },
     });
     await renderDashboard();
-    const card = await screen.findByRole('region', { name: 'Upcoming exam' });
+    const card = await screen.findByRole('region', { name: /The Competition is Live!/ });
+    expect(within(card).getByText('Live now')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Start Exam' })).toBeInTheDocument();
     expect(within(card).getByText(/closes in 50:00/)).toBeInTheDocument();
+    expect(within(card).getByText(/Duration: 90 minutes/)).toBeInTheDocument();
   });
 
   it('hides Start Exam when the window is open but the student is not eligible', async () => {
@@ -192,7 +207,7 @@ describe('Student dashboard', () => {
       upcomingExam: { ...OPEN_EXAM, canStart: false },
     });
     await renderDashboard();
-    const card = await screen.findByRole('region', { name: 'Upcoming exam' });
+    const card = await findHero();
     expect(within(card).getByText(/not eligible to start/)).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Start Exam' })).not.toBeInTheDocument();
   });
@@ -203,21 +218,40 @@ describe('Student dashboard', () => {
       upcomingExam: { ...OPEN_EXAM, windowStatus: 'CLOSED', canStart: false, endsInSeconds: null },
     });
     await renderDashboard();
-    const card = await screen.findByRole('region', { name: 'Upcoming exam' });
-    expect(within(card).getByText('The exam window has closed')).toBeInTheDocument();
+    const card = await findHero();
+    expect(within(card).getByText('The exam window has closed.')).toBeInTheDocument();
     expect(within(card).queryByRole('button', { name: 'Start Exam' })).not.toBeInTheDocument();
   });
 
   it('shows practice usage from the configured limit, the latest result and rank', async () => {
     vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue(FULL);
     await renderDashboard();
-    const practice = await screen.findByRole('region', { name: 'Practice tests today' });
-    expect(within(practice).getByText('7')).toBeInTheDocument();
+    const practice = await screen.findByRole('region', { name: "Let's Practice!" });
+    expect(within(practice).getByText(/remaining today/)).toHaveTextContent('7 remaining today');
     expect(within(practice).getByText(/3 of 10 used/)).toBeInTheDocument();
-    const result = section('Latest result');
-    expect(within(result).getByText('82.5%')).toBeInTheDocument();
-    expect(within(result).getByText('#12')).toBeInTheDocument();
-    expect(within(result).getByText(/of 340/)).toBeInTheDocument();
+    const hero = await findHero();
+    expect(within(hero).getByText('82.5%')).toBeInTheDocument();
+    expect(hero).toHaveTextContent('#12 of 340');
+    expect(hero).toHaveTextContent('Ranked within Junior category.');
+  });
+
+  it('keeps Start Practice disabled until the practice screen exists', async () => {
+    vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue(FULL);
+    await renderDashboard();
+    const practice = await screen.findByRole('region', { name: "Let's Practice!" });
+    expect(within(practice).getByRole('button', { name: /Start Practice/ })).toBeDisabled();
+    expect(within(practice).getByText('Practice tests open here soon.')).toBeInTheDocument();
+  });
+
+  it('hides Start Practice once the daily limit is reached', async () => {
+    vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue({
+      ...FULL,
+      practice: { usedToday: 10, dailyLimit: 10, remainingToday: 0 },
+    });
+    await renderDashboard();
+    const practice = await screen.findByRole('region', { name: "Let's Practice!" });
+    expect(within(practice).getByText(/reached today’s limit/)).toBeInTheDocument();
+    expect(within(practice).queryByRole('button', { name: /Start Practice/ })).toBeNull();
   });
 
   it('opens safe study-material links only, and marks unread notifications', async () => {
@@ -236,12 +270,13 @@ describe('Student dashboard', () => {
   it('renders empty states when the backend has nothing yet', async () => {
     vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue(EMPTY);
     await renderDashboard();
-    expect(await screen.findByText('No upcoming exam')).toBeInTheDocument();
+    const hero = await findHero();
+    expect(within(hero).getByText('Coming soon')).toBeInTheDocument();
+    expect(within(hero).queryByRole('link')).toBeNull();
     expect(screen.getByText('No level assigned yet')).toBeInTheDocument();
-    expect(screen.getByText('No results yet')).toBeInTheDocument();
+    expect(screen.getByText(/daily practice allowance appears here/)).toBeInTheDocument();
     expect(screen.getByText('No recommendations yet')).toBeInTheDocument();
     expect(screen.getByText("You're all caught up")).toBeInTheDocument();
-    expect(screen.getByText('Practice usage not available')).toBeInTheDocument();
   });
 
   it('shows an error with a working retry', async () => {

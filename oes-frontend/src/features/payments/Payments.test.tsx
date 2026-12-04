@@ -75,7 +75,7 @@ async function renderPayment() {
       <App />
     </AppProviders>,
   );
-  return screen.findByRole('heading', { name: 'Registration fee', level: 1 });
+  return screen.findByRole('heading', { level: 1 });
 }
 
 const feeCard = () => screen.findByRole('region', { name: 'Registration fee' });
@@ -103,7 +103,7 @@ describe('Registration fee payment page', () => {
     store.dispatch(sessionCleared());
   });
 
-  it('shows the backend fee breakdown, status and Pay Now', async () => {
+  it('shows the backend fee breakdown, status and Pay Securely', async () => {
     vi.spyOn(paymentService, 'fetchRegistrationFee').mockResolvedValue(FEE);
     await renderPayment();
 
@@ -111,10 +111,13 @@ describe('Registration fee payment page', () => {
     expect(line(card, 'Registration fee')).toBe('₹1,000.00');
     expect(line(card, 'Taxes')).toBe('₹180.00');
     expect(line(card, 'Discount')).toBe('None');
-    expect(line(card, 'Total payable')).toBe('₹1,180.00');
-    expect(line(card, 'Currency')).toBe('INR');
+    expect(line(card, 'Total amount')).toBe('₹1,180.00');
+    expect(card).toHaveTextContent('Currency: INR');
+    expect(within(card).getByRole('button', { name: /^Pay Securely/ })).toHaveTextContent(
+      'Pay Securely ₹1,180.00',
+    );
     expect(within(card).getByText('Payment pending')).toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: 'Pay Now' })).toBeEnabled();
+    expect(within(card).getByRole('button', { name: /^Pay Securely/ })).toBeEnabled();
   });
 
   it('shows a loading state, then an error with retry when the fee cannot be loaded', async () => {
@@ -127,7 +130,7 @@ describe('Registration fee payment page', () => {
 
     expect(await screen.findByText("We couldn't load your registration fee")).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /try again/i }));
-    expect(await screen.findByRole('button', { name: 'Pay Now' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^Pay Securely/ })).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
@@ -154,9 +157,9 @@ describe('Registration fee payment page', () => {
     expect(validate).toHaveBeenCalledWith('WELCOME10', null);
     expect(within(card).getByLabelText('Use a different coupon code')).toHaveValue('');
     expect(line(card, 'Discount (WELCOME10)')).toBe('− ₹100.00');
-    expect(line(card, 'Total payable')).toBe('₹1,080.00');
+    expect(line(card, 'Total amount')).toBe('₹1,080.00');
 
-    await user.click(within(card).getByRole('button', { name: 'Pay Now' }));
+    await user.click(within(card).getByRole('button', { name: /^Pay Securely/ }));
     await waitFor(() => {
       expect(create).toHaveBeenCalledWith({
         couponCode: 'WELCOME10',
@@ -168,7 +171,7 @@ describe('Registration fee payment page', () => {
     expect(await within(card).findByText('Payment cancelled')).toBeInTheDocument();
 
     await user.click(within(card).getByRole('button', { name: 'Remove coupon' }));
-    expect(line(card, 'Total payable')).toBe('₹1,180.00');
+    expect(line(card, 'Total amount')).toBe('₹1,180.00');
     expect(line(card, 'Discount')).toBe('None');
   });
 
@@ -187,7 +190,7 @@ describe('Registration fee payment page', () => {
     await user.type(within(card).getByLabelText('Coupon code'), 'OLD50');
     await user.click(within(card).getByRole('button', { name: 'Apply Coupon' }));
     expect(await within(card).findByText('This coupon has expired.')).toBeInTheDocument();
-    expect(line(card, 'Total payable')).toBe('₹1,180.00');
+    expect(line(card, 'Total amount')).toBe('₹1,180.00');
   });
 
   it('pays, verifies with the backend, and only then shows success and activation', async () => {
@@ -216,7 +219,7 @@ describe('Registration fee payment page', () => {
     const user = userEvent.setup();
     await renderPayment();
 
-    await user.click(await screen.findByRole('button', { name: 'Pay Now' }));
+    await user.click(await screen.findByRole('button', { name: /^Pay Securely/ }));
     expect(create).toHaveBeenCalledWith({
       couponCode: null,
       idempotencyKey: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
@@ -229,16 +232,23 @@ describe('Registration fee payment page', () => {
     });
 
     const confirmation = await screen.findByRole('region', { name: 'Payment confirmation' });
-    expect(within(confirmation).getByText('Payment successful')).toBeInTheDocument();
+    expect(within(confirmation).getByText('Payment Successful!')).toBeInTheDocument();
     expect(await within(confirmation).findByText('GATEWAY-PAY-1001')).toBeInTheDocument();
     expect(within(confirmation).getByText('PAY-1001')).toBeInTheDocument();
     expect(within(confirmation).getByText('Active')).toBeInTheDocument();
     expect(within(confirmation).getByText('Unlocked')).toBeInTheDocument();
-    expect(within(confirmation).getByRole('link', { name: /go to dashboard/i })).toHaveAttribute(
+    expect(within(confirmation).getByText('Confirmed')).toBeInTheDocument();
+    await user.click(
+      within(confirmation).getByRole('button', { name: /Continue to Registration Confirmation/ }),
+    );
+    const registered = await screen.findByRole('region', { name: 'Registration confirmation' });
+    expect(within(registered).getByRole('heading', { name: "You're Registered!" })).toHaveFocus();
+    expect(within(registered).getByText('Kavya Rao')).toBeInTheDocument();
+    expect(within(registered).getByRole('link', { name: /Go to Student Home/ })).toHaveAttribute(
       'href',
       '/app/dashboard',
     );
-    expect(screen.queryByRole('button', { name: 'Pay Now' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Pay Securely/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Coupon code')).not.toBeInTheDocument();
     // The session is re-read so permissions granted on activation apply.
     await waitFor(() => {
@@ -246,7 +256,7 @@ describe('Registration fee payment page', () => {
     });
   });
 
-  it('starts only one order when Pay Now is clicked repeatedly', async () => {
+  it('starts only one order when Pay Securely is clicked repeatedly', async () => {
     vi.spyOn(paymentService, 'fetchRegistrationFee').mockResolvedValue(FEE);
     let resolveOrder: (order: PaymentOrder) => void = () => undefined;
     const create = vi.spyOn(paymentService, 'createOrder').mockImplementation(
@@ -259,7 +269,7 @@ describe('Registration fee payment page', () => {
     const user = userEvent.setup();
     await renderPayment();
 
-    const pay = await screen.findByRole('button', { name: 'Pay Now' });
+    const pay = await screen.findByRole('button', { name: /^Pay Securely/ });
     await user.click(pay);
     await user.click(pay);
     await user.dblClick(pay);
@@ -272,7 +282,7 @@ describe('Registration fee payment page', () => {
     expect(await screen.findByText('Payment cancelled')).toBeInTheDocument();
   });
 
-  it('after a cancelled checkout, Pay Now reuses the same order request (no double charge)', async () => {
+  it('after a cancelled checkout, paying again reuses the same order request (no double charge)', async () => {
     vi.spyOn(paymentService, 'fetchRegistrationFee').mockResolvedValue(FEE);
     const create = vi.spyOn(paymentService, 'createOrder').mockResolvedValue(ORDER);
     vi.spyOn(paymentGateway, 'open').mockResolvedValue({ kind: 'dismissed' });
@@ -280,9 +290,9 @@ describe('Registration fee payment page', () => {
     const user = userEvent.setup();
     await renderPayment();
 
-    await user.click(await screen.findByRole('button', { name: 'Pay Now' }));
+    await user.click(await screen.findByRole('button', { name: /^Pay Securely/ }));
     expect(await screen.findByText('Payment cancelled')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Pay Now' }));
+    await user.click(screen.getByRole('button', { name: /^Pay Securely/ }));
     await waitFor(() => {
       expect(create).toHaveBeenCalledTimes(2);
     });
@@ -303,7 +313,7 @@ describe('Registration fee payment page', () => {
     const user = userEvent.setup();
     await renderPayment();
 
-    await user.click(await screen.findByRole('button', { name: 'Pay Now' }));
+    await user.click(await screen.findByRole('button', { name: /^Pay Securely/ }));
     const card = await feeCard();
     const retry = await within(card).findByRole('button', { name: 'Retry Payment' });
     expect(within(card).getByRole('alert')).toHaveTextContent('Payment failed');
@@ -337,15 +347,15 @@ describe('Registration fee payment page', () => {
     const user = userEvent.setup();
     await renderPayment();
 
-    await user.click(await screen.findByRole('button', { name: 'Pay Now' }));
+    await user.click(await screen.findByRole('button', { name: /^Pay Securely/ }));
     const card = await feeCard();
     expect(
       await within(card).findByText('We could not confirm your payment yet'),
     ).toBeInTheDocument();
     expect(within(card).getByText('Confirming')).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Check payment status' })).toBeInTheDocument();
-    expect(within(card).queryByRole('button', { name: /Pay Now|Retry Payment/ })).toBeNull();
-    expect(screen.queryByText('Payment successful')).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: /^Pay Securely|Retry Payment/ })).toBeNull();
+    expect(screen.queryByText('Payment Successful!')).not.toBeInTheDocument();
   });
 
   it('after a refresh, shows the stored payment as confirming and creates no new order', async () => {
@@ -390,10 +400,10 @@ describe('Registration fee payment page', () => {
     const card = await feeCard();
     expect(await within(card).findByText('Payment confirmation in progress')).toBeInTheDocument();
     expect(status).toHaveBeenCalledWith('PAY-1001', expect.anything());
-    expect(within(card).queryByRole('button', { name: 'Pay Now' })).toBeNull();
+    expect(within(card).queryByRole('button', { name: /^Pay Securely/ })).toBeNull();
 
     await user.click(within(card).getByRole('button', { name: 'Check payment status' }));
-    expect(await screen.findByText('Payment successful')).toBeInTheDocument();
+    expect(await screen.findByText('Payment Successful!')).toBeInTheDocument();
     expect(create).not.toHaveBeenCalled();
     await waitFor(() => {
       expect(paymentAttemptStore.read('u1')?.submitted).toBe(false);
@@ -403,8 +413,8 @@ describe('Registration fee payment page', () => {
   it('never offers payment for an already-paid registration', async () => {
     vi.spyOn(paymentService, 'fetchRegistrationFee').mockResolvedValue(PAID_FEE);
     await renderPayment();
-    expect(await screen.findByText('Payment successful')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /Pay Now|Retry Payment/ })).toBeNull();
+    expect(await screen.findByText('Payment Successful!')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Pay Securely|Retry Payment/ })).toBeNull();
     expect(screen.queryByLabelText('Coupon code')).not.toBeInTheDocument();
     // Account status and exam access are not claimed without the backend saying so.
     expect(screen.queryByText('Unlocked')).not.toBeInTheDocument();
@@ -419,7 +429,7 @@ describe('Registration fee payment page', () => {
     const user = userEvent.setup();
     await renderPayment();
 
-    await user.click(await screen.findByRole('button', { name: 'Pay Now' }));
+    await user.click(await screen.findByRole('button', { name: /^Pay Securely/ }));
     expect(await screen.findByText('Payment already in progress or complete')).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
   });
@@ -433,20 +443,20 @@ describe('Registration fee payment page', () => {
     const user = userEvent.setup();
     await renderPayment();
 
-    await user.click(await screen.findByRole('button', { name: 'Pay Now' }));
+    await user.click(await screen.findByRole('button', { name: /^Pay Securely/ }));
     expect(await screen.findByText('Payment could not start')).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Pay Now' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: /^Pay Securely/ })).toBeEnabled();
   });
 
-  it('hides Pay Now without the payments:create permission', async () => {
+  it('hides the pay button without the payments:create permission', async () => {
     store.dispatch(sessionCleared());
     signIn(['student-dashboard:view', 'payments:read']);
     vi.spyOn(paymentService, 'fetchRegistrationFee').mockResolvedValue(FEE);
     await renderPayment();
     const card = await feeCard();
     expect(within(card).getByText('Payment pending')).toBeInTheDocument();
-    expect(within(card).queryByRole('button', { name: 'Pay Now' })).toBeNull();
+    expect(within(card).queryByRole('button', { name: /^Pay Securely/ })).toBeNull();
   });
 });
 
@@ -688,7 +698,7 @@ describe('Failed and abandoned payments (student)', () => {
     const user = userEvent.setup();
     await renderPayment();
 
-    await user.click(await screen.findByRole('button', { name: 'Pay Now' }));
+    await user.click(await screen.findByRole('button', { name: /^Pay Securely/ }));
     expect(await screen.findByText('Payment confirmation in progress')).toBeInTheDocument();
     expect(open).not.toHaveBeenCalled();
   });

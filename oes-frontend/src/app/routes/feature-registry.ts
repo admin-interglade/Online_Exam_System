@@ -3,6 +3,7 @@ import { LayoutDashboard } from 'lucide-react';
 import { accountModule } from '@/features/account/routes';
 import { adminUsersModule } from '@/features/admin-users/routes';
 import { authenticationModule } from '@/features/authentication/routes';
+import { competitionRegistrationModule } from '@/features/competition-registration/routes';
 import { dashboardsModule } from '@/features/dashboards/routes';
 import { feeConfigurationModule } from '@/features/fee-configuration/routes';
 import { financialReportsModule } from '@/features/financial-reports/routes';
@@ -53,6 +54,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   studentProfileModule,
   guardianConsentModule,
   notificationsModule,
+  competitionRegistrationModule,
   paymentsModule,
   paymentReconciliationModule,
   feeConfigurationModule,

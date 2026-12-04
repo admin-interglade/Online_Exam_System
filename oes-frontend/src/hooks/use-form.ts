@@ -102,6 +102,25 @@ export function useForm<TValues extends Record<string, unknown>>({
     return { ...next, ...validateForm?.(values) };
   }, [validateField, validateForm, values]);
 
+  /**
+   * Validates (and marks touched) only the given fields, e.g. one step of a multi-step form.
+   * Returns the invalid ones in the order given, so the caller can focus the first.
+   */
+  const validateFields = useCallback(
+    (names: ReadonlyArray<keyof TValues>): Array<keyof TValues> => {
+      const formErrors: FieldErrors<TValues> = validateForm?.(values) ?? {};
+      const next: FieldErrors<TValues> = {};
+      for (const name of names) next[name] = formErrors[name] ?? validateField(name, values);
+      setErrors((prev) => ({ ...prev, ...next }));
+      setTouched((prev) => ({
+        ...prev,
+        ...(Object.fromEntries(names.map((name) => [name, true])) as Touched<TValues>),
+      }));
+      return names.filter((name) => next[name]);
+    },
+    [validateField, validateForm, values],
+  );
+
   const handleSubmit = useCallback(
     async (event?: SyntheticEvent<HTMLFormElement>) => {
       event?.preventDefault();
@@ -196,6 +215,7 @@ export function useForm<TValues extends Record<string, unknown>>({
     isDirty,
     submitError,
     handleSubmit,
+    validateFields,
     setFieldValue,
     setFieldError,
     reset,

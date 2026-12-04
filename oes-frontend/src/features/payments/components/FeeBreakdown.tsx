@@ -39,12 +39,12 @@ export function FeeBreakdown({ fee, coupon }: FeeBreakdownProps) {
         </dd>
       </div>
       <div className={styles.totalLine}>
-        <dt>Total payable</dt>
+        <dt>Total amount</dt>
         <dd>{money(total)}</dd>
-      </div>
-      <div className={styles.line}>
-        <dt>Currency</dt>
-        <dd>{fee.currency}</dd>
+        <dd className={styles.currencyCode}>
+          <span className="srOnly">Currency: </span>
+          {fee.currency}
+        </dd>
       </div>
     </dl>
   );

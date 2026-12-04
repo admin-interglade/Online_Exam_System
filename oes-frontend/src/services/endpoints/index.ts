@@ -9,6 +9,7 @@ export { ADMIN_DASHBOARD_ENDPOINTS } from './admin-dashboard-endpoints';
 export { ADMIN_PAYMENT_ENDPOINTS } from './admin-payment-endpoints';
 export { ADMIN_USER_ENDPOINTS } from './admin-user-endpoints';
 export { AUTH_ENDPOINTS } from './auth-endpoints';
+export { COMPETITION_REGISTRATION_ENDPOINTS } from './competition-registration-endpoints';
 export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
 export { FEE_CONFIGURATION_ENDPOINTS } from './fee-configuration-endpoints';
 export { FINANCIAL_REPORT_ENDPOINTS } from './financial-report-endpoints';

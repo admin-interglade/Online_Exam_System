@@ -126,6 +126,42 @@
   --size-stage-dot: 36px;
   --size-hero-art: 560px;
 
+  /* ---------- Student dashboard (Figma "online-exam-portal", Student Dashboard) ---------- */
+  --color-dashboard-indigo: light-dark(#4f46e5, #818cf8);
+  --color-dashboard-teal: light-dark(#0f766e, #2dd4bf);
+  --color-dashboard-orange: light-dark(#ea580c, #fb923c);
+  --color-dashboard-live: #ef4444;
+  --color-dashboard-tile: color-mix(in srgb, var(--color-on-brand) 14%, transparent);
+  --color-dashboard-calc: light-dark(#3b82f6, #3b82f6);
+  --color-dashboard-calc-edge: light-dark(#2563eb, #1d4ed8);
+  --color-dashboard-calc-key: #fff;
+  --color-dashboard-calc-ink: #1e3a8a;
+  --color-dashboard-eraser: light-dark(#f472b6, #f472b6);
+  --gradient-dashboard-hero: linear-gradient(120deg, #5b4cf0 0%, #4f46e5 60%, #5b3fe8 100%);
+  --gradient-dashboard-banner: linear-gradient(120deg, #4f6af0 0%, #5b4cf0 55%, #6d3fe8 100%);
+  --gradient-dashboard-format: linear-gradient(
+    120deg,
+    var(--color-tint-blue) 0%,
+    var(--color-tint-violet) 100%
+  );
+  --font-size-dashboard-title: clamp(28px, 3.4vw, 40px);
+  --font-size-dashboard-hero: clamp(28px, 3.6vw, 44px);
+  --font-size-dashboard-number: clamp(36px, 4vw, 48px);
+  --shadow-dashboard-calc: 0 8px 0 var(--color-dashboard-calc-edge), var(--shadow-lg);
+  --size-dashboard-hero-min: 360px;
+
+  /* ---------- Competition registration & payment (Figma "online-exam-portal") ---------- */
+  --gradient-registration-panel: linear-gradient(160deg, #6d4cf5 0%, #5b3fe8 100%);
+  --gradient-payment-summary: linear-gradient(160deg, #2563eb 0%, #4f46e5 100%);
+  --color-registration-highlight: #fcd34d;
+  --color-registration-panel-inset: color-mix(in srgb, var(--color-on-brand) 12%, transparent);
+  --color-registration-panel-line: color-mix(in srgb, var(--color-on-brand) 22%, transparent);
+  --size-registration-canvas: 1120px;
+  --size-registration-panel: 420px;
+  --size-success-badge: 96px;
+  --size-dashboard-question: 340px;
+  --size-dashboard-art: 440px;
+
   /* ---------- Typography ---------- */
   --font-family-base:
     'Inter Variable', inter, system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;

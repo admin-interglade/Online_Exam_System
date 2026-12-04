@@ -295,7 +295,9 @@ describe('Student notifications', () => {
     );
     const count = vi.spyOn(notificationsService, 'fetchUnreadCount').mockResolvedValue(1);
     await renderPortal();
-    expect(await screen.findByRole('heading', { name: 'Student dashboard' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /Welcome back, Kavya!/ }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Notifications/ })).not.toBeInTheDocument();
     expect(count).not.toHaveBeenCalled();
     store.dispatch(sessionCleared());

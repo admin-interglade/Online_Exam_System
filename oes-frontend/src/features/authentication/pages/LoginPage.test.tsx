@@ -78,7 +78,7 @@ describe('Login page', () => {
     await user.click(within(form).getByLabelText(/^Remember me/));
     await submit(user, form);
 
-    expect(await screen.findByRole('heading', { name: 'Student dashboard' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: /Welcome back, Asha!/ })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/app/student');
     expect(login).toHaveBeenCalledWith({
       identifier: 'asha@example.com',

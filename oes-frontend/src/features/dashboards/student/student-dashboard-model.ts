@@ -131,3 +131,27 @@ export function materialLink(url: string | null): { href: string; external: bool
     return null;
   }
 }
+
+/** "2 October — 10 October" for an exam window, in the exam's published time zone when known. */
+export function formatDateRange(
+  startIso: string,
+  endIso: string,
+  timeZone?: string | null,
+  locale?: string,
+): string {
+  const options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'long' };
+  let format: Intl.DateTimeFormat;
+  try {
+    format = new Intl.DateTimeFormat(locale, { ...options, ...(timeZone ? { timeZone } : {}) });
+  } catch {
+    format = new Intl.DateTimeFormat(locale, options);
+  }
+  const start = format.format(new Date(startIso));
+  const end = format.format(new Date(endIso));
+  return start === end ? start : `${start} — ${end}`;
+}
+
+/** The first word of a display name, for the greeting ("Kavya" for "Kavya Rao"). */
+export function firstName(displayName: string): string {
+  return displayName.trim().split(/\s+/)[0] ?? displayName;
+}

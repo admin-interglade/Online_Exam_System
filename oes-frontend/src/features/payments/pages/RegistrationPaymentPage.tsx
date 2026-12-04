@@ -1,6 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
-import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
 import { useAccess } from '@/hooks/use-access';
@@ -10,12 +9,15 @@ import {
   useRefreshSessionAfterPayment,
   useRegistrationFee,
 } from '@/hooks/use-registration-payment';
+import { useStudentDashboard } from '@/hooks/use-student-dashboard';
 import { useAppSelector } from '@/store/hooks';
 import { selectCurrentUser } from '@/store/slices/auth-slice';
 
+import { toCompetitionSummary } from '../competition-summary';
 import { CouponForm } from '../components/CouponForm';
 import { PaymentConfirmation } from '../components/PaymentConfirmation';
 import { PaymentStatusCard } from '../components/PaymentStatusCard';
+import { RegistrationConfirmed } from '../components/RegistrationConfirmed';
 import { paymentView } from '../payment-model';
 import { useCheckout, usePaymentAttempt } from '../use-checkout';
 import { useCoupon } from '../use-coupon';
@@ -29,7 +31,11 @@ import styles from '../Payments.module.css';
  */
 export function RegistrationPaymentPage() {
   const can = useAccess();
-  const userId = useAppSelector(selectCurrentUser)?.id ?? '';
+  const user = useAppSelector(selectCurrentUser);
+  const userId = user?.id ?? '';
+  const [showRegistered, setShowRegistered] = useState(false);
+  // The competition the fee is for (the exam the student enrolled in from the dashboard).
+  const competition = toCompetitionSummary(useStudentDashboard().data?.upcomingExam);
   const fee = useRegistrationFee();
   const { attempt, setAttempt } = usePaymentAttempt(userId);
   const checkout = useCheckout(userId, setAttempt);
@@ -61,10 +67,12 @@ export function RegistrationPaymentPage() {
   }, [view, attempt, setAttempt, refresh, refreshSession]);
 
   const header = (
-    <PageHeader
-      title="Registration fee"
-      description="Review your registration fee, apply a coupon and pay securely."
-    />
+    <header className={styles.pageHeader}>
+      <h1 className={styles.pageTitle}>Complete Your Registration</h1>
+      <p className={styles.pageSubtitle}>
+        Review your payment details, apply a coupon and continue securely.
+      </p>
+    </header>
   );
 
   if (fee.isPending) {
@@ -93,19 +101,33 @@ export function RegistrationPaymentPage() {
   }
 
   const mayPay = can({ allPermissions: ['payments:create'] });
+  const paidDetails = status.data?.paymentStatus === 'SUCCESS' ? status.data : undefined;
+
+  if (view === 'paid') {
+    return showRegistered ? (
+      <RegistrationConfirmed
+        studentName={user?.displayName ?? null}
+        details={paidDetails}
+        verification={checkout.verification}
+        competition={competition}
+      />
+    ) : (
+      <PaymentConfirmation
+        fee={fee.data}
+        details={paidDetails}
+        verification={checkout.verification}
+        onContinue={() => setShowRegistered(true)}
+        competition={competition}
+      />
+    );
+  }
 
   return (
     <>
       {header}
       <div className={styles.layout}>
-        {view === 'paid' && (
-          <PaymentConfirmation
-            fee={fee.data}
-            details={status.data?.paymentStatus === 'SUCCESS' ? status.data : undefined}
-            verification={checkout.verification}
-          />
-        )}
         <PaymentStatusCard
+          competition={competition}
           fee={fee.data}
           view={view}
           coupon={coupon.applied}

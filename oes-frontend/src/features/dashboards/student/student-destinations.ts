@@ -1,10 +1,14 @@
 /**
- * Where dashboard actions lead. The payment, exam, result and notification screens are built
+ * Where dashboard actions lead. The exam, practice, ranking, result and notification screens are built
  * by their own tickets; until a screen exists its destination stays `null` and the dashboard
  * shows the action disabled with a short note, never a link to a missing page. Fill these in
  * as those features are registered.
  */
+import { competitionRegistrationPath } from '@/features/competition-registration/paths';
+
 export interface StudentDestinations {
+  /** Competition registration form for an exam (Enroll), which leads on to payment. */
+  readonly enroll: ((examId: string) => string) | null;
   /** Registration-fee payment workflow. */
   readonly payment: string | null;
   /** Payment history and receipts. */
@@ -15,12 +19,19 @@ export interface StudentDestinations {
   readonly result: ((resultId: string) => string) | null;
   /** All notifications and announcements. */
   readonly notifications: string | null;
+  /** Practice-test start screen. */
+  readonly practice: string | null;
+  /** Full leaderboard / ranking screen. */
+  readonly ranking: string | null;
 }
 
 export const STUDENT_DESTINATIONS: StudentDestinations = {
+  enroll: competitionRegistrationPath,
   payment: '/app/student/payment',
   paymentHistory: '/app/student/payments',
   examStart: null,
   result: null,
   notifications: null,
+  practice: null,
+  ranking: null,
 };

@@ -1,0 +1,308 @@
+/* Competition registration (Figma "Competition Registration"). */
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: var(--size-registration-canvas);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.backLink {
+  display: inline-flex;
+  gap: var(--space-1);
+  align-items: center;
+  align-self: flex-start;
+  margin-block-end: var(--space-2);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.backLink svg {
+  width: var(--size-icon-sm);
+  height: var(--size-icon-sm);
+}
+
+.title {
+  color: var(--color-heading-strong);
+  font-size: var(--font-size-dashboard-title);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--letter-spacing-display);
+  line-height: 1.15;
+}
+
+.subtitle {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-6);
+  align-items: start;
+}
+
+.formCard {
+  min-width: 0;
+  padding: var(--space-6);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: calc(var(--radius-xl) + var(--space-1));
+  background-color: var(--color-surface-raised);
+  box-shadow: var(--shadow-card-soft);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* ---------- Step header ---------- */
+
+.stepHeader {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.stepNumber {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--size-control-sm);
+  height: var(--size-control-sm);
+  border-radius: var(--radius-full);
+  background-color: var(--color-tint-blue);
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+}
+
+.stepTitle {
+  flex: 1;
+  color: var(--color-heading-strong);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+}
+
+.stepTitle:focus {
+  outline: none;
+}
+
+.stepCount {
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+}
+
+.stepProgress {
+  width: 100%;
+  height: var(--space-1);
+  margin-block-start: calc(-1 * var(--space-2));
+  accent-color: var(--color-primary);
+}
+
+/* Read-only profile summary (step 1). */
+.facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
+}
+
+.fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.fact dt {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.fact dd {
+  margin: 0;
+  color: var(--color-heading-strong);
+  font-weight: var(--font-weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.stepActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  justify-content: flex-end;
+}
+
+.stepActions > :first-child:not(:last-child) {
+  margin-inline-end: auto;
+}
+
+.pillButton {
+  min-width: 140px;
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-button-primary);
+}
+
+.stepActions > button[type='button'] {
+  box-shadow: none;
+}
+
+/* ---------- Competition panel ---------- */
+
+.aside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-6);
+  border-radius: calc(var(--radius-xl) + var(--space-1));
+  background: var(--gradient-registration-panel);
+  box-shadow: var(--shadow-card-soft);
+  color: var(--color-on-brand);
+}
+
+.panelEyebrow {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.panelMeta {
+  color: var(--color-on-brand-muted);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+}
+
+.panelTitle {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: -0.02em;
+}
+
+.panelFacts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-registration-panel-line);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-registration-panel-inset);
+}
+
+.panelFact {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  justify-content: space-between;
+  font-size: var(--font-size-xs);
+}
+
+.panelFact dt {
+  display: inline-flex;
+  gap: var(--space-2);
+  align-items: center;
+  color: var(--color-on-brand-muted);
+}
+
+.panelFact dt svg {
+  width: 14px;
+  height: 14px;
+  color: var(--color-registration-highlight);
+}
+
+.panelFact dd {
+  margin: 0;
+  font-weight: var(--font-weight-semibold);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
+
+.panelFact .panelHighlight {
+  color: var(--color-registration-highlight);
+}
+
+.feeBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4) var(--space-6);
+  border: var(--border-width-strong) solid var(--color-registration-panel-line);
+  border-radius: var(--radius-xl);
+  background-color: var(--color-bg);
+  color: var(--color-heading-strong);
+}
+
+.feeLabel {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--letter-spacing-caps);
+  text-transform: uppercase;
+}
+
+.feeValue {
+  font-size: var(--font-size-3xl);
+  font-weight: var(--font-weight-extrabold);
+  font-variant-numeric: tabular-nums;
+}
+
+.feeNote {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-xs);
+}
+
+@media (min-width: 768px) {
+  .formCard {
+    padding: var(--space-8) var(--space-8) var(--space-6);
+  }
+}
+
+@media (min-width: 1024px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) var(--size-registration-panel);
+  }
+
+  .aside {
+    position: sticky;
+    top: var(--space-6);
+  }
+}
