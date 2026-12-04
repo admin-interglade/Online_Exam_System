@@ -4,6 +4,7 @@ import { accountModule } from '@/features/account/routes';
 import { adminUsersModule } from '@/features/admin-users/routes';
 import { authenticationModule } from '@/features/authentication/routes';
 import { dashboardsModule } from '@/features/dashboards/routes';
+import { financialReportsModule } from '@/features/financial-reports/routes';
 import { guardianConsentModule } from '@/features/guardian-consent/routes';
 import { notificationsModule } from '@/features/notifications/routes';
 import { organizationRevenueModule } from '@/features/organization-revenue/routes';
@@ -36,6 +37,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   schoolsModule,
   schoolAdminsModule,
   organizationRevenueModule,
+  financialReportsModule,
   adminUsersModule,
   schoolResultsModule,
   schoolStudentsModule,
