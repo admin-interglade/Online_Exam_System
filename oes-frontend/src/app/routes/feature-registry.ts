@@ -19,6 +19,7 @@ import { organizationRevenueModule } from '@/features/organization-revenue/route
 import { paymentManagementModule } from '@/features/payment-management/routes';
 import { paymentReconciliationModule } from '@/features/payment-reconciliation/routes';
 import { paymentsModule } from '@/features/payments/routes';
+import { practiceTestModule } from '@/features/practice-test/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
 import { questionImportModule } from '@/features/question-import/routes';
 import { registrationModule } from '@/features/registration/routes';
@@ -67,6 +68,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   guardianConsentModule,
   notificationsModule,
   competitionRegistrationModule,
+  practiceTestModule,
   paymentsModule,
   paymentReconciliationModule,
   feeConfigurationModule,

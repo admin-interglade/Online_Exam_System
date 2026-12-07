@@ -2,6 +2,7 @@ import { AppError } from '../../common/errors/app-error.js';
 import type { Principal } from '../../common/security/principal.js';
 import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { DbExecutor } from '../../database/transaction.js';
+import { effectiveDailyLimit } from '../practice-tests/practice-tests.rules.js';
 import {
   DEFAULT_PRACTICE_DAILY_LIMIT,
   PRACTICE_DAILY_LIMIT_SETTING,
@@ -65,6 +66,7 @@ export class StudentDashboardService {
       feeSetting,
       limitSetting,
       usedToday,
+      limitOverride,
       examResult,
       practiceResult,
       exam,
@@ -80,7 +82,10 @@ export class StudentDashboardService {
         PRACTICE_DAILY_LIMIT_SETTING.key,
         PRACTICE_DAILY_LIMIT_SETTING.schema,
       ),
-      repository.countPracticeCompletedToday(userId, now, this.timeZone),
+      repository.countPracticeStartedToday(userId, now, this.timeZone),
+      student.category_id
+        ? repository.practiceLimitOverride(student.organization_id, student.category_id)
+        : Promise.resolve(undefined),
       repository.latestExamResult(userId),
       repository.latestPracticeResult(userId),
       student.category_id
@@ -208,7 +213,10 @@ export class StudentDashboardService {
           : null,
       },
       upcomingExam,
-      practice: practiceUsage(usedToday, limitSetting?.limit ?? DEFAULT_PRACTICE_DAILY_LIMIT),
+      practice: practiceUsage(
+        usedToday,
+        effectiveDailyLimit(limitSetting?.limit ?? DEFAULT_PRACTICE_DAILY_LIMIT, limitOverride),
+      ),
       latestResult,
       leaderboard:
         examResult?.rank != null && participants > 0

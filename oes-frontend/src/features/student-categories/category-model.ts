@@ -3,6 +3,7 @@ import {
   type ExamAgeInput,
   type ExamEligibilityConfig,
   type ExamPublicationStatus,
+  type PracticeLimitInput,
 } from '@/types/student-categories';
 import { type Option, type Tone } from '@/types/ui';
 
@@ -134,6 +135,86 @@ export function validateEligibilityForm(
 /** Only the request fields the confirmed R21 / R22 schema defines. Call after validation. */
 export function examAgeInputFrom(form: EligibilityForm): ExamAgeInput {
   return { minAge: Number(form.minAge.trim()), maxAge: Number(form.maxAge.trim()) };
+}
+
+/* ---------- Daily practice limit (category override) ---------- */
+
+export const MAX_PRACTICE_LIMIT = 1000;
+
+export interface PracticeLimitForm {
+  /** Whether the category overrides the organization's default daily practice limit. */
+  enabled: boolean;
+  limit: string;
+}
+
+export type PracticeLimitField = 'practiceDailyLimit' | 'practiceLimitEnabled';
+
+export function practiceLimitFormFrom(exam: ExamEligibilityConfig): PracticeLimitForm {
+  return {
+    enabled: exam.practiceLimitEnabled,
+    limit: exam.practiceDailyLimit === null ? '' : String(exam.practiceDailyLimit),
+  };
+}
+
+/** The limit only matters while the override is on; 0 is allowed (no practice tests). */
+export function validatePracticeLimit(form: PracticeLimitForm): FieldErrors<PracticeLimitField> {
+  if (!form.enabled) return {};
+  const value = form.limit.trim();
+  if (value === '') return { practiceDailyLimit: 'Enter the number of practice tests per day.' };
+  if (!/^\d+$/.test(value) || Number(value) > MAX_PRACTICE_LIMIT) {
+    return {
+      practiceDailyLimit: `Enter a whole number from 0 to ${String(MAX_PRACTICE_LIMIT)}.`,
+    };
+  }
+  return {};
+}
+
+/**
+ * Only what the admin changed. Turning the override on sends the limit with it, so the backend
+ * never has an enabled override without a number. Call after validation.
+ */
+export function practiceLimitInputFrom(
+  form: PracticeLimitForm,
+  exam: ExamEligibilityConfig,
+): PracticeLimitInput {
+  const enabledChanged = form.enabled !== exam.practiceLimitEnabled;
+  const limit = Number(form.limit.trim());
+  const limitChanged = form.enabled && limit !== exam.practiceDailyLimit;
+  return {
+    ...(form.enabled && (enabledChanged || limitChanged) ? { practiceDailyLimit: limit } : {}),
+    ...(enabledChanged ? { practiceLimitEnabled: form.enabled } : {}),
+  };
+}
+
+/** True when the exam has no own age limits and the admin left both age boxes empty. */
+export function agesLeftBlank(form: EligibilityForm, exam: ExamEligibilityConfig): boolean {
+  return (
+    exam.minAge === null &&
+    exam.maxAge === null &&
+    form.minAge.trim() === '' &&
+    form.maxAge.trim() === ''
+  );
+}
+
+export function practiceLimitText(exam: ExamEligibilityConfig): string {
+  if (exam.practiceLimitEnabled && exam.practiceDailyLimit !== null) {
+    return exam.practiceDailyLimit === 0
+      ? 'No practice tests allowed'
+      : `${String(exam.practiceDailyLimit)} per student per day`;
+  }
+  return 'Organization default';
+}
+
+/** Backend field errors on the practice-limit fields. */
+export function practiceFieldErrorsFrom(error: ApiError): FieldErrors<PracticeLimitField> {
+  const result: FieldErrors<PracticeLimitField> = {};
+  for (const item of error.fieldErrors) {
+    if (item.field !== 'practiceDailyLimit' && item.field !== 'practiceLimitEnabled') continue;
+    result[item.field] =
+      item.issue.trim().slice(0, MAX_ISSUE_LENGTH) ||
+      'The server did not accept this value. Check it and try again.';
+  }
+  return result;
 }
 
 /* ---------- Backend errors ---------- */

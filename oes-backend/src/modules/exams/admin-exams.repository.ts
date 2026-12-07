@@ -21,6 +21,8 @@ const EXAM_COLUMNS = [
   'student_categories.min_grade as category_min_grade',
   'student_categories.max_grade as category_max_grade',
   'student_categories.is_active as category_is_active',
+  'practice_test_config.daily_limit as practice_daily_limit',
+  'practice_test_config.limit_enabled as practice_limit_enabled',
 ] as const;
 
 /** Data access for exam configuration (R20-R22). Every query is scoped to one organization. */
@@ -32,6 +34,11 @@ export class AdminExamsRepository {
     return this.db
       .selectFrom('exams')
       .innerJoin('student_categories', 'student_categories.id', 'exams.category_id')
+      .leftJoin('practice_test_config', (join) =>
+        join
+          .onRef('practice_test_config.category_id', '=', 'exams.category_id')
+          .onRef('practice_test_config.organization_id', '=', 'exams.organization_id'),
+      )
       .select(EXAM_COLUMNS)
       .where('exams.organization_id', '=', organizationId)
       .where('exams.id', '=', id)
@@ -56,6 +63,21 @@ export class AdminExamsRepository {
       .where('organization_id', '=', organizationId)
       .where('id', '=', id)
       .executeTakeFirst();
+  }
+
+  /** Sets the category's practice daily-limit override (created on first use). */
+  async upsertPracticeLimit(
+    organizationId: string,
+    categoryId: string,
+    values: { daily_limit: number | null; limit_enabled: boolean; updated_by: string },
+  ): Promise<void> {
+    await this.db
+      .insertInto('practice_test_config')
+      .values({ organization_id: organizationId, category_id: categoryId, ...values })
+      .onConflict((conflict) =>
+        conflict.columns(['organization_id', 'category_id']).doUpdateSet(values),
+      )
+      .execute();
   }
 
   async levelExists(organizationId: string, id: string): Promise<boolean> {

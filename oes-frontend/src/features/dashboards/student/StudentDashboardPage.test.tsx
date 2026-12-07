@@ -235,12 +235,15 @@ describe('Student dashboard', () => {
     expect(hero).toHaveTextContent('Ranked within Junior category.');
   });
 
-  it('keeps Start Practice disabled until the practice screen exists', async () => {
+  it('links Start Practice to the practice test page', async () => {
     vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue(FULL);
     await renderDashboard();
     const practice = await screen.findByRole('region', { name: "Let's Practice!" });
-    expect(within(practice).getByRole('button', { name: /Start Practice/ })).toBeDisabled();
-    expect(within(practice).getByText('Practice tests open here soon.')).toBeInTheDocument();
+    expect(within(practice).getByRole('link', { name: /Start Practice/ })).toHaveAttribute(
+      'href',
+      '/app/practice',
+    );
+    expect(within(practice).queryByText('Practice tests open here soon.')).toBeNull();
   });
 
   it('hides Start Practice once the daily limit is reached', async () => {

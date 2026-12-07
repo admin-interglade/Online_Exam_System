@@ -1,5 +1,7 @@
 import type { AppConfig } from '../../config/index.js';
 
+import { DEFAULT_PRACTICE_DAILY_LIMIT } from './known-settings.js';
+
 /**
  * The configuration catalog (ADR 0011): every setting the System Settings screen manages, with
  * its type, default, bounds, unit and rules. Values are stored per organization in
@@ -112,17 +114,17 @@ export function settingCatalog(config: Pick<AppConfig, 'auth'>): readonly Settin
       key: SETTING_KEYS.dailyPracticeLimit,
       category: 'PRACTICE',
       label: 'Daily practice limit',
-      description: 'How many practice attempts a student may start per day.',
+      description:
+        'How many practice tests a student may start per day (a category can override it on its exam configuration).',
       dataType: 'NUMBER',
-      defaultValue: 5,
+      defaultValue: DEFAULT_PRACTICE_DAILY_LIMIT,
       min: 1,
       max: 50,
       unit: 'attempts per day',
       sensitive: true,
       restricted: false,
       editable: true,
-      inEffect: false,
-      effectNote: NOT_BUILT('practice tests'),
+      inEffect: true,
     },
     {
       key: SETTING_KEYS.otpValiditySeconds,

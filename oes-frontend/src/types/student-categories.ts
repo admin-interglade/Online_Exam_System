@@ -19,10 +19,26 @@ export interface ExamEligibilityConfig {
   /** Whole years; null when not configured. */
   minAge: number | null;
   maxAge: number | null;
+  /**
+   * The exam's category override of the daily practice-test limit, 0 to 1000; null when none is
+   * stored. It applies to the whole category, not to this exam alone.
+   */
+  practiceDailyLimit: number | null;
+  /** Whether that override is in force (otherwise the organization default applies). */
+  practiceLimitEnabled: boolean;
 }
 
-/** The only eligibility fields confirmed on the R21 / R22 request bodies. */
+/** The age fields of the R21 / R22 request bodies. */
 export interface ExamAgeInput {
   minAge: number;
   maxAge: number;
 }
+
+/** The practice-limit fields of the R22 request body; only the ones that changed are sent. */
+export interface PracticeLimitInput {
+  practiceDailyLimit?: number;
+  practiceLimitEnabled?: boolean;
+}
+
+/** What R22 may carry: ages, practice-limit fields, or both. */
+export type ExamUpdateInput = Partial<ExamAgeInput> & PracticeLimitInput;

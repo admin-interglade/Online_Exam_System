@@ -14,6 +14,7 @@ import { type ExamEligibilityConfig } from '@/types/student-categories';
 
 import { CATEGORY_CONTRACT } from '../access';
 import {
+  agesLeftBlank,
   type EligibilityField,
   type EligibilityForm,
   eligibilityFormFrom,
@@ -22,8 +23,16 @@ import {
   fieldErrorsFrom,
   formatAge,
   formatDate,
+  MAX_PRACTICE_LIMIT,
+  practiceFieldErrorsFrom,
+  type PracticeLimitField,
+  type PracticeLimitForm,
+  practiceLimitFormFrom,
+  practiceLimitInputFrom,
+  practiceLimitText,
   saveErrorText,
   validateEligibilityForm,
+  validatePracticeLimit,
 } from '../category-model';
 import { DetailsList } from './DetailsList';
 
@@ -48,6 +57,8 @@ export function ExamEligibilityDialog({ exam, onClose, onSaved }: ExamEligibilit
   const formId = useId();
   const [form, setForm] = useState<EligibilityForm>(() => eligibilityFormFrom(exam));
   const [errors, setErrors] = useState<FieldErrors<EligibilityField>>({});
+  const [practice, setPractice] = useState<PracticeLimitForm>(() => practiceLimitFormFrom(exam));
+  const [practiceErrors, setPracticeErrors] = useState<FieldErrors<PracticeLimitField>>({});
   const [step, setStep] = useState<'edit' | 'review'>('edit');
   const [saveError, setSaveError] = useState<string | null>(null);
 
@@ -65,8 +76,15 @@ export function ExamEligibilityDialog({ exam, onClose, onSaved }: ExamEligibilit
   const review = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
     const found = validateEligibilityForm(form, support, gradeOptions);
+    // An exam without its own age limits can be saved with both age boxes left empty.
+    if (agesLeftBlank(form, exam)) {
+      delete found.minAge;
+      delete found.maxAge;
+    }
+    const practiceFound = validatePracticeLimit(practice);
     setErrors(found);
-    if (Object.keys(found).length === 0) {
+    setPracticeErrors(practiceFound);
+    if (Object.keys(found).length === 0 && Object.keys(practiceFound).length === 0) {
       setSaveError(null);
       setStep('review');
     }
@@ -74,13 +92,23 @@ export function ExamEligibilityDialog({ exam, onClose, onSaved }: ExamEligibilit
 
   const confirm = () => {
     if (save.isPending) return;
+    const input = {
+      ...(agesLeftBlank(form, exam) ? {} : examAgeInputFrom(form)),
+      ...practiceLimitInputFrom(practice, exam),
+    };
+    if (Object.keys(input).length === 0) {
+      setSaveError('Nothing to save: enter the ages or change the practice limit.');
+      setStep('edit');
+      return;
+    }
     save.mutate(
-      { id: exam.id, input: examAgeInputFrom(form) },
+      { id: exam.id, input },
       {
         onSuccess: onSaved,
         onError: (failure) => {
           const apiError = normalizeApiError(failure);
           setErrors(fieldErrorsFrom(apiError));
+          setPracticeErrors(practiceFieldErrorsFrom(apiError));
           setSaveError(saveErrorText(apiError));
           setStep('edit');
         },
@@ -90,8 +118,14 @@ export function ExamEligibilityDialog({ exam, onClose, onSaved }: ExamEligibilit
 
   const reviewRows = [
     ...(support.name ? [{ label: 'Category name', value: form.name.trim() }] : []),
-    { label: 'Minimum age', value: formatAge(Number(form.minAge.trim())) },
-    { label: 'Maximum age', value: formatAge(Number(form.maxAge.trim())) },
+    {
+      label: 'Minimum age',
+      value: form.minAge.trim() === '' ? 'Not set' : formatAge(Number(form.minAge.trim())),
+    },
+    {
+      label: 'Maximum age',
+      value: form.maxAge.trim() === '' ? 'Not set' : formatAge(Number(form.maxAge.trim())),
+    },
     ...(support.grades
       ? [
           {
@@ -114,6 +148,14 @@ export function ExamEligibilityDialog({ exam, onClose, onSaved }: ExamEligibilit
     ...(support.activeStatus
       ? [{ label: 'Category status', value: form.active ? 'Active' : 'Inactive' }]
       : []),
+    {
+      label: 'Daily practice limit (whole category)',
+      value: practice.enabled
+        ? practice.limit.trim() === '0'
+          ? 'No practice tests allowed'
+          : `${practice.limit.trim()} per student per day`
+        : practiceLimitText({ ...exam, practiceLimitEnabled: false }),
+    },
   ];
 
   return (
@@ -179,7 +221,7 @@ export function ExamEligibilityDialog({ exam, onClose, onSaved }: ExamEligibilit
           <div className={styles.pair}>
             <TextInput
               label="Minimum age (years)"
-              required
+              required={!agesLeftBlank(form, exam)}
               inputMode="numeric"
               value={form.minAge}
               error={errors.minAge}
@@ -198,6 +240,37 @@ export function ExamEligibilityDialog({ exam, onClose, onSaved }: ExamEligibilit
               }}
             />
           </div>
+          <fieldset className={styles.practiceLimit}>
+            <legend>Daily practice limit</legend>
+            <Toggle
+              label="Override the daily practice limit for this category"
+              description="Applies to every exam in this category. When off, the organization's default limit is used."
+              checked={practice.enabled}
+              onChange={(event) => {
+                setPractice((current) => ({ ...current, enabled: event.target.checked }));
+                setPracticeErrors({});
+              }}
+            />
+            {practiceErrors.practiceLimitEnabled && (
+              <p role="alert" className={styles.note}>
+                {practiceErrors.practiceLimitEnabled}
+              </p>
+            )}
+            {practice.enabled && (
+              <TextInput
+                label="Practice tests per student per day"
+                required
+                inputMode="numeric"
+                helperText={`A whole number from 0 to ${String(MAX_PRACTICE_LIMIT)}. 0 allows no practice tests.`}
+                value={practice.limit}
+                error={practiceErrors.practiceDailyLimit}
+                onChange={(event) => {
+                  setPractice((current) => ({ ...current, limit: event.target.value }));
+                  setPracticeErrors((current) => ({ ...current, practiceDailyLimit: undefined }));
+                }}
+              />
+            )}
+          </fieldset>
           {support.grades && (
             <MultiSelect
               label="Grades"

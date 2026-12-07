@@ -23,7 +23,10 @@ import {
   examAgeInputFrom,
   fieldErrorsFrom,
   isCalendarDate,
+  practiceFieldErrorsFrom,
+  practiceLimitInputFrom,
   validateEligibilityForm,
+  validatePracticeLimit,
 } from './category-model';
 
 const ADMIN: SessionUser = {
@@ -45,6 +48,8 @@ const EXAM: ExamEligibilityConfig = {
   publicationStatus: 'DRAFT',
   minAge: 9,
   maxAge: 12,
+  practiceDailyLimit: null,
+  practiceLimitEnabled: false,
 };
 
 const AGES_ONLY: FieldSupport = {
@@ -170,13 +175,83 @@ describe('eligibility form model', () => {
   });
 });
 
+describe('daily practice limit (category override)', () => {
+  it('requires a whole number from 0 to 1000 only while the override is on', () => {
+    expect(validatePracticeLimit({ enabled: false, limit: 'abc' })).toEqual({});
+    expect(validatePracticeLimit({ enabled: true, limit: '' }).practiceDailyLimit).toMatch(/Enter/);
+    expect(validatePracticeLimit({ enabled: true, limit: '-1' }).practiceDailyLimit).toMatch(
+      /0 to 1000/,
+    );
+    expect(validatePracticeLimit({ enabled: true, limit: '1001' }).practiceDailyLimit).toMatch(
+      /0 to 1000/,
+    );
+    expect(validatePracticeLimit({ enabled: true, limit: '2.5' }).practiceDailyLimit).toMatch(
+      /whole number/,
+    );
+    expect(validatePracticeLimit({ enabled: true, limit: '0' })).toEqual({});
+    expect(validatePracticeLimit({ enabled: true, limit: '1000' })).toEqual({});
+  });
+
+  it('sends only what changed, and the limit together with turning the override on', () => {
+    expect(practiceLimitInputFrom({ enabled: false, limit: '' }, EXAM)).toEqual({});
+    expect(practiceLimitInputFrom({ enabled: true, limit: '5' }, EXAM)).toEqual({
+      practiceDailyLimit: 5,
+      practiceLimitEnabled: true,
+    });
+    const on = { ...EXAM, practiceDailyLimit: 5, practiceLimitEnabled: true };
+    expect(practiceLimitInputFrom({ enabled: true, limit: '5' }, on)).toEqual({});
+    expect(practiceLimitInputFrom({ enabled: true, limit: '7' }, on)).toEqual({
+      practiceDailyLimit: 7,
+    });
+    expect(practiceLimitInputFrom({ enabled: false, limit: '5' }, on)).toEqual({
+      practiceLimitEnabled: false,
+    });
+  });
+
+  it('shows the backend explanation for a rejected practice-limit field', () => {
+    const error = new ApiError('validation', {
+      status: 400,
+      fieldErrors: [
+        { field: 'practiceDailyLimit', issue: 'must be at most 1000' },
+        { field: 'minAge', issue: 'ignored here' },
+      ],
+    });
+    expect(practiceFieldErrorsFrom(error)).toEqual({ practiceDailyLimit: 'must be at most 1000' });
+  });
+
+  it('reads the override from the exam configuration', () => {
+    const parsed = parseExamConfiguration({
+      data: {
+        id: 'EXAM-1',
+        minAge: 9,
+        maxAge: 12,
+        practiceDailyLimit: 5,
+        practiceLimitEnabled: true,
+      },
+    });
+    expect(parsed).toMatchObject({ practiceDailyLimit: 5, practiceLimitEnabled: true });
+    expect(parseExamConfiguration({ data: { id: 'EXAM-1' } })).toMatchObject({
+      practiceDailyLimit: null,
+      practiceLimitEnabled: false,
+    });
+  });
+});
+
 describe('exam configuration parser', () => {
   it('reads the envelope and keeps publication status separate', () => {
     expect(
       parseExamConfiguration({
         data: { id: 7, title: 'Level 1', status: 'PUBLISHED', minAge: 9, maxAge: 12, extra: 1 },
       }),
-    ).toEqual({ id: '7', title: 'Level 1', publicationStatus: 'PUBLISHED', minAge: 9, maxAge: 12 });
+    ).toEqual({
+      id: '7',
+      title: 'Level 1',
+      publicationStatus: 'PUBLISHED',
+      minAge: 9,
+      maxAge: 12,
+      practiceDailyLimit: null,
+      practiceLimitEnabled: false,
+    });
   });
 
   it('treats missing ages and unknown statuses as not provided', () => {
@@ -186,6 +261,8 @@ describe('exam configuration parser', () => {
       publicationStatus: null,
       minAge: null,
       maxAge: null,
+      practiceDailyLimit: null,
+      practiceLimitEnabled: false,
     });
   });
 
@@ -264,6 +341,61 @@ describe('Student categories page', () => {
     expect(update).toHaveBeenCalledTimes(1);
     expect(await screen.findByText('8 years')).toBeInTheDocument();
     expect(screen.getByText(/The server confirmed the new age range/)).toBeInTheDocument();
+  });
+
+  it('saves a practice limit override without touching ages the admin left alone', async () => {
+    vi.spyOn(examConfigurationService, 'fetchExam').mockResolvedValue({
+      ...EXAM,
+      minAge: null,
+      maxAge: null,
+    });
+    const update = vi.spyOn(examConfigurationService, 'updateExam').mockResolvedValue();
+    const user = userEvent.setup();
+    await renderAt('/app/student-categories?exam=EXAM-1');
+
+    await user.click(await screen.findByRole('button', { name: 'Edit age range' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit age eligibility' });
+    expect(
+      within(dialog).queryByRole('textbox', { name: /Practice tests per student/ }),
+    ).toBeNull();
+    await user.click(
+      within(dialog).getByRole('switch', { name: /Override the daily practice limit/ }),
+    );
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /Practice tests per student per day/ }),
+      '5',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Review changes' }));
+    const review = await screen.findByRole('dialog', { name: 'Review and save' });
+    expect(within(review).getByText('5 per student per day')).toBeInTheDocument();
+    await user.click(within(review).getByRole('button', { name: 'Save changes' }));
+
+    await waitFor(() => {
+      expect(update).toHaveBeenCalledWith('EXAM-1', {
+        practiceDailyLimit: 5,
+        practiceLimitEnabled: true,
+      });
+    });
+  });
+
+  it('rejects an out-of-range practice limit before sending anything', async () => {
+    vi.spyOn(examConfigurationService, 'fetchExam').mockResolvedValue(EXAM);
+    const update = vi.spyOn(examConfigurationService, 'updateExam').mockResolvedValue();
+    const user = userEvent.setup();
+    await renderAt('/app/student-categories?exam=EXAM-1');
+
+    await user.click(await screen.findByRole('button', { name: 'Edit age range' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Edit age eligibility' });
+    await user.click(
+      within(dialog).getByRole('switch', { name: /Override the daily practice limit/ }),
+    );
+    await user.type(
+      within(dialog).getByRole('textbox', { name: /Practice tests per student per day/ }),
+      '5000',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Review changes' }));
+    expect(within(dialog).getByText('Enter a whole number from 0 to 1000.')).toBeInTheDocument();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('keeps the entered values and shows the backend message when a save is rejected', async () => {

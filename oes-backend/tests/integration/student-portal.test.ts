@@ -320,7 +320,7 @@ describe.skipIf(!url)('student profile, notifications and dashboard (PostgreSQL)
       );
     });
 
-    it('uses the configured practice limit and counts only today’s completed tests', async () => {
+    it('uses the configured practice limit and counts the tests started today', async () => {
       await database.db
         .insertInto('system_settings' as never)
         .values({
@@ -348,6 +348,7 @@ describe.skipIf(!url)('student profile, notifications and dashboard (PostgreSQL)
           organization_id: org,
           student_id: id('bob'),
           status: 'COMPLETED',
+          started_at: new Date(Date.now() - 3 * 86_400_000),
           completed_at: new Date(Date.now() - 3 * 86_400_000),
         })
         .execute();
@@ -357,9 +358,10 @@ describe.skipIf(!url)('student profile, notifications and dashboard (PostgreSQL)
         .execute();
       const response = await call('bob', 'GET', '/api/v1/student/dashboard');
       expect(response.json<{ data: { practice: unknown } }>().data.practice).toEqual({
-        usedToday: 3,
+        // Three completed and one still in progress, all started today; the 3-day-old one is not.
+        usedToday: 4,
         dailyLimit: 5,
-        remainingToday: 2,
+        remainingToday: 1,
       });
     });
 

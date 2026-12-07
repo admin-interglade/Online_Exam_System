@@ -5,6 +5,7 @@
  * as those features are registered.
  */
 import { competitionRegistrationPath } from '@/features/competition-registration/paths';
+import { PRACTICE_PATH } from '@/features/practice-test/paths';
 
 export interface StudentDestinations {
   /** Competition registration form for an exam (Enroll), which leads on to payment. */
@@ -32,6 +33,6 @@ export const STUDENT_DESTINATIONS: StudentDestinations = {
   examStart: null,
   result: null,
   notifications: null,
-  practice: null,
+  practice: PRACTICE_PATH,
   ranking: null,
 };

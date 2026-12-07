@@ -68,3 +68,7 @@ and the matching actions are disabled or absent.
 2. Add the confirmed request field to `ExamAgeInput` / `examAgeInputFrom` and the service body.
    Until then the field is never sent.
 3. Validation for name, grades and cut-off date already exists in `category-model.ts`.
+
+## Daily practice limit (category override)
+
+R20 also returns `practiceDailyLimit` (0–1000 or null) and `practiceLimitEnabled`; R22 accepts the same two fields, sent only when changed. They set the override of the exam's **category** (all its exams). The dialog's practice section and the details row "Daily practice limit (whole category)" use them. See `docs/api-contracts/practice-test.md` and `oes-backend/docs/practice-tests-api.md`.

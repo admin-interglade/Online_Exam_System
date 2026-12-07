@@ -5,6 +5,7 @@ import {
   type ExamAgeInput,
   type ExamEligibilityConfig,
   type ExamPublicationStatus,
+  type ExamUpdateInput,
 } from '@/types/student-categories';
 
 type UnknownRecord = Record<string, unknown>;
@@ -28,6 +29,13 @@ function optionalAge(value: unknown): number | null {
   return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
 }
 
+/** A whole practice limit from 0 to 1000; anything else is "no override stored". */
+function optionalLimit(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= 1000
+    ? value
+    : null;
+}
+
 function publicationStatus(value: unknown): ExamPublicationStatus | null {
   return value === 'DRAFT' || value === 'PUBLISHED' || value === 'UNPUBLISHED' ? value : null;
 }
@@ -49,12 +57,27 @@ export function parseExamConfiguration(payload: unknown): ExamEligibilityConfig 
     publicationStatus: publicationStatus(exam.status),
     minAge: optionalAge(exam.minAge),
     maxAge: optionalAge(exam.maxAge),
+    practiceDailyLimit: optionalLimit(exam.practiceDailyLimit),
+    practiceLimitEnabled: exam.practiceLimitEnabled === true,
   };
 }
 
-/** Exactly the confirmed request fields, so nothing unsupported is ever sent. */
+/** Exactly the supported request fields, so nothing unsupported is ever sent. */
 function ageBody(input: ExamAgeInput): ExamAgeInput {
   return { minAge: input.minAge, maxAge: input.maxAge };
+}
+
+function updateBody(input: ExamUpdateInput): ExamUpdateInput {
+  return {
+    ...(input.minAge !== undefined ? { minAge: input.minAge } : {}),
+    ...(input.maxAge !== undefined ? { maxAge: input.maxAge } : {}),
+    ...(input.practiceDailyLimit !== undefined
+      ? { practiceDailyLimit: input.practiceDailyLimit }
+      : {}),
+    ...(input.practiceLimitEnabled !== undefined
+      ? { practiceLimitEnabled: input.practiceLimitEnabled }
+      : {}),
+  };
 }
 
 /**
@@ -77,7 +100,7 @@ export const examConfigurationService = {
   },
 
   /** R22. */
-  async updateExam(id: string, input: ExamAgeInput): Promise<void> {
-    await http.put<unknown>(EXAM_CONFIGURATION_ENDPOINTS.exam(id), ageBody(input));
+  async updateExam(id: string, input: ExamUpdateInput): Promise<void> {
+    await http.put<unknown>(EXAM_CONFIGURATION_ENDPOINTS.exam(id), updateBody(input));
   },
 };

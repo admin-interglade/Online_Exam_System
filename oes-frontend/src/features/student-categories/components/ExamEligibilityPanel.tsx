@@ -12,7 +12,12 @@ import { useAccess } from '@/hooks/use-access';
 import { useExamConfiguration } from '@/hooks/use-exam-configuration';
 
 import { EXAM_CONFIG_MANAGE, EXAM_PARAM } from '../access';
-import { formatAge, loadErrorText, PUBLICATION_STATUS_TEXT } from '../category-model';
+import {
+  formatAge,
+  loadErrorText,
+  practiceLimitText,
+  PUBLICATION_STATUS_TEXT,
+} from '../category-model';
 import { DetailsList } from './DetailsList';
 import { ExamEligibilityDialog } from './ExamEligibilityDialog';
 
@@ -117,6 +122,10 @@ export function ExamEligibilityPanel() {
                 },
                 { label: 'Minimum age', value: formatAge(exam.data.minAge) },
                 { label: 'Maximum age', value: formatAge(exam.data.maxAge) },
+                {
+                  label: 'Daily practice limit (whole category)',
+                  value: practiceLimitText(exam.data),
+                },
               ]}
             />
             {can(EXAM_CONFIG_MANAGE) ? (

@@ -61,16 +61,37 @@ export interface StudyMaterialsTable {
   published_at: Date | null;
 }
 
-/** `practice_attempts` (migration 202612030001). */
+/**
+ * `practice_attempts` (migrations 202612030004 and 202612070003). One practice-test sitting; it
+ * counts toward the daily limit once created. The practice-tests module owns the writes.
+ */
 export interface PracticeAttemptsTable {
   id: Generated<string>;
   organization_id: string;
+  school_id: string | null;
   student_id: string;
   exam_level_id: string | null;
+  category_id: string | null;
+  test_type: Generated<string>;
   title: string | null;
-  status: 'IN_PROGRESS' | 'COMPLETED' | 'ABANDONED';
+  status: Generated<'CREATED' | 'IN_PROGRESS' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED'>;
+  started_at: Generated<Date>;
   completed_at: Date | null;
+  total_questions: number | null;
+  correct_count: number | null;
   score_percentage: NullableNumeric;
+  duration_seconds: number | null;
+  time_per_question_seconds: number | null;
+  proctoring_enabled: Generated<boolean>;
+  current_question_index: Generated<number>;
+  began_at: Date | null;
+  expires_at: Date | null;
+  question_started_at: Date | null;
+  time_taken_seconds: number | null;
+  answered_count: number | null;
+  auto_submitted: Generated<boolean>;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
 }
 
 /** `announcements` (migration 202612030001): addressed to an audience, no per-user read state. */

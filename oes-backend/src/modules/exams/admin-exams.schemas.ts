@@ -66,6 +66,10 @@ export const updateExamBodySchema = z
     durationMinutes: z.number().int().min(1).max(1440),
     totalMarks: marks.positive(),
     passMarks: marks.nullable(),
+    /** Practice tests per student per day for the exam's category; 0 allows none. */
+    practiceDailyLimit: z.number().int().min(0).max(1000),
+    /** Switches the category's override on or off (off: the default limit applies). */
+    practiceLimitEnabled: z.boolean(),
     expectedUpdatedAt: z.iso.datetime({ offset: true }),
   })
   .partial()
@@ -106,6 +110,9 @@ export const examConfigurationSchema = z
     durationMinutes: z.number().int(),
     totalMarks: z.number(),
     passMarks: z.number().nullable(),
+    /** The category's practice daily-limit override; null when none is set. */
+    practiceDailyLimit: z.number().int().nullable(),
+    practiceLimitEnabled: z.boolean(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })

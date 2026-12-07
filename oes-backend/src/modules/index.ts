@@ -22,6 +22,7 @@ import {
 import type { AppModule } from './module.types.js';
 import { organizationDashboardModule } from './organization-dashboard/index.js';
 import { organizationRevenueModule } from './organization-revenue/index.js';
+import { practiceAttemptsModule, practiceInfoModule } from './practice-tests/index.js';
 import { publicSiteModule } from './public-site/index.js';
 import { questionImportModule } from './question-import/index.js';
 import { schoolAdminDashboardModule } from './school-admin-dashboard/index.js';
@@ -81,6 +82,8 @@ export const appModules: readonly AppModule[] = [
   studentCategoriesAdminModule,
   adminExamsModule,
   questionImportModule,
+  practiceInfoModule,
+  practiceAttemptsModule,
 ];
 
 export type { AppModule } from './module.types.js';

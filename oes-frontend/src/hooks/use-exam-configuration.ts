@@ -5,7 +5,7 @@ import {
   examConfigurationQueryKey,
   examConfigurationService,
 } from '@/services/student-categories/exam-configuration-service';
-import { type ExamAgeInput } from '@/types/student-categories';
+import { type ExamUpdateInput } from '@/types/student-categories';
 
 /** R20: one exam's configuration. Idle until an exam id is given. */
 export function useExamConfiguration(examId: string | null) {
@@ -25,7 +25,7 @@ export function useExamConfiguration(examId: string | null) {
 export function useUpdateExamConfiguration() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: { id: string; input: ExamAgeInput }) =>
+    mutationFn: (request: { id: string; input: ExamUpdateInput }) =>
       examConfigurationService.updateExam(request.id, request.input),
     retry: false,
     meta: { suppressErrorNotification: true },

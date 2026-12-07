@@ -20,6 +20,9 @@ export interface AdminExamsDeps {
   readonly audit: Auditor;
 }
 
+/** Request fields that configure the category's practice limit, not the exam itself. */
+const PRACTICE_FIELDS: readonly string[] = ['practiceDailyLimit', 'practiceLimitEnabled'];
+
 /** Exams in these statuses are finished: their configuration is no longer changed. */
 const LOCKED_STATUSES: readonly string[] = ['CLOSED', 'ARCHIVED'];
 
@@ -52,6 +55,8 @@ function toDto(row: Row): ExamConfigurationDto {
     durationMinutes: row.duration_minutes,
     totalMarks: Number(row.total_marks),
     passMarks: row.pass_marks === null ? null : Number(row.pass_marks),
+    practiceDailyLimit: row.practice_daily_limit,
+    practiceLimitEnabled: row.practice_limit_enabled ?? false,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -177,6 +182,8 @@ export class AdminExamsService {
   ): Promise<ExamConfigurationDto> {
     const organizationId = this.organizationOf(principal);
     const fields = Object.keys(body).filter((key) => key !== 'expectedUpdatedAt');
+    const practiceSent = fields.some((field) => PRACTICE_FIELDS.includes(field));
+    const examFieldsChanged = fields.some((field) => !PRACTICE_FIELDS.includes(field));
     const updated = await withTransaction(this.deps.db, async (trx) => {
       const repository = new AdminExamsRepository(trx);
       const locked = await repository.lockById(organizationId, id);
@@ -189,7 +196,7 @@ export class AdminExamsService {
           'This exam was changed by someone else. Reload it to see the latest configuration.',
         );
       }
-      if (LOCKED_STATUSES.includes(locked.status)) {
+      if (examFieldsChanged && LOCKED_STATUSES.includes(locked.status)) {
         throw AppError.conflict(
           'This exam is closed or archived, so its configuration can no longer be changed.',
         );
@@ -224,17 +231,41 @@ export class AdminExamsService {
             : Number(row.pass_marks),
       );
 
-      await repository.update(organizationId, id, {
-        ...(categoryChanged ? { category_id: body.categoryId ?? row.category_id } : {}),
-        ...(body.examLevelId !== undefined ? { exam_level_id: body.examLevelId } : {}),
-        ...(body.title !== undefined ? { title: body.title } : {}),
-        ...(body.description !== undefined ? { description: body.description } : {}),
-        ...(agesSent ? { age_min: ages.minAge, age_max: ages.maxAge } : {}),
-        ...(body.durationMinutes !== undefined ? { duration_minutes: body.durationMinutes } : {}),
-        ...(body.totalMarks !== undefined ? { total_marks: body.totalMarks } : {}),
-        ...(body.passMarks !== undefined ? { pass_marks: body.passMarks } : {}),
-        updated_by: principal.userId,
-      });
+      if (practiceSent) {
+        const enabled =
+          body.practiceLimitEnabled ??
+          (body.practiceDailyLimit !== undefined ? true : (row.practice_limit_enabled ?? false));
+        const dailyLimit =
+          body.practiceDailyLimit !== undefined
+            ? body.practiceDailyLimit
+            : row.practice_daily_limit;
+        if (enabled && dailyLimit === null) {
+          throw AppError.validation([
+            {
+              field: 'practiceDailyLimit',
+              issue: 'Enter the daily limit to switch the override on.',
+            },
+          ]);
+        }
+        await repository.upsertPracticeLimit(organizationId, body.categoryId ?? row.category_id, {
+          daily_limit: dailyLimit,
+          limit_enabled: enabled,
+          updated_by: principal.userId,
+        });
+      }
+      if (examFieldsChanged) {
+        await repository.update(organizationId, id, {
+          ...(categoryChanged ? { category_id: body.categoryId ?? row.category_id } : {}),
+          ...(body.examLevelId !== undefined ? { exam_level_id: body.examLevelId } : {}),
+          ...(body.title !== undefined ? { title: body.title } : {}),
+          ...(body.description !== undefined ? { description: body.description } : {}),
+          ...(agesSent ? { age_min: ages.minAge, age_max: ages.maxAge } : {}),
+          ...(body.durationMinutes !== undefined ? { duration_minutes: body.durationMinutes } : {}),
+          ...(body.totalMarks !== undefined ? { total_marks: body.totalMarks } : {}),
+          ...(body.passMarks !== undefined ? { pass_marks: body.passMarks } : {}),
+          updated_by: principal.userId,
+        });
+      }
       const fresh = await repository.findById(organizationId, id);
       if (!fresh) throw AppError.notFound('exam');
       return toDto(fresh);
@@ -245,6 +276,18 @@ export class AdminExamsService {
       resource: { type: 'exam', id },
       metadata: { fields },
     });
+    if (practiceSent) {
+      await this.deps.audit.record({
+        action: 'practice.limit.updated',
+        outcome: 'success',
+        resource: { type: 'exam', id },
+        metadata: {
+          categoryId: updated.categoryId,
+          dailyLimit: updated.practiceDailyLimit,
+          enabled: updated.practiceLimitEnabled,
+        },
+      });
+    }
     return updated;
   }
 

@@ -58,6 +58,9 @@ export const ERROR_CODES = {
   // Financial report exports (ADR 0018)
   EXPORT_NOT_READY: 'EXPORT_NOT_READY',
   EXPORT_EXPIRED: 'EXPORT_EXPIRED',
+  // Practice tests (docs/practice-tests-api.md)
+  DAILY_PRACTICE_LIMIT_REACHED: 'DAILY_PRACTICE_LIMIT_REACHED',
+  INSUFFICIENT_QUESTIONS: 'INSUFFICIENT_QUESTIONS',
   // Email templates (docs/email-notifications-api.md)
   EMAIL_TEMPLATE_EXISTS: 'EMAIL_TEMPLATE_EXISTS',
   EMAIL_TEMPLATE_INVALID: 'EMAIL_TEMPLATE_INVALID',
@@ -117,6 +120,8 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   BULK_UPLOAD_STATE: 409,
   EXPORT_NOT_READY: 409,
   EXPORT_EXPIRED: 410,
+  DAILY_PRACTICE_LIMIT_REACHED: 429,
+  INSUFFICIENT_QUESTIONS: 422,
   EMAIL_TEMPLATE_EXISTS: 409,
   EMAIL_TEMPLATE_INVALID: 422,
   SMS_TEMPLATE_EXISTS: 409,
@@ -181,6 +186,8 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   BULK_UPLOAD_STATE: 'This upload cannot do that in its current state.',
   EXPORT_NOT_READY: 'This report is not ready to download.',
   EXPORT_EXPIRED: 'This report has expired and its file was deleted. Generate it again.',
+  DAILY_PRACTICE_LIMIT_REACHED: 'You have reached your daily practice test limit.',
+  INSUFFICIENT_QUESTIONS: 'There are not enough questions available for this practice test yet.',
   EMAIL_TEMPLATE_EXISTS:
     'A template for this event type and language already exists. Edit it instead.',
   EMAIL_TEMPLATE_INVALID:

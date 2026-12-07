@@ -9,13 +9,13 @@ export { ADMIN_DASHBOARD_ENDPOINTS } from './admin-dashboard-endpoints';
 export { ADMIN_PAYMENT_ENDPOINTS } from './admin-payment-endpoints';
 export { ADMIN_USER_ENDPOINTS } from './admin-user-endpoints';
 export { AUTH_ENDPOINTS } from './auth-endpoints';
+export { BROADCAST_ENDPOINTS } from './broadcast-endpoints';
 export { COMPETITION_REGISTRATION_ENDPOINTS } from './competition-registration-endpoints';
 export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
 export {
   EXAM_CONFIGURATION_ENDPOINTS,
   STUDENT_CATEGORY_ENDPOINTS,
 } from './exam-configuration-endpoints';
-export { BROADCAST_ENDPOINTS } from './broadcast-endpoints';
 // export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
 export { EMAIL_NOTIFICATION_ENDPOINTS, EMAIL_TEMPLATE_ENDPOINTS } from './email-endpoints';
 export { FEE_CONFIGURATION_ENDPOINTS } from './fee-configuration-endpoints';
@@ -31,6 +31,7 @@ export { ORGANIZATION_DASHBOARD_ENDPOINTS } from './organization-dashboard-endpo
 export { ORGANIZATION_REVENUE_ENDPOINTS } from './organization-revenue-endpoints';
 export { PAYMENT_ENDPOINTS } from './payment-endpoints';
 export { PAYMENT_RECONCILIATION_ENDPOINTS } from './payment-reconciliation-endpoints';
+export { PRACTICE_TEST_ENDPOINTS } from './practice-test-endpoints';
 export { PUBLIC_SITE_ENDPOINTS } from './public-site-endpoints';
 export { QUESTION_IMPORT_ENDPOINTS } from './question-import-endpoints';
 export { REGISTRATION_ENDPOINTS } from './registration-endpoints';
