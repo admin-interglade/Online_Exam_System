@@ -93,6 +93,9 @@ export const envSchema = z
       .default('/api'),
     TRUST_PROXY: trustProxy,
     REQUIRE_HTTPS: z.stringbool().optional(),
+    // true when the frontend is on a different site than the API: cookies become
+    // SameSite=None; Secure. Leave false when both are served from one domain.
+    COOKIE_CROSS_SITE: z.stringbool().default(false),
     TLS_CERT_FILE: z.string().min(1).optional(),
     TLS_KEY_FILE: z.string().min(1).optional(),
     BODY_LIMIT_BYTES: int(1_048_576, 1_024, 52_428_800),

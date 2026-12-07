@@ -29,8 +29,8 @@ export function issueRegistrationFlowCookie(
   response.cookie(REGISTRATION_FLOW_COOKIE, `${userId}.${String(expiresAt)}`, {
     signed: true,
     httpOnly: true,
-    sameSite: 'strict',
-    secure: config.server.requireHttps,
+    sameSite: config.server.crossSiteCookies ? 'none' : 'strict',
+    secure: config.server.requireHttps || config.server.crossSiteCookies,
     // Sent only to the API, never to other paths on the host.
     path: config.server.apiPrefix,
     // Express takes milliseconds (Set-Cookie Max-Age is still emitted in seconds).

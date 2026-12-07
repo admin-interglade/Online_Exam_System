@@ -93,8 +93,8 @@ export function refreshCookiePath(config: Pick<AppConfig, 'server'>): string {
 export function accessCookieOptions(config: Pick<AppConfig, 'server'>, maxAgeMs?: number) {
   return {
     httpOnly: true,
-    secure: config.server.requireHttps,
-    sameSite: 'lax' as const,
+    secure: config.server.requireHttps || config.server.crossSiteCookies,
+    sameSite: config.server.crossSiteCookies ? ('none' as const) : ('lax' as const),
     path: '/',
     ...(maxAgeMs === undefined ? {} : { maxAge: maxAgeMs }),
   };
@@ -104,8 +104,8 @@ export function accessCookieOptions(config: Pick<AppConfig, 'server'>, maxAgeMs?
 export function refreshCookieOptions(config: Pick<AppConfig, 'server'>, maxAgeMs?: number) {
   return {
     httpOnly: true,
-    secure: config.server.requireHttps,
-    sameSite: 'strict' as const,
+    secure: config.server.requireHttps || config.server.crossSiteCookies,
+    sameSite: config.server.crossSiteCookies ? ('none' as const) : ('strict' as const),
     path: refreshCookiePath(config),
     ...(maxAgeMs === undefined ? {} : { maxAge: maxAgeMs }),
   };

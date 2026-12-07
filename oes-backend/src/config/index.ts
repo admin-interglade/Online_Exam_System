@@ -26,6 +26,8 @@ export interface AppConfig {
     readonly apiPrefix: string;
     readonly trustProxy: boolean | number | string[];
     readonly requireHttps: boolean;
+    /** Frontend and API are on different sites: cookies are SameSite=None; Secure. */
+    readonly crossSiteCookies: boolean;
     readonly tls: { readonly certFile: string; readonly keyFile: string } | null;
     readonly bodyLimitBytes: number;
     readonly requestTimeoutMs: number;
@@ -213,6 +215,7 @@ export function loadConfig(
       apiPrefix: env.API_PREFIX,
       trustProxy: env.TRUST_PROXY,
       requireHttps: env.REQUIRE_HTTPS ?? isDeployed,
+      crossSiteCookies: env.COOKIE_CROSS_SITE,
       tls:
         env.TLS_CERT_FILE && env.TLS_KEY_FILE
           ? { certFile: env.TLS_CERT_FILE, keyFile: env.TLS_KEY_FILE }
