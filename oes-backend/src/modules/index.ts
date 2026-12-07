@@ -3,13 +3,13 @@ import { adminUserManagementModule } from './admin-user-management/index.js';
 import { authModule } from './auth/index.js';
 import { broadcastsModule, examRemindersModule } from './broadcasts/index.js';
 import { contactRequestsAdminModule, contactRequestsModule } from './contact-requests/index.js';
-import { adminExamsModule } from './exams/index.js';
 import {
   emailNotificationsModule,
   emailWebhookModule,
   studentEmailHistoryModule,
 } from './email-notifications/index.js';
 import { emailTemplatesModule } from './email-templates/index.js';
+import { adminExamsModule } from './exams/index.js';
 import { financialReportsModule } from './financial-reports/index.js';
 import {
   messageNotificationsModule,
@@ -23,6 +23,7 @@ import type { AppModule } from './module.types.js';
 import { organizationDashboardModule } from './organization-dashboard/index.js';
 import { organizationRevenueModule } from './organization-revenue/index.js';
 import { publicSiteModule } from './public-site/index.js';
+import { questionImportModule } from './question-import/index.js';
 import { schoolAdminDashboardModule } from './school-admin-dashboard/index.js';
 import { schoolAdminManagementModule } from './school-admin-management/index.js';
 import { bulkUploadsModule } from './school-bulk-uploads/index.js';
@@ -33,6 +34,7 @@ import {
 } from './school-performance/index.js';
 import { schoolResultsModule } from './school-results/index.js';
 import { guardianConsentModule, schoolStudentsModule } from './school-students/index.js';
+import { studentCategoriesAdminModule } from './student-categories/index.js';
 import { studentDashboardModule } from './student-dashboard/index.js';
 import { ownChangeRequestsModule, studentManagementModule } from './student-management/index.js';
 import { studentNotificationsModule } from './student-notifications/index.js';
@@ -76,6 +78,9 @@ export const appModules: readonly AppModule[] = [
   bulkUploadsModule,
   configurationModule,
   maintenanceModule,
+  studentCategoriesAdminModule,
+  adminExamsModule,
+  questionImportModule,
 ];
 
 export type { AppModule } from './module.types.js';

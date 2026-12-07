@@ -29,6 +29,7 @@ registered student cannot sign in. Everything else the frontend calls is still u
 "Frontend and backend: gaps to close" below.
 
 - Student categories & exam age config (epic 52): `/api/v1/admin/student-categories` and `/api/v1/admin/exams` (R20-R22); see `oes-backend/docs/student-categories-api.md`.
+- Bulk question import (epic 55): `/api/v1/admin/question-imports`; see `oes-backend/docs/question-import-api.md`.
 
 **Login (OES-35).** `POST /api/v1/auth/login` (email, mobile or username + password, optional
 "Remember me"), `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`. The session is an opaque token
