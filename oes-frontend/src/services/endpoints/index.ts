@@ -11,6 +11,10 @@ export { ADMIN_USER_ENDPOINTS } from './admin-user-endpoints';
 export { AUTH_ENDPOINTS } from './auth-endpoints';
 export { COMPETITION_REGISTRATION_ENDPOINTS } from './competition-registration-endpoints';
 export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
+export {
+  EXAM_CONFIGURATION_ENDPOINTS,
+  STUDENT_CATEGORY_ENDPOINTS,
+} from './exam-configuration-endpoints';
 export { FEE_CONFIGURATION_ENDPOINTS } from './fee-configuration-endpoints';
 export { FINANCIAL_REPORT_ENDPOINTS } from './financial-report-endpoints';
 export { ORGANIZATION_DASHBOARD_ENDPOINTS } from './organization-dashboard-endpoints';

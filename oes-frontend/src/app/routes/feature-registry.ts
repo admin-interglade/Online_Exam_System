@@ -21,6 +21,7 @@ import { schoolPerformanceModule } from '@/features/school-performance/routes';
 import { schoolResultsModule } from '@/features/school-results/routes';
 import { schoolStudentsModule } from '@/features/school-students/routes';
 import { schoolsModule } from '@/features/schools/routes';
+import { studentCategoriesModule } from '@/features/student-categories/routes';
 import { studentProfileModule } from '@/features/student-profile/routes';
 import { studentsModule } from '@/features/students/routes';
 import { systemSettingsModule } from '@/features/system-settings/routes';
@@ -49,6 +50,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   schoolStudentsModule,
   schoolBulkUploadsModule,
   studentsModule,
+  studentCategoriesModule,
   systemSettingsModule,
   accountModule,
   studentProfileModule,

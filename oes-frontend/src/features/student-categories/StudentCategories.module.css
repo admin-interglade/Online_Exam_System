@@ -1,0 +1,68 @@
+.page {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.headerAction {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: end;
+}
+
+.note {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
+/* Filters wrap onto new lines on narrow screens (320px and up). */
+.toolbar,
+.pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--size-dashboard-card-min)), 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.lookup {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: flex-end;
+}
+
+.lookupField {
+  flex: 1 1 var(--size-dashboard-card-min);
+  min-width: 0;
+}
+
+.panel,
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.details {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.detailsRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.detailsRow dt {
+  color: var(--color-text-muted);
+}
+
+.detailsRow dd {
+  margin: 0;
+  font-weight: var(--font-weight-medium);
+  text-align: end;
+  overflow-wrap: anywhere;
+}
