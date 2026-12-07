@@ -15,8 +15,18 @@ export {
   EXAM_CONFIGURATION_ENDPOINTS,
   STUDENT_CATEGORY_ENDPOINTS,
 } from './exam-configuration-endpoints';
+export { BROADCAST_ENDPOINTS } from './broadcast-endpoints';
+// export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
+export { EMAIL_NOTIFICATION_ENDPOINTS, EMAIL_TEMPLATE_ENDPOINTS } from './email-endpoints';
 export { FEE_CONFIGURATION_ENDPOINTS } from './fee-configuration-endpoints';
 export { FINANCIAL_REPORT_ENDPOINTS } from './financial-report-endpoints';
+export {
+  MESSAGE_NOTIFICATION_ENDPOINTS,
+  NOTIFICATION_CHANNEL_ENDPOINTS,
+  SMS_TEMPLATE_ENDPOINTS,
+  STUDENT_NOTIFICATION_ENDPOINTS,
+  WHATSAPP_TEMPLATE_ENDPOINTS,
+} from './messaging-endpoints';
 export { ORGANIZATION_DASHBOARD_ENDPOINTS } from './organization-dashboard-endpoints';
 export { ORGANIZATION_REVENUE_ENDPOINTS } from './organization-revenue-endpoints';
 export { PAYMENT_ENDPOINTS } from './payment-endpoints';

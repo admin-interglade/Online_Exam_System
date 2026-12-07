@@ -23,51 +23,65 @@ A permission says **which action** a role may take. The data it applies to comes
 Student with `results:read` reads only their own results.
 
 Source of truth: `src/modules/auth/permission-matrix.ts`. It is seeded into `role_permissions`
-(migrations `202612020007` and `202612020012`), and the PostgreSQL test suite fails while the
+(migrations `202612020007`, `202612020012` and later permission migrations), and the PostgreSQL test suite fails while the
 database and the file disagree. Regenerate this table with `npm run rbac:matrix`.
 
-| Permission                          | What it allows                                      | Org Admin | Portal Admin | School Admin | Student | Visitor |
-| ----------------------------------- | --------------------------------------------------- | --------- | ------------ | ------------ | ------- | ------- |
-| `student-dashboard:view`            | Open the student dashboard                          |           |              |              | ✓       |         |
-| `student-profile:update`            | Update own contact details, address and photo       |           |              |              | ✓       |         |
-| `notifications:read`                | View own notifications                              |           |              |              | ✓       |         |
-| `notifications:update`              | Mark own notifications as read                      |           |              |              | ✓       |         |
-| `school-admin-dashboard:view`       | Open the school admin dashboard                     |           |              | ✓            |         |         |
-| `portal-admin-dashboard:view`       | Open the portal admin dashboard                     |           | ✓            |              |         |         |
-| `organization-admin-dashboard:view` | Open the organization admin dashboard               | ✓         |              |              |         |         |
-| `organization:read`                 | View organization details                           | ✓         | ✓            |              |         |         |
-| `organization:manage`               | Change organization details                         | ✓         |              |              |         |         |
-| `schools:read`                      | View schools                                        | ✓         | ✓            | ✓            |         |         |
-| `schools:manage`                    | Create, change and deactivate schools               | ✓         | ✓            |              |         |         |
-| `users:read`                        | View user accounts                                  | ✓         | ✓            | ✓            |         |         |
-| `users:manage`                      | Create, change and disable admin accounts and roles | ✓         |              |              |         |         |
-| `students:read`                     | View student profiles                               | ✓         | ✓            | ✓            | ✓       |         |
-| `students:manage`                   | Change student profiles and status                  | ✓         | ✓            | ✓            |         |         |
-| `student-categories:read`           | View student categories                             | ✓         | ✓            | ✓            |         |         |
-| `student-categories:manage`         | Create and change student categories                | ✓         | ✓            |              |         |         |
-| `exams:read`                        | View exams and exam levels                          | ✓         | ✓            | ✓            | ✓       |         |
-| `exams:manage`                      | Create, schedule and publish exams and exam levels  | ✓         | ✓            |              |         |         |
-| `questions:read`                    | View question banks                                 | ✓         | ✓            |              |         |         |
-| `questions:manage`                  | Create and change questions                         | ✓         | ✓            |              |         |         |
-| `attempts:take`                     | Start and submit exam attempts                      |           |              |              | ✓       |         |
-| `attempts:read`                     | View exam attempts                                  | ✓         | ✓            | ✓            | ✓       |         |
-| `results:read`                      | View results and performance                        | ✓         | ✓            | ✓            | ✓       |         |
-| `results:publish`                   | Compute, override and publish results               | ✓         | ✓            |              |         |         |
-| `payments:create`                   | Pay registration and exam fees                      |           |              |              | ✓       |         |
-| `payments:read`                     | View payments and transactions                      | ✓         | ✓            | ✓            | ✓       |         |
-| `payments:refund`                   | Refund payments                                     | ✓         |              |              |         |         |
-| `study-materials:read`              | View study materials                                | ✓         | ✓            | ✓            | ✓       |         |
-| `study-materials:manage`            | Upload and change study materials                   | ✓         | ✓            |              |         |         |
-| `proctoring:read`                   | View proctoring snapshots and events                | ✓         | ✓            | ✓            |         |         |
-| `proctoring:review`                 | Review and decide on proctoring flags               | ✓         | ✓            |              |         |         |
-| `contact-requests:read`             | View contact and enquiry requests                   | ✓         | ✓            |              |         |         |
-| `contact-requests:manage`           | Change the follow-up status of enquiries            | ✓         | ✓            |              |         |         |
-| `reports:read`                      | View reports                                        | ✓         | ✓            | ✓            |         |         |
-| `audit-logs:read`                   | View the audit trail                                | ✓         |              |              |         |         |
-| `configuration:read`                | View system configuration and its change history    | ✓         | ✓            |              |         |         |
-| `configuration:manage`              | Change system configuration                         | ✓         | ✓            |              |         |         |
-| `system-settings:read`              | View system settings                                | ✓         |              |              |         |         |
-| `system-settings:manage`            | Create, change and delete system settings           | ✓         |              |              |         |         |
+| Permission                          | What it allows                                                             | Org Admin | Portal Admin | School Admin | Student | Visitor |
+| ----------------------------------- | -------------------------------------------------------------------------- | --------- | ------------ | ------------ | ------- | ------- |
+| `student-dashboard:view`            | Open the student dashboard                                                 |           |              |              | ✓       |         |
+| `student-profile:update`            | Update own contact details, address and photo                              |           |              |              | ✓       |         |
+| `notifications:read`                | View own notifications                                                     |           |              |              | ✓       |         |
+| `notifications:update`              | Mark own notifications as read                                             |           |              |              | ✓       |         |
+| `school-admin-dashboard:view`       | Open the school admin dashboard                                            |           |              | ✓            |         |         |
+| `portal-admin-dashboard:view`       | Open the portal admin dashboard                                            |           | ✓            |              |         |         |
+| `organization-admin-dashboard:view` | Open the organization admin dashboard                                      | ✓         |              |              |         |         |
+| `organization:read`                 | View organization details                                                  | ✓         | ✓            |              |         |         |
+| `organization:manage`               | Change organization details                                                | ✓         |              |              |         |         |
+| `schools:read`                      | View schools                                                               | ✓         | ✓            | ✓            |         |         |
+| `schools:manage`                    | Create, change and deactivate schools                                      | ✓         | ✓            |              |         |         |
+| `users:read`                        | View user accounts                                                         | ✓         | ✓            | ✓            |         |         |
+| `users:manage`                      | Create, change and disable admin accounts and roles                        | ✓         |              |              |         |         |
+| `students:read`                     | View student profiles                                                      | ✓         | ✓            | ✓            | ✓       |         |
+| `students:manage`                   | Change student profiles and status                                         | ✓         | ✓            | ✓            |         |         |
+| `student-categories:read`           | View student categories                                                    | ✓         | ✓            | ✓            |         |         |
+| `student-categories:manage`         | Create and change student categories                                       | ✓         | ✓            |              |         |         |
+| `exams:read`                        | View exams and exam levels                                                 | ✓         | ✓            | ✓            | ✓       |         |
+| `exams:manage`                      | Create, schedule and publish exams and exam levels                         | ✓         | ✓            |              |         |         |
+| `questions:read`                    | View question banks                                                        | ✓         | ✓            |              |         |         |
+| `questions:manage`                  | Create and change questions                                                | ✓         | ✓            |              |         |         |
+| `attempts:take`                     | Start and submit exam attempts                                             |           |              |              | ✓       |         |
+| `attempts:read`                     | View exam attempts                                                         | ✓         | ✓            | ✓            | ✓       |         |
+| `results:read`                      | View results and performance                                               | ✓         | ✓            | ✓            | ✓       |         |
+| `results:publish`                   | Compute, override and publish results                                      | ✓         | ✓            |              |         |         |
+| `payments:create`                   | Pay registration and exam fees                                             |           |              |              | ✓       |         |
+| `payments:read`                     | View payments and transactions                                             | ✓         | ✓            | ✓            | ✓       |         |
+| `payments:refund`                   | Refund payments                                                            | ✓         |              |              |         |         |
+| `study-materials:read`              | View study materials                                                       | ✓         | ✓            | ✓            | ✓       |         |
+| `study-materials:manage`            | Upload and change study materials                                          | ✓         | ✓            |              |         |         |
+| `proctoring:read`                   | View proctoring snapshots and events                                       | ✓         | ✓            | ✓            |         |         |
+| `proctoring:review`                 | Review and decide on proctoring flags                                      | ✓         | ✓            |              |         |         |
+| `contact-requests:read`             | View contact and enquiry requests                                          | ✓         | ✓            |              |         |         |
+| `contact-requests:manage`           | Change the follow-up status of enquiries                                   | ✓         | ✓            |              |         |         |
+| `email-templates:read`              | View email templates and their versions                                    |           | ✓            |              |         |         |
+| `email-templates:manage`            | Create, change, activate, deactivate and test email templates              |           | ✓            |              |         |         |
+| `email-notifications:read`          | View email notification history and delivery details                       | ✓         | ✓            |              |         |         |
+| `email-history:read`                | View own email history                                                     |           |              |              | ✓       |         |
+| `message-templates:read`            | View SMS and WhatsApp templates                                            |           | ✓            |              |         |         |
+| `message-templates:manage`          | Create, change and activate SMS templates; sync and map WhatsApp templates |           | ✓            |              |         |         |
+| `message-notifications:read`        | View the SMS / WhatsApp dashboard, history and delivery details            | ✓         | ✓            |              |         |         |
+| `message-notifications:retry`       | Queue a failed SMS / WhatsApp message again                                |           | ✓            |              |         |         |
+| `notification-channels:read`        | View the SMS / WhatsApp channel configuration                              | ✓         | ✓            |              |         |         |
+| `notification-channels:manage`      | Change the SMS / WhatsApp channel configuration                            |           | ✓            |              |         |         |
+| `notification-preferences:manage`   | Manage own notification preferences                                        |           |              |              | ✓       |         |
+| `notification-history:read`         | View own notification history                                              |           |              |              | ✓       |         |
+| `broadcasts:read`                   | View broadcast announcements, statistics and failed deliveries             |           | ✓            |              |         |         |
+| `broadcasts:manage`                 | Send, schedule, change and cancel broadcasts; configure exam reminders     |           | ✓            |              |         |         |
+| `reports:read`                      | View reports                                                               | ✓         | ✓            | ✓            |         |         |
+| `audit-logs:read`                   | View the audit trail                                                       | ✓         |              |              |         |         |
+| `configuration:read`                | View system configuration and its change history                           | ✓         | ✓            |              |         |         |
+| `configuration:manage`              | Change system configuration                                                | ✓         | ✓            |              |         |         |
+| `system-settings:read`              | View system settings                                                       | ✓         |              |              |         |         |
+| `system-settings:manage`            | Create, change and delete system settings                                  | ✓         |              |              |         |         |
 
 ## How a protected request is authorized
 

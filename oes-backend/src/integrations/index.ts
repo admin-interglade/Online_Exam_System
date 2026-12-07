@@ -9,6 +9,7 @@ import { MockPaymentGateway, type PaymentGateway } from './payments/payment-gate
 import { MockSmsProvider, type SmsProvider } from './sms/sms-provider.js';
 import { InMemoryObjectStorage, type ObjectStorageProvider } from './storage/object-storage.js';
 import { type IdempotencyStore, InMemoryIdempotencyStore } from './webhooks/idempotency.js';
+import { MockWhatsAppProvider, type WhatsAppProvider } from './whatsapp/whatsapp-provider.js';
 
 /**
  * All external-service ports. Modules depend on these interfaces, never on vendor SDKs.
@@ -20,6 +21,7 @@ import { type IdempotencyStore, InMemoryIdempotencyStore } from './webhooks/idem
 export interface Integrations {
   readonly email: EmailProvider;
   readonly sms: SmsProvider;
+  readonly whatsapp: WhatsAppProvider;
   readonly storage: ObjectStorageProvider;
   readonly payments: PaymentGateway;
   readonly identity: IdentityProvider;
@@ -38,6 +40,7 @@ export function createIntegrations(config: AppConfig, logger: Logger): Integrati
   return {
     email: new MockEmailProvider(log),
     sms: new MockSmsProvider(log),
+    whatsapp: new MockWhatsAppProvider(log),
     storage: new InMemoryObjectStorage(),
     payments: new MockPaymentGateway(),
     identity: new MockIdentityProvider(),

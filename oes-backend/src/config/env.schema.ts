@@ -278,6 +278,28 @@ export const envSchema = z
     BULK_UPLOAD_CONFIRM_WITHIN_HOURS: int(72, 1, 720),
     BULK_UPLOAD_RETENTION_DAYS: int(90, 1, 3_650),
 
+    // Email templates and notifications (docs/email-notifications-api.md). Test emails are
+    // limited per client IP. A queued email is tried EMAIL_NOTIFICATIONS_MAX_ATTEMPTS times, with
+    // a delay that doubles from EMAIL_NOTIFICATIONS_RETRY_BASE_SECONDS. EMAIL_WEBHOOK_SECRET signs
+    // the provider's delivery callbacks; the webhook answers 503 while it is unset.
+    EMAIL_TEST_RATE_LIMIT_MAX: int(10, 1, 1_000),
+    EMAIL_TEST_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000, 86_400_000),
+    EMAIL_NOTIFICATIONS_MAX_ATTEMPTS: int(5, 1, 20),
+    EMAIL_NOTIFICATIONS_RETRY_BASE_SECONDS: int(60, 1, 3_600),
+    EMAIL_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+
+    // SMS and WhatsApp notifications (docs/messaging-api.md). A queued message is tried
+    // MESSAGING_MAX_ATTEMPTS times with a delay that doubles from MESSAGING_RETRY_BASE_SECONDS.
+    // MESSAGING_WEBHOOK_SECRET signs delivery callbacks (503 while unset). SMS_DLT_REQUIRED
+    // makes a DLT template ID mandatory before an SMS template is activated (India).
+    // WHATSAPP_INTEGRATION_ENABLED says whether this deployment has a WhatsApp provider at all.
+    MESSAGING_MAX_ATTEMPTS: int(3, 1, 20),
+    MESSAGING_RETRY_BASE_SECONDS: int(30, 1, 3_600),
+    MESSAGING_MANUAL_RETRY_LIMIT: int(3, 0, 20),
+    MESSAGING_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+    SMS_DLT_REQUIRED: flag(true),
+    WHATSAPP_INTEGRATION_ENABLED: flag(false),
+
     // Background jobs (bulk student uploads, report exports). Each API instance polls the job
     // tables; set JOBS_ENABLED=false on instances that must only serve HTTP.
     JOBS_ENABLED: flag(true),

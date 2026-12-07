@@ -1,0 +1,629 @@
+{
+  "templateOptions": {
+    "data": {
+      "eventTypes": [
+        {
+          "code": "REGISTRATION_CONFIRMATION",
+          "label": "Registration confirmation",
+          "description": "Sent when a student registration is completed.",
+          "placeholders": [
+            {
+              "name": "studentName",
+              "description": "The student's full name",
+              "required": true,
+              "sample": "Test Student"
+            },
+            {
+              "name": "schoolName",
+              "description": "The student's school",
+              "required": false,
+              "sample": "Sample Public School"
+            }
+          ]
+        },
+        {
+          "code": "PAYMENT_SUCCESS",
+          "label": "Payment received",
+          "description": "Sent when a payment succeeds.",
+          "placeholders": [
+            {
+              "name": "studentName",
+              "description": "The student's full name",
+              "required": true,
+              "sample": "Test Student"
+            },
+            {
+              "name": "paymentAmount",
+              "description": "The amount with its currency",
+              "required": true,
+              "sample": "INR 1,000.00"
+            },
+            {
+              "name": "transactionId",
+              "description": "The payment transaction reference",
+              "required": true,
+              "sample": "TXN-SAMPLE-0001"
+            },
+            {
+              "name": "schoolName",
+              "description": "The student's school",
+              "required": false,
+              "sample": "Sample Public School"
+            }
+          ]
+        }
+      ],
+      "languages": [
+        {
+          "code": "en",
+          "label": "English"
+        },
+        {
+          "code": "hi",
+          "label": "Hindi"
+        }
+      ],
+      "statuses": ["DRAFT", "ACTIVE", "INACTIVE"],
+      "saveStatuses": ["DRAFT", "INACTIVE"],
+      "limits": {
+        "templateName": 150,
+        "subject": 200,
+        "htmlBody": 100000,
+        "textBody": 50000
+      }
+    }
+  },
+  "templatePage": {
+    "data": [
+      {
+        "id": "191ef689-2864-4b3c-9bb5-11dbbb3931a9",
+        "templateName": "Exam result",
+        "eventType": "EXAM_RESULT",
+        "eventLabel": "Exam result",
+        "language": "en",
+        "languageLabel": "English",
+        "version": 2,
+        "subject": "New wording: {{examName}} result",
+        "status": "ACTIVE",
+        "latestVersionStatus": "ACTIVE",
+        "activeVersion": 2,
+        "createdBy": {
+          "id": "c06d0c9f-2a19-42d6-a5aa-a440a7e6ecb6",
+          "name": "portalAdmin 66343"
+        },
+        "createdAt": "2026-12-07T06:02:44.942Z",
+        "updatedAt": "2026-12-07T06:02:45.061Z"
+      },
+      {
+        "id": "40286363-3a6a-4614-9813-47c6a65eb1c8",
+        "templateName": "Payment receipt",
+        "eventType": "PAYMENT_SUCCESS",
+        "eventLabel": "Payment received",
+        "language": "en",
+        "languageLabel": "English",
+        "version": 1,
+        "subject": "Payment {{transactionId}}",
+        "status": "INACTIVE",
+        "latestVersionStatus": "INACTIVE",
+        "activeVersion": null,
+        "createdBy": {
+          "id": "c06d0c9f-2a19-42d6-a5aa-a440a7e6ecb6",
+          "name": "portalAdmin 66343"
+        },
+        "createdAt": "2026-12-07T06:02:45.096Z",
+        "updatedAt": "2026-12-07T06:02:45.096Z"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 20,
+        "totalItems": 2,
+        "totalPages": 1
+      }
+    }
+  },
+  "template": {
+    "data": {
+      "id": "191ef689-2864-4b3c-9bb5-11dbbb3931a9",
+      "templateName": "Exam Result Notification",
+      "eventType": "EXAM_RESULT",
+      "eventLabel": "Exam result",
+      "language": "en",
+      "languageLabel": "English",
+      "version": 1,
+      "subject": "Your {{examName}} result is available",
+      "status": "ACTIVE",
+      "latestVersionStatus": "ACTIVE",
+      "activeVersion": 1,
+      "createdBy": {
+        "id": "c06d0c9f-2a19-42d6-a5aa-a440a7e6ecb6",
+        "name": "portalAdmin 66343"
+      },
+      "createdAt": "2026-12-07T06:02:44.942Z",
+      "updatedAt": "2026-12-07T06:02:45.006Z",
+      "htmlBody": "<p>Hello {{studentName}}, your {{examName}} result is ready: <a href=\"{{resultUrl}}\">view</a></p>",
+      "textBody": "Hello {{studentName}}, your {{examName}} result is ready: {{resultUrl}}",
+      "updatedBy": {
+        "id": "c06d0c9f-2a19-42d6-a5aa-a440a7e6ecb6",
+        "name": "portalAdmin 66343"
+      },
+      "validation": {
+        "valid": true,
+        "usedPlaceholders": ["examName", "studentName", "resultUrl"],
+        "unsupportedPlaceholders": [],
+        "invalidPlaceholders": [],
+        "missingRequiredPlaceholders": []
+      },
+      "placeholders": [
+        {
+          "name": "studentName",
+          "description": "The student's full name",
+          "required": true,
+          "sample": "Test Student"
+        },
+        {
+          "name": "examName",
+          "description": "The exam name",
+          "required": true,
+          "sample": "Level 1 Exam"
+        },
+        {
+          "name": "examLevel",
+          "description": "The exam level",
+          "required": false,
+          "sample": "Level 1"
+        },
+        {
+          "name": "examDate",
+          "description": "The exam date, already formatted for the reader",
+          "required": false,
+          "sample": "15 January 2027"
+        },
+        {
+          "name": "score",
+          "description": "Marks obtained",
+          "required": false,
+          "sample": "85"
+        },
+        {
+          "name": "percentage",
+          "description": "Percentage obtained",
+          "required": false,
+          "sample": "85%"
+        },
+        {
+          "name": "resultUrl",
+          "description": "Link to the result in the student portal",
+          "required": true,
+          "sample": "https://portal.example.com/app/student/results/sample"
+        },
+        {
+          "name": "schoolName",
+          "description": "The student's school",
+          "required": false,
+          "sample": "Sample Public School"
+        }
+      ]
+    }
+  },
+  "templateVersions": {
+    "data": [
+      {
+        "version": 2,
+        "subject": "New wording: {{examName}} result",
+        "status": "ACTIVE",
+        "isActive": true,
+        "createdBy": {
+          "id": "c06d0c9f-2a19-42d6-a5aa-a440a7e6ecb6",
+          "name": "portalAdmin 66343"
+        },
+        "createdAt": "2026-12-07T06:02:45.050Z",
+        "updatedAt": "2026-12-07T06:02:45.061Z",
+        "activatedAt": "2026-12-07T06:02:45.061Z"
+      },
+      {
+        "version": 1,
+        "subject": "Your {{examName}} result is available",
+        "status": "INACTIVE",
+        "isActive": false,
+        "createdBy": {
+          "id": "c06d0c9f-2a19-42d6-a5aa-a440a7e6ecb6",
+          "name": "portalAdmin 66343"
+        },
+        "createdAt": "2026-12-07T06:02:44.942Z",
+        "updatedAt": "2026-12-07T06:02:45.061Z",
+        "activatedAt": "2026-12-07T06:02:45.006Z"
+      }
+    ]
+  },
+  "templateVersion": {
+    "data": {
+      "version": 1,
+      "subject": "Your {{examName}} result is available",
+      "status": "INACTIVE",
+      "isActive": false,
+      "createdBy": {
+        "id": "c06d0c9f-2a19-42d6-a5aa-a440a7e6ecb6",
+        "name": "portalAdmin 66343"
+      },
+      "createdAt": "2026-12-07T06:02:44.942Z",
+      "updatedAt": "2026-12-07T06:02:45.061Z",
+      "activatedAt": "2026-12-07T06:02:45.006Z",
+      "htmlBody": "<p>Hello {{studentName}}, your {{examName}} result is ready: <a href=\"{{resultUrl}}\">view</a></p>",
+      "textBody": "Hello {{studentName}}, your {{examName}} result is ready: {{resultUrl}}",
+      "validation": {
+        "valid": true,
+        "usedPlaceholders": ["examName", "studentName", "resultUrl"],
+        "unsupportedPlaceholders": [],
+        "invalidPlaceholders": [],
+        "missingRequiredPlaceholders": []
+      }
+    }
+  },
+  "preview": {
+    "data": {
+      "version": 1,
+      "subject": "Your Level 1 Exam result is available",
+      "html": "<p>Hello &lt;b&gt;Asha&lt;/b&gt;, your Level 1 Exam result is ready: <a href=\"https://portal.example.com/app/student/results/sample\">view</a></p>",
+      "text": "Hello <b>Asha</b>, your Level 1 Exam result is ready: https://portal.example.com/app/student/results/sample",
+      "sampleData": {
+        "studentName": "<b>Asha</b>",
+        "examName": "Level 1 Exam",
+        "examLevel": "Level 1",
+        "examDate": "15 January 2027",
+        "score": "85",
+        "percentage": "85%",
+        "resultUrl": "https://portal.example.com/app/student/results/sample",
+        "schoolName": "Sample Public School"
+      },
+      "unresolvedPlaceholders": [],
+      "validation": {
+        "valid": true,
+        "usedPlaceholders": ["examName", "studentName", "resultUrl"],
+        "unsupportedPlaceholders": [],
+        "invalidPlaceholders": [],
+        "missingRequiredPlaceholders": []
+      }
+    }
+  },
+  "draftPreview": {
+    "data": {
+      "version": null,
+      "subject": "Your Level 1 Exam result is available",
+      "html": "<p>Hello Test Student, your Level 1 Exam result is ready: <a href=\"https://portal.example.com/app/student/results/sample\">view</a></p><p>[mystery]</p>",
+      "text": "Hello Test Student, your Level 1 Exam result is ready: https://portal.example.com/app/student/results/sample",
+      "sampleData": {
+        "studentName": "Test Student",
+        "examName": "Level 1 Exam",
+        "examLevel": "Level 1",
+        "examDate": "15 January 2027",
+        "score": "85",
+        "percentage": "85%",
+        "resultUrl": "https://portal.example.com/app/student/results/sample",
+        "schoolName": "Sample Public School"
+      },
+      "unresolvedPlaceholders": ["mystery"],
+      "validation": {
+        "valid": false,
+        "usedPlaceholders": ["examName", "studentName", "resultUrl", "mystery"],
+        "unsupportedPlaceholders": ["mystery"],
+        "invalidPlaceholders": [],
+        "missingRequiredPlaceholders": []
+      }
+    }
+  },
+  "testResult": {
+    "data": {
+      "status": "SENT",
+      "recipientEmail": "reviewer@example.com",
+      "subject": "[TEST] Your Level 1 Exam result is available",
+      "version": 1,
+      "sentAt": "2026-12-07T06:02:45.028Z",
+      "replayed": false
+    }
+  },
+  "notificationOptions": {
+    "data": {
+      "eventTypes": [
+        {
+          "code": "REGISTRATION_CONFIRMATION",
+          "label": "Registration confirmation"
+        },
+        {
+          "code": "PAYMENT_SUCCESS",
+          "label": "Payment received"
+        },
+        {
+          "code": "PAYMENT_FAILED",
+          "label": "Payment failed"
+        },
+        {
+          "code": "EXAM_SCHEDULE",
+          "label": "Exam schedule"
+        },
+        {
+          "code": "EXAM_RESULT",
+          "label": "Exam result"
+        }
+      ],
+      "statuses": ["QUEUED", "PROCESSING", "SENT", "DELIVERED", "BOUNCED", "FAILED", "CANCELLED"],
+      "timeZone": "Asia/Kolkata"
+    }
+  },
+  "notificationPage": {
+    "data": [
+      {
+        "notificationId": "afc2563c-9366-44e3-8f6d-f2f7db08e3ba",
+        "reference": "EN-1005",
+        "eventType": "EXAM_RESULT",
+        "eventLabel": "Exam result",
+        "recipientEmail": "fail.66343@example.com",
+        "recipientName": null,
+        "templateName": "Exam result",
+        "templateVersion": 2,
+        "subject": "New wording: E result",
+        "status": "FAILED",
+        "provider": "rejecting",
+        "retryCount": 0,
+        "createdAt": "2027-01-11T10:00:00.000Z",
+        "sentAt": null,
+        "deliveredAt": null
+      },
+      {
+        "notificationId": "a4256d5c-f8a3-4303-9f44-ba1920ebc88a",
+        "reference": "EN-1006",
+        "eventType": "EXAM_RESULT",
+        "eventLabel": "Exam result",
+        "recipientEmail": "fail.66343@example.com",
+        "recipientName": null,
+        "templateName": "Exam result",
+        "templateVersion": 2,
+        "subject": "New wording: E result",
+        "status": "FAILED",
+        "provider": "rejecting",
+        "retryCount": 0,
+        "createdAt": "2027-01-11T10:00:00.000Z",
+        "sentAt": null,
+        "deliveredAt": null
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 100,
+        "totalItems": 6,
+        "totalPages": 1
+      }
+    }
+  },
+  "notification": {
+    "data": {
+      "notificationId": "cb49ef94-7228-4646-957d-73ae53b951c8",
+      "reference": "EN-1004",
+      "eventType": "EXAM_RESULT",
+      "eventLabel": "Exam result",
+      "recipientEmail": "email.66343.0005@example.com",
+      "recipientName": null,
+      "templateName": "Exam result",
+      "templateVersion": 2,
+      "subject": "New wording: Level 2 Exam result",
+      "status": "SENT",
+      "provider": "flaky",
+      "retryCount": 2,
+      "createdAt": "2027-01-10T10:00:00.000Z",
+      "sentAt": "2027-01-10T10:03:00.000Z",
+      "deliveredAt": null,
+      "recipientUserId": "3e2bb37d-5aad-4522-9822-2bba40f4dcfd",
+      "templateId": "191ef689-2864-4b3c-9bb5-11dbbb3931a9",
+      "language": "en",
+      "providerMessageId": "flaky-66343",
+      "referenceModule": "results",
+      "referenceId": "retry-66343",
+      "queuedAt": "2027-01-10T10:00:00.000Z",
+      "bouncedAt": null,
+      "failedAt": null,
+      "cancelledAt": null,
+      "attemptCount": 3,
+      "nextAttemptAt": null,
+      "failure": null,
+      "attempts": [
+        {
+          "attemptNumber": 1,
+          "outcome": "FAILED",
+          "provider": "flaky",
+          "providerMessageId": null,
+          "errorCode": "timeout",
+          "errorMessage": "The email provider did not answer in time.",
+          "startedAt": "2027-01-10T10:00:00.000Z",
+          "finishedAt": "2027-01-10T10:00:00.000Z"
+        },
+        {
+          "attemptNumber": 2,
+          "outcome": "FAILED",
+          "provider": "flaky",
+          "providerMessageId": null,
+          "errorCode": "timeout",
+          "errorMessage": "The email provider did not answer in time.",
+          "startedAt": "2027-01-10T10:01:00.000Z",
+          "finishedAt": "2027-01-10T10:01:00.000Z"
+        },
+        {
+          "attemptNumber": 3,
+          "outcome": "SENT",
+          "provider": "flaky",
+          "providerMessageId": "flaky-66343",
+          "errorCode": null,
+          "errorMessage": null,
+          "startedAt": "2027-01-10T10:03:00.000Z",
+          "finishedAt": "2027-01-10T10:03:00.000Z"
+        }
+      ],
+      "statusHistory": [
+        {
+          "fromStatus": null,
+          "toStatus": "QUEUED",
+          "source": "SYSTEM",
+          "detail": "Queued with template version 2",
+          "occurredAt": "2027-01-10T10:00:00.000Z"
+        },
+        {
+          "fromStatus": "QUEUED",
+          "toStatus": "PROCESSING",
+          "source": "SYSTEM",
+          "detail": "Attempt 1 started",
+          "occurredAt": "2027-01-10T10:00:00.000Z"
+        },
+        {
+          "fromStatus": "PROCESSING",
+          "toStatus": "QUEUED",
+          "source": "SYSTEM",
+          "detail": "Attempt 1 failed. Retry scheduled.",
+          "occurredAt": "2027-01-10T10:00:00.000Z"
+        },
+        {
+          "fromStatus": "QUEUED",
+          "toStatus": "PROCESSING",
+          "source": "SYSTEM",
+          "detail": "Attempt 2 started",
+          "occurredAt": "2027-01-10T10:01:00.000Z"
+        },
+        {
+          "fromStatus": "PROCESSING",
+          "toStatus": "QUEUED",
+          "source": "SYSTEM",
+          "detail": "Attempt 2 failed. Retry scheduled.",
+          "occurredAt": "2027-01-10T10:01:00.000Z"
+        },
+        {
+          "fromStatus": "QUEUED",
+          "toStatus": "PROCESSING",
+          "source": "SYSTEM",
+          "detail": "Attempt 3 started",
+          "occurredAt": "2027-01-10T10:03:00.000Z"
+        },
+        {
+          "fromStatus": "PROCESSING",
+          "toStatus": "SENT",
+          "source": "SYSTEM",
+          "detail": "Accepted by the email provider",
+          "occurredAt": "2027-01-10T10:03:00.000Z"
+        }
+      ]
+    }
+  },
+  "studentHistory": {
+    "data": [
+      {
+        "id": "cb49ef94-7228-4646-957d-73ae53b951c8",
+        "eventType": "EXAM_RESULT",
+        "eventLabel": "Exam result",
+        "subject": "New wording: Level 2 Exam result",
+        "status": "SENT",
+        "sentAt": "2027-01-10T10:03:00.000Z",
+        "createdAt": "2027-01-10T10:00:00.000Z"
+      },
+      {
+        "id": "f0477843-4d79-4463-9770-fb476bf1c6c7",
+        "eventType": "EXAM_RESULT",
+        "eventLabel": "Exam result",
+        "subject": "Your Level 1 Exam result is available",
+        "status": "BOUNCED",
+        "sentAt": "2026-12-07T06:02:45.086Z",
+        "createdAt": "2026-12-07T06:02:45.037Z"
+      }
+    ],
+    "meta": {
+      "pagination": {
+        "page": 1,
+        "pageSize": 20,
+        "totalItems": 2,
+        "totalPages": 1
+      }
+    }
+  },
+  "statusChange": {
+    "data": {
+      "id": "191ef689-2864-4b3c-9bb5-11dbbb3931a9",
+      "templateName": "Exam result",
+      "eventType": "EXAM_RESULT",
+      "eventLabel": "Exam result",
+      "language": "en",
+      "languageLabel": "English",
+      "version": 2,
+      "subject": "New wording: {{examName}} result",
+      "status": "INACTIVE",
+      "latestVersionStatus": "INACTIVE",
+      "activeVersion": null,
+      "createdBy": {
+        "id": "c06d0c9f-2a19-42d6-a5aa-a440a7e6ecb6",
+        "name": "portalAdmin 66343"
+      },
+      "createdAt": "2026-12-07T06:02:44.942Z",
+      "updatedAt": "2026-12-07T06:02:45.280Z",
+      "htmlBody": "<p>Version two.</p><p>Hello {{studentName}}, your {{examName}} result is ready: <a href=\"{{resultUrl}}\">view</a></p>",
+      "textBody": "Version two. Hello {{studentName}}, your {{examName}} result is ready: {{resultUrl}}",
+      "updatedBy": {
+        "id": "c06d0c9f-2a19-42d6-a5aa-a440a7e6ecb6",
+        "name": "portalAdmin 66343"
+      },
+      "validation": {
+        "valid": true,
+        "usedPlaceholders": ["examName", "studentName", "resultUrl"],
+        "unsupportedPlaceholders": [],
+        "invalidPlaceholders": [],
+        "missingRequiredPlaceholders": []
+      },
+      "placeholders": [
+        {
+          "name": "studentName",
+          "description": "The student's full name",
+          "required": true,
+          "sample": "Test Student"
+        },
+        {
+          "name": "examName",
+          "description": "The exam name",
+          "required": true,
+          "sample": "Level 1 Exam"
+        },
+        {
+          "name": "examLevel",
+          "description": "The exam level",
+          "required": false,
+          "sample": "Level 1"
+        },
+        {
+          "name": "examDate",
+          "description": "The exam date, already formatted for the reader",
+          "required": false,
+          "sample": "15 January 2027"
+        },
+        {
+          "name": "score",
+          "description": "Marks obtained",
+          "required": false,
+          "sample": "85"
+        },
+        {
+          "name": "percentage",
+          "description": "Percentage obtained",
+          "required": false,
+          "sample": "85%"
+        },
+        {
+          "name": "resultUrl",
+          "description": "Link to the result in the student portal",
+          "required": true,
+          "sample": "https://portal.example.com/app/student/results/sample"
+        },
+        {
+          "name": "schoolName",
+          "description": "The student's school",
+          "required": false,
+          "sample": "Sample Public School"
+        }
+      ]
+    }
+  }
+}

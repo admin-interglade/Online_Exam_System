@@ -149,6 +149,31 @@ export interface AppConfig {
     /** Original files are deleted this long after upload; results stay. */
     readonly retentionDays: number;
   };
+  readonly email: {
+    /** Test emails from template management, per client IP. */
+    readonly testRateLimit: { readonly max: number; readonly windowMs: number };
+    readonly notifications: {
+      /** Sends per email before it is FAILED. */
+      readonly maxAttempts: number;
+      /** First retry delay; it doubles with every attempt. */
+      readonly retryBaseSeconds: number;
+    };
+    /** HMAC secret of the delivery webhook; `null` = the webhook is not configured. */
+    readonly webhookSecret: string | null;
+  };
+  readonly messaging: {
+    /** Sends per SMS or WhatsApp message before it is FAILED. */
+    readonly maxAttempts: number;
+    readonly retryBaseSeconds: number;
+    /** How often an administrator may re-queue one failed message. */
+    readonly manualRetryLimit: number;
+    /** HMAC secret of the delivery webhook; `null` = the webhook is not configured. */
+    readonly webhookSecret: string | null;
+    /** A DLT template ID is mandatory before an SMS template is activated. */
+    readonly dltRequired: boolean;
+    /** Whether this deployment has a WhatsApp provider. */
+    readonly whatsappAvailable: boolean;
+  };
   readonly jobs: {
     /** Whether this process polls the background job tables. */
     readonly enabled: boolean;
@@ -350,6 +375,25 @@ export function loadConfig(
       maxRows: env.BULK_UPLOAD_MAX_ROWS,
       confirmWithinHours: env.BULK_UPLOAD_CONFIRM_WITHIN_HOURS,
       retentionDays: env.BULK_UPLOAD_RETENTION_DAYS,
+    },
+    email: {
+      testRateLimit: {
+        max: env.EMAIL_TEST_RATE_LIMIT_MAX,
+        windowMs: env.EMAIL_TEST_RATE_LIMIT_WINDOW_MS,
+      },
+      notifications: {
+        maxAttempts: env.EMAIL_NOTIFICATIONS_MAX_ATTEMPTS,
+        retryBaseSeconds: env.EMAIL_NOTIFICATIONS_RETRY_BASE_SECONDS,
+      },
+      webhookSecret: env.EMAIL_WEBHOOK_SECRET ?? null,
+    },
+    messaging: {
+      maxAttempts: env.MESSAGING_MAX_ATTEMPTS,
+      retryBaseSeconds: env.MESSAGING_RETRY_BASE_SECONDS,
+      manualRetryLimit: env.MESSAGING_MANUAL_RETRY_LIMIT,
+      webhookSecret: env.MESSAGING_WEBHOOK_SECRET ?? null,
+      dltRequired: env.SMS_DLT_REQUIRED,
+      whatsappAvailable: env.WHATSAPP_INTEGRATION_ENABLED,
     },
     jobs: {
       enabled: env.JOBS_ENABLED,

@@ -6,6 +6,9 @@ export const NOTIFICATION_CATEGORIES = [
   'RESULT',
   'STUDY_MATERIAL',
   'REATTEMPT_REMINDER',
+  // Migration 202612070003.
+  'ANNOUNCEMENT',
+  'EXAM_REMINDER',
 ] as const;
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];
 

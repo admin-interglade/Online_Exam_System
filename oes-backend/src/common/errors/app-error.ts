@@ -58,6 +58,13 @@ export const ERROR_CODES = {
   // Financial report exports (ADR 0018)
   EXPORT_NOT_READY: 'EXPORT_NOT_READY',
   EXPORT_EXPIRED: 'EXPORT_EXPIRED',
+  // Email templates (docs/email-notifications-api.md)
+  EMAIL_TEMPLATE_EXISTS: 'EMAIL_TEMPLATE_EXISTS',
+  EMAIL_TEMPLATE_INVALID: 'EMAIL_TEMPLATE_INVALID',
+  // SMS templates and messaging (docs/messaging-api.md)
+  SMS_TEMPLATE_EXISTS: 'SMS_TEMPLATE_EXISTS',
+  SMS_TEMPLATE_INVALID: 'SMS_TEMPLATE_INVALID',
+  CHANNEL_UNAVAILABLE: 'CHANNEL_UNAVAILABLE',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -110,6 +117,11 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   BULK_UPLOAD_STATE: 409,
   EXPORT_NOT_READY: 409,
   EXPORT_EXPIRED: 410,
+  EMAIL_TEMPLATE_EXISTS: 409,
+  EMAIL_TEMPLATE_INVALID: 422,
+  SMS_TEMPLATE_EXISTS: 409,
+  SMS_TEMPLATE_INVALID: 422,
+  CHANNEL_UNAVAILABLE: 409,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -169,6 +181,15 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   BULK_UPLOAD_STATE: 'This upload cannot do that in its current state.',
   EXPORT_NOT_READY: 'This report is not ready to download.',
   EXPORT_EXPIRED: 'This report has expired and its file was deleted. Generate it again.',
+  EMAIL_TEMPLATE_EXISTS:
+    'A template for this event type and language already exists. Edit it instead.',
+  EMAIL_TEMPLATE_INVALID:
+    'This template cannot be activated until its placeholder problems are fixed.',
+  SMS_TEMPLATE_EXISTS:
+    'An SMS template for this event type and language already exists. Edit it instead.',
+  SMS_TEMPLATE_INVALID:
+    'This SMS template cannot be activated until its validation problems are fixed.',
+  CHANNEL_UNAVAILABLE: 'This notification channel is not available on this platform.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */
