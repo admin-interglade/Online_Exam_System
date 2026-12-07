@@ -18,14 +18,6 @@ export interface ExamRegistrationsTable {
   created_at: Generated<Date>;
 }
 
-export interface ExamAttemptsTable {
-  id: Generated<string>;
-  exam_id: string;
-  student_id: string;
-  status: 'IN_PROGRESS' | 'SUBMITTED' | 'AUTO_SUBMITTED' | 'ABANDONED' | 'DISQUALIFIED';
-  created_at: Generated<Date>;
-}
-
 export interface ResultsTable {
   id: Generated<string>;
   exam_id: string;
@@ -96,7 +88,6 @@ export interface AnnouncementsTable {
 declare module '../../database/schema.js' {
   interface Database {
     exam_registrations: ExamRegistrationsTable;
-    exam_attempts: ExamAttemptsTable;
     results: ResultsTable;
     payments: PaymentsTable;
     study_materials: StudyMaterialsTable;
