@@ -14,6 +14,7 @@ import { paymentManagementModule } from '@/features/payment-management/routes';
 import { paymentReconciliationModule } from '@/features/payment-reconciliation/routes';
 import { paymentsModule } from '@/features/payments/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
+import { questionImportModule } from '@/features/question-import/routes';
 import { registrationModule } from '@/features/registration/routes';
 import { schoolAdminsModule } from '@/features/school-admins/routes';
 import { schoolBulkUploadsModule } from '@/features/school-bulk-uploads/routes';
@@ -51,6 +52,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   schoolBulkUploadsModule,
   studentsModule,
   studentCategoriesModule,
+  questionImportModule,
   systemSettingsModule,
   accountModule,
   studentProfileModule,
