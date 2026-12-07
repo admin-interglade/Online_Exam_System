@@ -10,7 +10,7 @@ file is the map and the rules you must not break. The READMEs cover the details.
 OES is a single platform for a central organization, its schools, and every user role (Student,
 School Admin, Portal Admin, Organization Admin).
 
-**Current state (as of 2026-12-02):** the repository holds two **foundations** and no business
+**Current state (foundations as of 2026-12-02; later modules listed below, last updated 2026-12-07):** the repository holds two **foundations** and no business
 modules (no exams, question banks, results, and so on).
 
 - **Frontend (`oes-frontend/`):** project setup, design system, component library, layouts,
@@ -168,6 +168,31 @@ A student's exam in progress holds the session open until the attempt deadline p
 Frontend: a single-flight refresh in `auth-interceptor.ts`, `useLogout` (all tabs, honest about
 an unconfirmed server sign-out), `SessionTimeoutGuard` in the admin shell, and the Account
 security page at `/app/account/security`. Migration: `202612030001_add_session_refresh_tokens`.
+
+**Figma-aligned frontend redesign (2026-12-07).** Three frontend passes restyled existing screens
+to the Figma designs, using new tokens in `tokens.css` and no new backend routes:
+
+- *Public site, auth, header and footer:* the landing page is now built from
+  `features/public-site/components/` sections (hero, challenge stages and stats, how it works,
+  leaderboard preview, offer banner, final CTA) with copy in `content/challenge-content.ts`. The
+  auth pages (login, forgot/reset password, reset with code, accept invitation) share a two-panel
+  `AuthLayout` with `AuthHeroPanel`, `AuthPageHeader` and `OtpCodeField`. Illustrations are in
+  `src/assets/illustrations/`.
+- *Student dashboard:* `features/dashboards/student/` is now section based (`sections/`:
+  welcome header, competition hero, challenge, practice, journey, final banner; copy in
+  `content/dashboard-content.ts`). The old card widgets (level, practice, registration, result,
+  upcoming exam) were removed. A shared `SupportCard` is in `components/common/`.
+- *Competition registration (new feature):* `features/competition-registration/` serves
+  `/app/student/competitions/:examId/register`, a three-step enrollment form (student details,
+  contact details, address) opened from the dashboard's "Enroll for Examination". It then opens
+  the registration fee checkout; `features/payments/` was restyled with "Payment Successful!" and
+  "You're Registered!" screens. **The contract is proposed by the frontend and not served yet:**
+  `POST /api/v1/student/exams/{examId}/registrations`
+  (`oes-frontend/docs/api-contracts/competition-registration.md`, README "Pending API contracts"
+  #25; the backend has the `exam_registrations` table but no student endpoint).
+
+Backend: the `student-dashboard` module no longer declares the `exam_attempts` table in its own
+`student-dashboard.tables.ts` (build fix).
 
 ## Repository layout
 

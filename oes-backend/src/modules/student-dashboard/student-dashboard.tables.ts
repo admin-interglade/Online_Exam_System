@@ -3,7 +3,7 @@ import type { ColumnType, Generated } from 'kysely';
 /**
  * Kysely types for the tables the dashboard READS. They are declared here, with the module that
  * needs them; a module that later owns one of these tables (registrations, payments, results)
- * should take the declaration over. Money and percentages are `numeric`: pg returns strings.
+ * should take the declaration over. (`exam_attempts` is declared by the exams module.) Money and percentages are `numeric`: pg returns strings.
  */
 type Numeric = ColumnType<string, string | number, string | number>;
 type NullableNumeric = ColumnType<string | null, string | number | null, string | number | null>;
