@@ -37,6 +37,9 @@ export interface ExamsTable {
   pass_marks: ColumnType<string | null, string | number | null, string | number | null>;
   fee_amount: ColumnType<string, string | number | undefined, string | number>;
   currency: Generated<string>;
+  /** Optional age limits of this exam, both set or both null (migration 202612070001). */
+  age_min: Generated<number | null>;
+  age_max: Generated<number | null>;
   max_attempts: Generated<number>;
   shuffle_questions: Generated<boolean>;
   shuffle_options: Generated<boolean>;

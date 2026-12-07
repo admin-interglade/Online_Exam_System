@@ -1,0 +1,117 @@
+import type { DbExecutor } from '../../database/transaction.js';
+
+const EXAM_COLUMNS = [
+  'exams.id',
+  'exams.code',
+  'exams.title',
+  'exams.description',
+  'exams.status',
+  'exams.category_id',
+  'exams.exam_level_id',
+  'exams.age_min',
+  'exams.age_max',
+  'exams.duration_minutes',
+  'exams.total_marks',
+  'exams.pass_marks',
+  'exams.created_at',
+  'exams.updated_at',
+  'student_categories.name as category_name',
+  'student_categories.min_age as category_min_age',
+  'student_categories.max_age as category_max_age',
+  'student_categories.min_grade as category_min_grade',
+  'student_categories.max_grade as category_max_grade',
+  'student_categories.is_active as category_is_active',
+] as const;
+
+/** Data access for exam configuration (R20-R22). Every query is scoped to one organization. */
+export class AdminExamsRepository {
+  constructor(private readonly db: DbExecutor) {}
+
+  /** An exam with its category, or `undefined`. */
+  findById(organizationId: string, id: string) {
+    return this.db
+      .selectFrom('exams')
+      .innerJoin('student_categories', 'student_categories.id', 'exams.category_id')
+      .select(EXAM_COLUMNS)
+      .where('exams.organization_id', '=', organizationId)
+      .where('exams.id', '=', id)
+      .executeTakeFirst();
+  }
+
+  /** Locks the exam row for the rest of the transaction. */
+  lockById(organizationId: string, id: string) {
+    return this.db
+      .selectFrom('exams')
+      .select(['id', 'status', 'updated_at'])
+      .where('organization_id', '=', organizationId)
+      .where('id', '=', id)
+      .forUpdate()
+      .executeTakeFirst();
+  }
+
+  findCategory(organizationId: string, id: string) {
+    return this.db
+      .selectFrom('student_categories')
+      .select(['id', 'name', 'is_active', 'min_age', 'max_age'])
+      .where('organization_id', '=', organizationId)
+      .where('id', '=', id)
+      .executeTakeFirst();
+  }
+
+  async levelExists(organizationId: string, id: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom('exam_levels')
+      .select('id')
+      .where('organization_id', '=', organizationId)
+      .where('id', '=', id)
+      .executeTakeFirst();
+    return row !== undefined;
+  }
+
+  async insert(values: {
+    organization_id: string;
+    category_id: string;
+    exam_level_id: string;
+    code: string;
+    title: string;
+    description: string | null;
+    age_min: number | null;
+    age_max: number | null;
+    duration_minutes: number;
+    total_marks: number;
+    pass_marks: number | null;
+    created_by: string;
+    updated_by: string;
+  }): Promise<string> {
+    const row = await this.db
+      .insertInto('exams')
+      .values({ ...values, status: 'DRAFT' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    return row.id;
+  }
+
+  async update(
+    organizationId: string,
+    id: string,
+    values: {
+      category_id?: string;
+      exam_level_id?: string;
+      title?: string;
+      description?: string | null;
+      age_min?: number | null;
+      age_max?: number | null;
+      duration_minutes?: number;
+      total_marks?: number;
+      pass_marks?: number | null;
+      updated_by: string;
+    },
+  ): Promise<void> {
+    await this.db
+      .updateTable('exams')
+      .set(values)
+      .where('organization_id', '=', organizationId)
+      .where('id', '=', id)
+      .execute();
+  }
+}

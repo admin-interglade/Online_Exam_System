@@ -26,6 +26,9 @@ export interface PublicExamRef {
   readonly name: string;
   readonly categoryId: string;
   readonly categoryName: string;
+  /** The exam's own age limits (R20-R22); null when only its category's range applies. */
+  readonly minAge: number | null;
+  readonly maxAge: number | null;
   readonly status: PublicExamStatus;
 }
 
@@ -84,6 +87,8 @@ export class ExamsService {
       name: row.title,
       categoryId: row.category_id,
       categoryName: row.category_name,
+      minAge: row.age_min,
+      maxAge: row.age_max,
       status,
     };
   }

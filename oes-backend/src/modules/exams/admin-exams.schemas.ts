@@ -1,0 +1,113 @@
+import { z } from 'zod';
+
+import { text } from '../../common/validation/schemas.js';
+
+import { EXAM_STATUSES } from './exams.tables.js';
+
+const age = z.number().int().min(0).max(100);
+const marks = z.number().min(0).max(100_000).multipleOf(0.01);
+
+const ageOrder = (body: { minAge?: number | null; maxAge?: number | null }) =>
+  body.minAge == null || body.maxAge == null || body.minAge <= body.maxAge;
+const ageOrderIssue = {
+  error: 'The minimum age cannot be higher than the maximum age.',
+  path: ['minAge'],
+};
+/** Ages are one pair: both numbers, or both absent/null. */
+const agePair = (body: { minAge?: number | null; maxAge?: number | null }) =>
+  (body.minAge === undefined) === (body.maxAge === undefined) &&
+  (body.minAge === null) === (body.maxAge === null);
+const agePairIssue = {
+  error: 'Send the minimum and maximum age together.',
+  path: ['maxAge'],
+};
+
+export const examParamsSchema = z.object({ id: z.uuid() });
+
+/**
+ * R21. A new exam is always created as DRAFT; scheduling and publishing are separate actions.
+ * The ages optionally narrow the category's own range (they must lie within it).
+ */
+export const createExamBodySchema = z
+  .strictObject({
+    code: z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z0-9][A-Z0-9_-]{0,49}$/, { error: 'use letters, digits, - and _ (max 50)' }),
+    title: text(200),
+    description: text(2000).nullable().optional(),
+    categoryId: z.uuid(),
+    examLevelId: z.uuid(),
+    minAge: age.nullable().optional(),
+    maxAge: age.nullable().optional(),
+    durationMinutes: z.number().int().min(1).max(1440),
+    totalMarks: marks.positive(),
+    passMarks: marks.nullable().optional(),
+  })
+  .refine(agePair, agePairIssue)
+  .refine(ageOrder, ageOrderIssue)
+  .meta({ id: 'CreateExam' });
+export type CreateExamBody = z.infer<typeof createExamBodySchema>;
+
+/**
+ * R22. Only the fields sent change (the screen sends just `minAge` and `maxAge`). `null` ages
+ * clear the exam's own limits so its category range applies. The code and publication status
+ * are not changed here. `expectedUpdatedAt` turns a concurrent change into a 409.
+ */
+export const updateExamBodySchema = z
+  .strictObject({
+    title: text(200),
+    description: text(2000).nullable(),
+    categoryId: z.uuid(),
+    examLevelId: z.uuid(),
+    minAge: age.nullable(),
+    maxAge: age.nullable(),
+    durationMinutes: z.number().int().min(1).max(1440),
+    totalMarks: marks.positive(),
+    passMarks: marks.nullable(),
+    expectedUpdatedAt: z.iso.datetime({ offset: true }),
+  })
+  .partial()
+  .refine((body) => Object.keys(body).filter((key) => key !== 'expectedUpdatedAt').length > 0, {
+    error: 'Change at least one field.',
+  })
+  .refine(agePair, agePairIssue)
+  .refine(ageOrder, ageOrderIssue)
+  .meta({ id: 'UpdateExam' });
+export type UpdateExamBody = z.infer<typeof updateExamBodySchema>;
+
+const range = z.object({ minAge: z.number().int(), maxAge: z.number().int() });
+
+export const examConfigurationSchema = z
+  .object({
+    id: z.uuid(),
+    code: z.string(),
+    title: z.string(),
+    description: z.string().nullable(),
+    /** Publication status of the exam. Unrelated to its category's active status. */
+    status: z.enum(EXAM_STATUSES),
+    categoryId: z.uuid(),
+    category: z.object({
+      id: z.uuid(),
+      name: z.string(),
+      active: z.boolean(),
+      minAge: z.number().int(),
+      maxAge: z.number().int(),
+      minGrade: z.number().int(),
+      maxGrade: z.number().int(),
+    }),
+    examLevelId: z.uuid(),
+    /** The exam's own age limits; null when only its category's range applies. */
+    minAge: z.number().int().nullable(),
+    maxAge: z.number().int().nullable(),
+    /** The ages eligibility checks actually use: the exam's own limits, else the category's. */
+    effectiveAgeRange: range,
+    durationMinutes: z.number().int(),
+    totalMarks: z.number(),
+    passMarks: z.number().nullable(),
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .meta({ id: 'ExamConfiguration' });
+export type ExamConfigurationDto = z.infer<typeof examConfigurationSchema>;

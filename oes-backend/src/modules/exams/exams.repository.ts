@@ -109,6 +109,8 @@ export class ExamsRepository {
         'exams.title',
         'exams.status',
         'exams.category_id',
+        'exams.age_min',
+        'exams.age_max',
         'exams.registration_opens_at',
         'exams.registration_closes_at',
         'exams.starts_at',

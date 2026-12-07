@@ -196,6 +196,15 @@ export class PublicSiteService {
         `${exam.name} is for ${exam.categoryName}; students of ${details} are in ${category.name}.`,
       );
     }
+    if (
+      exam?.minAge != null &&
+      exam.maxAge != null &&
+      (dob.age < exam.minAge || dob.age > exam.maxAge)
+    ) {
+      return notEligible(
+        `${exam.name} is for ages ${String(exam.minAge)} to ${String(exam.maxAge)}; this student is ${String(dob.age)}.`,
+      );
+    }
     const canRegister =
       this.registrationOpen && (exam ? exam.status === 'registration-open' : true);
     return {
