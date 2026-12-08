@@ -16,6 +16,7 @@ export {
   EXAM_CONFIGURATION_ENDPOINTS,
   STUDENT_CATEGORY_ENDPOINTS,
 } from './exam-configuration-endpoints';
+export { EXAM_TEMPLATE_ENDPOINTS } from './exam-template-endpoints';
 // export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
 export { EMAIL_NOTIFICATION_ENDPOINTS, EMAIL_TEMPLATE_ENDPOINTS } from './email-endpoints';
 export { FEE_CONFIGURATION_ENDPOINTS } from './fee-configuration-endpoints';

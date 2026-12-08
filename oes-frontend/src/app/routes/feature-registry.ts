@@ -8,6 +8,7 @@ import { competitionRegistrationModule } from '@/features/competition-registrati
 import { dashboardsModule } from '@/features/dashboards/routes';
 import { emailNotificationsModule } from '@/features/email-notifications/routes';
 import { emailTemplatesModule } from '@/features/email-templates/routes';
+import { examTemplatesModule } from '@/features/exam-templates/routes';
 import { feeConfigurationModule } from '@/features/fee-configuration/routes';
 import { financialReportsModule } from '@/features/financial-reports/routes';
 import { guardianConsentModule } from '@/features/guardian-consent/routes';
@@ -62,6 +63,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   studentsModule,
   studentCategoriesModule,
   questionImportModule,
+  examTemplatesModule,
   systemSettingsModule,
   accountModule,
   studentProfileModule,

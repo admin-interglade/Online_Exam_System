@@ -68,6 +68,9 @@ export const ERROR_CODES = {
   SMS_TEMPLATE_EXISTS: 'SMS_TEMPLATE_EXISTS',
   SMS_TEMPLATE_INVALID: 'SMS_TEMPLATE_INVALID',
   CHANNEL_UNAVAILABLE: 'CHANNEL_UNAVAILABLE',
+  // Exam templates (ADR 0020)
+  EXAM_TEMPLATE_LOCKED: 'EXAM_TEMPLATE_LOCKED',
+  EXAM_TEMPLATE_NOT_PUBLISHABLE: 'EXAM_TEMPLATE_NOT_PUBLISHABLE',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -127,6 +130,8 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   SMS_TEMPLATE_EXISTS: 409,
   SMS_TEMPLATE_INVALID: 422,
   CHANNEL_UNAVAILABLE: 409,
+  EXAM_TEMPLATE_LOCKED: 409,
+  EXAM_TEMPLATE_NOT_PUBLISHABLE: 422,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -197,6 +202,10 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   SMS_TEMPLATE_INVALID:
     'This SMS template cannot be activated until its validation problems are fixed.',
   CHANNEL_UNAVAILABLE: 'This notification channel is not available on this platform.',
+  EXAM_TEMPLATE_LOCKED:
+    'This template version is published and can no longer be changed. Create a new version to change it.',
+  EXAM_TEMPLATE_NOT_PUBLISHABLE:
+    'This template cannot be published until its validation problems are fixed.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

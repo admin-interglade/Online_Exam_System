@@ -9,6 +9,7 @@ import {
   studentEmailHistoryModule,
 } from './email-notifications/index.js';
 import { emailTemplatesModule } from './email-templates/index.js';
+import { examTemplatesModule } from './exam-templates/index.js';
 import { adminExamsModule } from './exams/index.js';
 import { financialReportsModule } from './financial-reports/index.js';
 import {
@@ -35,6 +36,7 @@ import {
 } from './school-performance/index.js';
 import { schoolResultsModule } from './school-results/index.js';
 import { guardianConsentModule, schoolStudentsModule } from './school-students/index.js';
+import { smsTemplatesModule } from './sms-templates/index.js';
 import { studentCategoriesAdminModule } from './student-categories/index.js';
 import { studentDashboardModule } from './student-dashboard/index.js';
 import { ownChangeRequestsModule, studentManagementModule } from './student-management/index.js';
@@ -84,6 +86,20 @@ export const appModules: readonly AppModule[] = [
   questionImportModule,
   practiceInfoModule,
   practiceAttemptsModule,
+  examTemplatesModule,
+  emailTemplatesModule,
+  emailNotificationsModule,
+  studentEmailHistoryModule,
+  emailWebhookModule,
+  smsTemplatesModule,
+  messageNotificationsModule,
+  notificationChannelsModule,
+  whatsappTemplatesModule,
+  notificationPreferencesModule,
+  studentNotificationHistoryModule,
+  messagingWebhookModule,
+  broadcastsModule,
+  examRemindersModule,
 ];
 
 export type { AppModule } from './module.types.js';

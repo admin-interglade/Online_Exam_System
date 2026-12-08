@@ -21,6 +21,11 @@ export function createMigrator(db: Kysely<Database>, migrationFolder = MIGRATION
     db,
     migrationTableName: MIGRATION_TABLE,
     migrationLockTableName: MIGRATION_LOCK_TABLE,
+    // Branches merge in any order, so a migration can sort before one that is already applied
+    // (e.g. 202612070001_student_category… after 202612070002_messaging). Run it instead of
+    // refusing with "corrupted migrations". Each migration must still be independent of the
+    // ones that sort after it.
+    allowUnorderedMigrations: true,
     provider: new FileMigrationProvider({
       fs,
       path,
