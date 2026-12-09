@@ -160,6 +160,12 @@ export function ImportResults({ result, fileName, errorReport }: ImportResultsPr
         <Alert status={headline.status} title={headline.title}>
           {headline.message}
         </Alert>
+        {result.replayed && (
+          <Alert status="info" title="This file was already imported">
+            The same file was imported successfully in the last 24 hours, so nothing was imported
+            again. These are the results of that earlier import.
+          </Alert>
+        )}
 
         <dl className={styles.metrics} aria-label="Summary">
           <Metric label="Total rows processed" value={summary.totalRows} />

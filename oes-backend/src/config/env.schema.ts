@@ -229,6 +229,14 @@ export const envSchema = z
     CONTACT_RATE_LIMIT_MAX: int(5, 1, 10_000),
     CONTACT_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
 
+    // Payments (docs/payments-api.md). `mock` never moves money and is refused in staging and
+    // production. With `razorpay`, the key id is the public checkout key; the key secret signs
+    // API calls and checkout callbacks; the webhook secret signs webhook deliveries.
+    PAYMENTS_PROVIDER: z.enum(['mock', 'razorpay']).default('mock'),
+    RAZORPAY_KEY_ID: z.string().min(1).max(100).optional(),
+    RAZORPAY_KEY_SECRET: z.string().min(1).max(200).optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().min(1).max(200).optional(),
+
     // Auth module: password recovery (R3, R4) and change (R5).
     // Recovery methods offered (comma-separated: email = reset link, mobile = SMS code).
     AUTH_PASSWORD_RESET_METHODS: z
@@ -332,10 +340,23 @@ export const envSchema = z
       fail('CAPTCHA_SECRET_KEY', `is required when CAPTCHA_PROVIDER is ${env.CAPTCHA_PROVIDER}`);
     }
 
+    if (env.PAYMENTS_PROVIDER === 'razorpay') {
+      for (const name of [
+        'RAZORPAY_KEY_ID',
+        'RAZORPAY_KEY_SECRET',
+        'RAZORPAY_WEBHOOK_SECRET',
+      ] as const) {
+        if (!env[name]) fail(name, 'is required when PAYMENTS_PROVIDER is razorpay');
+      }
+    }
+
     if (!DEPLOYED_ENVIRONMENTS.has(env.APP_ENV)) return;
 
     if (env.CAPTCHA_PROVIDER === 'mock') {
       fail('CAPTCHA_PROVIDER', 'must be a real provider in staging and production');
+    }
+    if (env.PAYMENTS_PROVIDER === 'mock') {
+      fail('PAYMENTS_PROVIDER', 'must be a real payment gateway in staging and production');
     }
 
     if (env.DATABASE_SSL_MODE !== 'verify-full') {

@@ -1,22 +1,15 @@
 import type { ColumnType, Generated } from 'kysely';
 
+// Side-effect import: brings the payments module's table declarations into scope.
+import type {} from '../payments/payments.tables.js';
+
 /**
  * Kysely types for the tables the dashboard READS. They are declared here, with the module that
  * needs them; a module that later owns one of these tables (registrations, payments, results)
- * should take the declaration over. (`exam_attempts` is declared by the exams module.) Money and percentages are `numeric`: pg returns strings.
+ * should take the declaration over. (`exam_registrations` and `payments` are declared by the payments module.) (`exam_attempts` is declared by the exams module.) Money and percentages are `numeric`: pg returns strings.
  */
 type Numeric = ColumnType<string, string | number, string | number>;
 type NullableNumeric = ColumnType<string | null, string | number | null, string | number | null>;
-
-export interface ExamRegistrationsTable {
-  id: Generated<string>;
-  organization_id: string;
-  school_id: string | null;
-  exam_id: string;
-  student_id: string;
-  status: 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED';
-  created_at: Generated<Date>;
-}
 
 export interface ResultsTable {
   id: Generated<string>;
@@ -27,23 +20,6 @@ export interface ResultsTable {
   outcome: 'PASS' | 'FAIL' | 'DISQUALIFIED';
   status: 'PROVISIONAL' | 'PUBLISHED' | 'WITHHELD';
   published_at: Date | null;
-}
-
-export interface PaymentsTable {
-  id: Generated<string>;
-  student_id: string;
-  purpose: 'REGISTRATION_FEE' | 'EXAM_FEE';
-  amount: Numeric;
-  currency: string;
-  status:
-    | 'CREATED'
-    | 'PENDING'
-    | 'SUCCEEDED'
-    | 'FAILED'
-    | 'CANCELLED'
-    | 'PARTIALLY_REFUNDED'
-    | 'REFUNDED';
-  created_at: Generated<Date>;
 }
 
 export interface StudyMaterialsTable {
@@ -108,9 +84,7 @@ export interface AnnouncementsTable {
 
 declare module '../../database/schema.js' {
   interface Database {
-    exam_registrations: ExamRegistrationsTable;
     results: ResultsTable;
-    payments: PaymentsTable;
     study_materials: StudyMaterialsTable;
     practice_attempts: PracticeAttemptsTable;
     announcements: AnnouncementsTable;

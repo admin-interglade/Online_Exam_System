@@ -18,8 +18,10 @@ export const PUBLICATION_STATUS_TEXT: Readonly<
   Record<ExamPublicationStatus, { label: string; tone: Tone }>
 > = {
   DRAFT: { label: 'Draft', tone: 'neutral' },
+  SCHEDULED: { label: 'Scheduled', tone: 'info' },
   PUBLISHED: { label: 'Published', tone: 'success' },
-  UNPUBLISHED: { label: 'Unpublished', tone: 'warning' },
+  CLOSED: { label: 'Closed', tone: 'warning' },
+  ARCHIVED: { label: 'Archived', tone: 'neutral' },
 };
 
 const MAX_ISSUE_LENGTH = 200;

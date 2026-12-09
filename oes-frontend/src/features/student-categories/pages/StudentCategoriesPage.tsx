@@ -1,31 +1,66 @@
+import { useState } from 'react';
 import { Plus } from 'lucide-react';
 
-import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
 import { PageHeader } from '@/components/common/PageHeader';
+import { type DropdownItem } from '@/components/dropdowns/types';
 import { useAccess } from '@/hooks/use-access';
+import { useNotify } from '@/hooks/use-notify';
+import { type StudentCategory } from '@/types/student-categories';
 
 import { CATEGORIES_MANAGE, CATEGORY_CONTRACT, EXAM_CONFIG_VIEW } from '../access';
+import { CategoryFormDialog } from '../components/CategoryFormDialog';
 import { CategoryList } from '../components/CategoryList';
+import { CategoryStatusDialog } from '../components/CategoryStatusDialog';
 import { ExamEligibilityPanel } from '../components/ExamEligibilityPanel';
 
 import styles from '../StudentCategories.module.css';
 
-const CREATE_NOTE_ID = 'create-category-note';
+type OpenDialog =
+  | { kind: 'create' }
+  | { kind: 'edit'; category: StudentCategory }
+  | { kind: 'status'; category: StudentCategory };
 
 /**
- * Student category management (Portal Admin). Today the backend contract covers two things:
- * the list of categories offered to students, and an exam's minimum and maximum age (R20, R22).
- * Creating, editing and deactivating categories stay switched off until a category API is
- * agreed (see docs/api-contracts/student-categories.md).
+ * Student category management (Portal / Organization Admin): list every category, create, edit,
+ * activate and deactivate (`/admin/student-categories`; there is no delete). Below it, an exam's
+ * own age range and practice limit (R20 / R22).
  */
 export function StudentCategoriesPage() {
   const can = useAccess();
+  const notify = useNotify();
   const mayManage = can(CATEGORIES_MANAGE);
-  const categoryApiPending =
-    !CATEGORY_CONTRACT.createCategory ||
-    !CATEGORY_CONTRACT.editCategory ||
-    !CATEGORY_CONTRACT.changeCategoryStatus;
+  const [dialog, setDialog] = useState<OpenDialog | null>(null);
+  const close = () => {
+    setDialog(null);
+  };
+
+  const actions = (category: StudentCategory): DropdownItem[] => [
+    ...(CATEGORY_CONTRACT.editCategory
+      ? [
+          {
+            id: 'edit',
+            label: 'Edit',
+            onSelect: () => {
+              setDialog({ kind: 'edit', category });
+            },
+          },
+        ]
+      : []),
+    ...(CATEGORY_CONTRACT.changeCategoryStatus
+      ? [
+          {
+            id: 'status',
+            label: category.active ? 'Deactivate' : 'Activate',
+            tone: category.active ? ('danger' as const) : ('default' as const),
+            onSelect: () => {
+              setDialog({ kind: 'status', category });
+            },
+          },
+        ]
+      : []),
+  ];
+  const hasActions = CATEGORY_CONTRACT.editCategory || CATEGORY_CONTRACT.changeCategoryStatus;
 
   return (
     <div className={styles.page}>
@@ -33,36 +68,46 @@ export function StudentCategoriesPage() {
         title="Student categories"
         description="Age and grade groups that decide which exams a student can take."
         actions={
-          mayManage ? (
-            <div className={styles.headerAction}>
-              <Button
-                leadingIcon={<Plus aria-hidden="true" />}
-                disabled={!CATEGORY_CONTRACT.createCategory}
-                aria-describedby={CATEGORY_CONTRACT.createCategory ? undefined : CREATE_NOTE_ID}
-              >
-                Create category
-              </Button>
-              {!CATEGORY_CONTRACT.createCategory && (
-                <span id={CREATE_NOTE_ID} className={styles.note}>
-                  Not available yet
-                </span>
-              )}
-            </div>
+          mayManage && CATEGORY_CONTRACT.createCategory ? (
+            <Button
+              leadingIcon={<Plus aria-hidden="true" />}
+              onClick={() => {
+                setDialog({ kind: 'create' });
+              }}
+            >
+              Create category
+            </Button>
           ) : undefined
         }
       />
 
-      {categoryApiPending && (
-        <Alert status="info" title="Category changes are not available yet">
-          The server does not yet support creating, editing, activating or deactivating categories,
-          so those actions are switched off. The list shows the categories currently offered to
-          students; inactive categories and category status cannot be shown. You can view and change
-          the age range of an exam below.
-        </Alert>
-      )}
-
-      <CategoryList />
+      <CategoryList {...(mayManage && hasActions ? { actions } : {})} />
       {can(EXAM_CONFIG_VIEW) && <ExamEligibilityPanel />}
+
+      {(dialog?.kind === 'create' || dialog?.kind === 'edit') && (
+        <CategoryFormDialog
+          category={dialog.kind === 'edit' ? dialog.category : null}
+          onClose={close}
+          onSaved={(name) => {
+            notify.success(
+              dialog.kind === 'create'
+                ? `Category “${name}” created.`
+                : `Category “${name}” saved.`,
+            );
+            close();
+          }}
+        />
+      )}
+      {dialog?.kind === 'status' && (
+        <CategoryStatusDialog
+          category={dialog.category}
+          onClose={close}
+          onDone={(message) => {
+            notify.success(message);
+            close();
+          }}
+        />
+      )}
     </div>
   );
 }

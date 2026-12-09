@@ -143,15 +143,20 @@ export class StudentDashboardRepository {
     return Number(row.total);
   }
 
+  /** The paid registration fee when there is one, else the latest attempt. */
   async latestRegistrationFeePayment(studentId: string) {
-    return this.db
-      .selectFrom('payments')
-      .select(['status', 'amount', 'currency'])
-      .where('student_id', '=', studentId)
-      .where('purpose', '=', 'REGISTRATION_FEE')
-      .orderBy('created_at', 'desc')
-      .limit(1)
-      .executeTakeFirst();
+    return (
+      this.db
+        .selectFrom('payments')
+        .select(['status', 'amount', 'currency'])
+        .where('student_id', '=', studentId)
+        .where('purpose', '=', 'REGISTRATION_FEE')
+        // A paid fee wins over later (superseded or failed) attempts.
+        .orderBy(sql`(status in ('SUCCEEDED', 'PARTIALLY_REFUNDED'))`, 'desc')
+        .orderBy('created_at', 'desc')
+        .limit(1)
+        .executeTakeFirst()
+    );
   }
 
   /**

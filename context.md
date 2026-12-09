@@ -120,7 +120,7 @@ need finance sign-off. Frontend: `/app/organization-admin/revenue` renders
 (`/api/v1/organization-admin/financial-reports/{options,transactions,school-summary,exports}`;
 Organization Admins with `payments:read` + `reports:read`; ADR 0018 proposed,
 `oes-backend/docs/financial-reports-api.md`). Reuses the revenue module's filters and formulas.
-Transaction report and school-wise *payment* summary (not invoices: no invoice, tax or settlement
+Transaction report and school-wise _payment_ summary (not invoices: no invoice, tax or settlement
 data, columns flagged unavailable). XLSX/CSV/PDF built by the `financial-report-exports`
 background job from `financial_report_exports` (SKIP LOCKED, row limits, 7-day retention,
 formula-injection guard, audited). Scheduled reports not built. Frontend:
@@ -174,17 +174,17 @@ security page at `/app/account/security`. Migration: `202612030001_add_session_r
 **Figma-aligned frontend redesign (2026-12-07).** Three frontend passes restyled existing screens
 to the Figma designs, using new tokens in `tokens.css` and no new backend routes:
 
-- *Public site, auth, header and footer:* the landing page is now built from
+- _Public site, auth, header and footer:_ the landing page is now built from
   `features/public-site/components/` sections (hero, challenge stages and stats, how it works,
   leaderboard preview, offer banner, final CTA) with copy in `content/challenge-content.ts`. The
   auth pages (login, forgot/reset password, reset with code, accept invitation) share a two-panel
   `AuthLayout` with `AuthHeroPanel`, `AuthPageHeader` and `OtpCodeField`. Illustrations are in
   `src/assets/illustrations/`.
-- *Student dashboard:* `features/dashboards/student/` is now section based (`sections/`:
+- _Student dashboard:_ `features/dashboards/student/` is now section based (`sections/`:
   welcome header, competition hero, challenge, practice, journey, final banner; copy in
   `content/dashboard-content.ts`). The old card widgets (level, practice, registration, result,
   upcoming exam) were removed. A shared `SupportCard` is in `components/common/`.
-- *Competition registration (new feature):* `features/competition-registration/` serves
+- _Competition registration (new feature):_ `features/competition-registration/` serves
   `/app/student/competitions/:examId/register`, a three-step enrollment form (student details,
   contact details, address) opened from the dashboard's "Enroll for Examination". It then opens
   the registration fee checkout; `features/payments/` was restyled with "Payment Successful!" and
@@ -228,17 +228,17 @@ Node.js 22.12+ is required. The `@/` import alias points to `oes-frontend/src`.
 The backend stack is **proposed and pending approval** by the architecture / tech lead
 (`oes-backend/docs/decisions-and-open-questions.md`). Treat it as built, but not as final.
 
-| Concern       | Choice                                                                |
-| ------------- | --------------------------------------------------------------------- |
-| Runtime       | Node.js 22, TypeScript 6 (`strict`, ESM; relative imports end in `.js`) |
-| Framework     | Express 5 (schema-first `ApiRouter`), port 8080                       |
-| Database      | PostgreSQL 17 through Kysely + `pg` (no ORM), Kysely migrator         |
-| Validation    | zod 4 via `ApiRouter` (requests, responses, and env)                  |
-| API docs      | OpenAPI 3.1 generated from route schemas, UI at `/docs`               |
-| Security      | `helmet`, `cors`, `express-rate-limit`, `cookie-parser`; `crypto.scrypt` |
-| Logging       | pino JSON with `correlationId`, redaction, separate audit service     |
-| Integrations  | Ports for email, SMS, storage, payments, identity; **mock adapters only** |
-| Quality       | ESLint (zero warnings), Prettier, Vitest with `app.inject`            |
+| Concern      | Choice                                                                    |
+| ------------ | ------------------------------------------------------------------------- |
+| Runtime      | Node.js 22, TypeScript 6 (`strict`, ESM; relative imports end in `.js`)   |
+| Framework    | Express 5 (schema-first `ApiRouter`), port 8080                           |
+| Database     | PostgreSQL 17 through Kysely + `pg` (no ORM), Kysely migrator             |
+| Validation   | zod 4 via `ApiRouter` (requests, responses, and env)                      |
+| API docs     | OpenAPI 3.1 generated from route schemas, UI at `/docs`                   |
+| Security     | `helmet`, `cors`, `express-rate-limit`, `cookie-parser`; `crypto.scrypt`  |
+| Logging      | pino JSON with `correlationId`, redaction, separate audit service         |
+| Integrations | Ports for email, SMS, storage, payments, identity; **mock adapters only** |
+| Quality      | ESLint (zero warnings), Prettier, Vitest with `app.inject`                |
 
 ## Running the frontend
 
@@ -314,8 +314,7 @@ request → middleware (request context → HTTPS → headers → CORS → CSRF 
 - **Routes:** business endpoints are `/api/v1/<kebab-plural>`. Health endpoints are unversioned and
   sit outside the API prefix.
 - **Envelopes:** success is `{ data, meta? }`. Errors are
-  `{ error: { code, message, correlationId, details? } }`. Pagination is `?page&pageSize` (at most
-  100) with `?sort=-createdAt`.
+  `{ error: { code, message, correlationId, details? } }`. Pagination is `?page&pageSize` (at most 100) with `?sort=-createdAt`.
 - **Auth and RBAC:** routes are denied by default. `requireAuth` / `requireAccess` resolve the
   principal from the session cookie (roles and permissions re-read from the database on every
   request) and check the permission matrix (`modules/auth/permission-matrix.ts`, documented in
@@ -443,30 +442,30 @@ plugins.
 
 Backend:
 
-| Need                          | File                                                    |
-| ----------------------------- | ------------------------------------------------------- |
-| Full documentation            | `oes-backend/README.md`, `oes-backend/docs/`            |
-| Decisions and open questions  | `oes-backend/docs/decisions-and-open-questions.md`      |
-| Layers and naming             | `oes-backend/docs/architecture.md`                      |
+| Need                          | File                                                                            |
+| ----------------------------- | ------------------------------------------------------------------------------- |
+| Full documentation            | `oes-backend/README.md`, `oes-backend/docs/`                                    |
+| Decisions and open questions  | `oes-backend/docs/decisions-and-open-questions.md`                              |
+| Layers and naming             | `oes-backend/docs/architecture.md`                                              |
 | API, database, security rules | `oes-backend/docs/api-conventions.md`, `database-conventions.md`, `security.md` |
-| Environment variables         | `oes-backend/.env.example`, `src/config/env.schema.ts`  |
-| Module registry and scaffold  | `oes-backend/src/modules/index.ts`, `templates/module/` |
-| Auth guards and principal     | `oes-backend/src/middleware/auth.ts`, `src/common/security/` |
-| Errors and envelopes          | `oes-backend/src/common/errors/app-error.ts`, `src/common/http/` |
-| Migrations                    | `oes-backend/src/database/migrations/`                  |
+| Environment variables         | `oes-backend/.env.example`, `src/config/env.schema.ts`                          |
+| Module registry and scaffold  | `oes-backend/src/modules/index.ts`, `templates/module/`                         |
+| Auth guards and principal     | `oes-backend/src/middleware/auth.ts`, `src/common/security/`                    |
+| Errors and envelopes          | `oes-backend/src/common/errors/app-error.ts`, `src/common/http/`                |
+| Migrations                    | `oes-backend/src/database/migrations/`                                          |
 
 Frontend:
 
-| Need                       | File                                                       |
-| -------------------------- | ---------------------------------------------------------- |
-| Full documentation         | `oes-frontend/README.md`                                   |
-| Feature folder layout      | `oes-frontend/src/features/README.md`                      |
-| Design tokens / theming    | `oes-frontend/src/styles/tokens.css`, `context/ThemeProvider.tsx` |
-| Shared components          | `oes-frontend/src/components/<category>/index.ts`          |
-| HTTP client and errors     | `oes-frontend/src/services/api/`                           |
-| Session and auth state     | `oes-frontend/src/store/slices/auth-slice.ts`, `services/auth/` |
-| Roles                      | `oes-frontend/src/constants/roles.ts`                      |
-| Known UI limitations       | README → "Known limitations"                               |
+| Need                    | File                                                              |
+| ----------------------- | ----------------------------------------------------------------- |
+| Full documentation      | `oes-frontend/README.md`                                          |
+| Feature folder layout   | `oes-frontend/src/features/README.md`                             |
+| Design tokens / theming | `oes-frontend/src/styles/tokens.css`, `context/ThemeProvider.tsx` |
+| Shared components       | `oes-frontend/src/components/<category>/index.ts`                 |
+| HTTP client and errors  | `oes-frontend/src/services/api/`                                  |
+| Session and auth state  | `oes-frontend/src/store/slices/auth-slice.ts`, `services/auth/`   |
+| Roles                   | `oes-frontend/src/constants/roles.ts`                             |
+| Known UI limitations    | README → "Known limitations"                                      |
 
 ## Student portal APIs (R18, R8, R9, notifications)
 
@@ -486,11 +485,12 @@ Organization Admins compare schools at `/app/organization-admin/school-performan
 
 ## Student categories (Portal Admin)
 
-`/app/student-categories` (`oes-frontend/src/features/student-categories/`, sidebar "Student categories") lists the active categories from `GET /public/categories` and opens one exam by ID to view and edit its minimum and maximum age (R20 `GET` / R22 `PUT /admin/exams/:id`, sending only `minAge` and `maxAge`). The backend does not serve R20–R22 yet, and no category list/create/update/status API is specified, so those actions are off: `STUDENT_CATEGORY_ENDPOINTS` is `null` and `CATEGORY_CONTRACT` in `access.ts` hides the name, grades, cut-off date and status fields. Open questions and dependencies: `oes-frontend/docs/api-contracts/student-categories.md`.
+`/app/student-categories` (`oes-frontend/src/features/student-categories/`, sidebar "Student categories") is wired to `/admin/student-categories`: list (all statuses, filters q/status/age/grade, `data[]` + `meta.pagination`), create, edit (`PUT /:id`, only changed fields + `expectedUpdatedAt`), activate and deactivate (no delete). A 409 without details is a stale version ("changed by someone else", reload offered). The page also opens one exam by ID to edit its own age range and practice limit (R20 / R22 `/admin/exams/:id`). `createExam` in `services/student-categories/exam-configuration-service.ts` is typed to the full R21 `CreateExam` schema (no screen yet). Contract: `oes-frontend/docs/api-contracts/student-categories.md`.
 
 ## Bulk question import (Content Author / Admin)
 
-`/app/question-bank/bulk-import` (`oes-frontend/src/features/question-import/`, sidebar "Question import", needs `questions:read` + `questions:manage`) is built but switched off: the backend has no question-bank module and no bulk-import, preview, template or error-report API is specified, so `QUESTION_IMPORT_ENDPOINTS` is all `null` and `QUESTION_IMPORT_CONTRACT` in `access.ts` disables every action (banner "Bulk import is not available yet"). The screen (template download, file and image-ZIP pickers, validate, confirm, import, summary, row results with duplicates, error report) renders only backend results and never resends a file whose import result is unknown. The wire format in `services/question-import/question-import-service.ts` is a proposal, not agreed. Open questions: `oes-frontend/docs/api-contracts/question-bulk-import.md`.
+`/app/question-bank/bulk-import` (`oes-frontend/src/features/question-import/`, sidebar "Question import", needs `questions:read` + `questions:manage`) is wired to `/admin/question-imports` (template, preview, import, error report). Limits mirror the backend (5 MB file, 25 MB image ZIP). There is no Idempotency-Key: an identical file imported again within 24 hours returns the earlier import (`replayed: true`), which the page says; after an unknown result the page still refuses to resend the same file. Contract: `oes-frontend/docs/api-contracts/question-bulk-import.md`.
+
 ## Exam templates (Portal Admin)
 
 Portal Admins define the structure of an exam at `/app/exam-templates` (`oes-frontend/src/features/exam-templates/`, sidebar "Exam templates", needs `exams:read` + `exams:manage`): list with search and filters, an editor (basic information, sections, duration and navigation, marking, passing criteria, publication), question bank validation, publish with confirmation, and new versions. It is served by `oes-backend/src/modules/exam-templates` (`/api/v1/admin/exam-templates/*`; migration `202612070004_create_exam_templates`). A template has numbered versions (`exam_template_versions`, one `DRAFT` at a time); only a draft is edited, saving never publishes, and publishing re-runs the question bank check in the same transaction (422 `EXAM_TEMPLATE_NOT_PUBLISHABLE`). A published version is locked by database triggers (409 `EXAM_TEMPLATE_LOCKED`); changes need a new version, which the backend creates as a draft copy. Saves carry `expectedUpdatedAt` (409 on a stale value). Eligible questions are approved, active, in the organization, and match the category and level or have none; a question is never counted for two sections. The frontend shows only what the backend returns: status, version, `allowedActions`, availability counts and the Level 1 default (7 sections of 5 questions, from `/options`). Passing percentage, section minimums and rank/percentile requirements are stored and shown only; nothing applies them during an exam yet, and exams are not linked to a template version. `EXAM_TEMPLATE_ENDPOINTS` entries are typed `… | null`: a `null` path shows "Not available yet" for that action. Contract, rules to confirm and what is not built: `oes-backend/docs/exam-templates-api.md`, `oes-frontend/docs/api-contracts/exam-templates.md`.

@@ -195,7 +195,8 @@ export async function parseQuestionFile(file: UploadedPart): Promise<ParsedQuest
 
 function parseCsvFile(body: Uint8Array): ParsedQuestionFile {
   const text = new TextDecoder('utf-8').decode(body);
-  const firstLine = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).split(/\r?\n/, 1)[0] ?? '';
+  const firstLine =
+    (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).split(/\r?\n/, 1)[0] ?? '';
   const separator = !firstLine.includes(',') && firstLine.includes(';') ? ';' : ',';
   const [header = [], ...data] = parseCsv(text, separator);
   if (header.every((cell) => cell.trim() === '')) {

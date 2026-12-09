@@ -1,24 +1,26 @@
 /**
- * Bulk question import (Content Author / Admin). NOT CONFIRMED: the API specification defines no
- * bulk-import, validation-preview, template-download or error-report operation, and oes-backend
- * has no question-bank module. `null` keeps the matching action switched off in the UI; set a
- * path here only once the backend team has agreed the contract
- * (docs/api-contracts/question-bulk-import.md).
+ * Bulk question import (Portal Admin / Organization Admin): oes-backend
+ * `modules/question-import` (`/admin/question-imports`). Contract:
+ * docs/api-contracts/question-bulk-import.md.
  *
  * R39 (`POST /admin/questions`) creates one question and must never be used for bulk import.
  */
+
+export type ErrorReportFormat = 'csv' | 'xlsx';
+
 export const QUESTION_IMPORT_ENDPOINTS: {
-  /** The approved import template (static file or endpoint), per format. */
+  /** GET ?format=xlsx|csv: the approved import template (attachment). */
   readonly template: ((format: 'xlsx' | 'csv') => string) | null;
-  /** Validates a file and returns row-level results without importing anything. */
+  /** POST multipart `file` (+ optional `images` ZIP): row-level results, nothing saved. */
   readonly preview: string | null;
-  /** Imports a file (and optional image ZIP) and returns the import results. */
+  /** POST multipart `file` (+ optional `images` ZIP): 201 new import, 200 replayed import. */
   readonly imports: string | null;
-  /** The error report of one finished import. */
-  readonly errorReport: ((importId: string) => string) | null;
+  /** GET ?format=csv|xlsx (default csv): the error report of one finished import. */
+  readonly errorReport: ((importId: string, format?: ErrorReportFormat) => string) | null;
 } = {
-  template: null,
-  preview: null,
-  imports: null,
-  errorReport: null,
+  template: (format) => `/admin/question-imports/template?format=${encodeURIComponent(format)}`,
+  preview: '/admin/question-imports/preview',
+  imports: '/admin/question-imports',
+  errorReport: (importId, format = 'csv') =>
+    `/admin/question-imports/${encodeURIComponent(importId)}/error-report?format=${format}`,
 };

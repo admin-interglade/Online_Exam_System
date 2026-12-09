@@ -71,6 +71,24 @@ export const ERROR_CODES = {
   // Exam templates (ADR 0020)
   EXAM_TEMPLATE_LOCKED: 'EXAM_TEMPLATE_LOCKED',
   EXAM_TEMPLATE_NOT_PUBLISHABLE: 'EXAM_TEMPLATE_NOT_PUBLISHABLE',
+  // Fee configuration and coupons (docs/fee-configuration-api.md)
+  FEE_PERIOD_OVERLAP: 'FEE_PERIOD_OVERLAP',
+  COUPON_CODE_EXISTS: 'COUPON_CODE_EXISTS',
+  COUPON_USAGE_LIMIT_BELOW_USED: 'COUPON_USAGE_LIMIT_BELOW_USED',
+  // Student payments and competition enrolment (docs/payments-api.md)
+  FEE_NOT_CONFIGURED: 'FEE_NOT_CONFIGURED',
+  COUPON_NOT_FOUND: 'COUPON_NOT_FOUND',
+  COUPON_EXPIRED: 'COUPON_EXPIRED',
+  COUPON_NOT_ELIGIBLE: 'COUPON_NOT_ELIGIBLE',
+  COUPON_USAGE_LIMIT_REACHED: 'COUPON_USAGE_LIMIT_REACHED',
+  PAYMENT_ALREADY_COMPLETED: 'PAYMENT_ALREADY_COMPLETED',
+  PAYMENT_SIGNATURE_INVALID: 'PAYMENT_SIGNATURE_INVALID',
+  RECEIPT_NOT_READY: 'RECEIPT_NOT_READY',
+  ALREADY_REGISTERED: 'ALREADY_REGISTERED',
+  // Admin payment management and reconciliation (docs/admin-payments-api.md)
+  REFUND_EXCEEDS_BALANCE: 'REFUND_EXCEEDS_BALANCE',
+  PAYMENT_NOT_REFUNDABLE: 'PAYMENT_NOT_REFUNDABLE',
+  RECONCILIATION_IN_PROGRESS: 'RECONCILIATION_IN_PROGRESS',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -132,6 +150,21 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   CHANNEL_UNAVAILABLE: 409,
   EXAM_TEMPLATE_LOCKED: 409,
   EXAM_TEMPLATE_NOT_PUBLISHABLE: 422,
+  FEE_PERIOD_OVERLAP: 409,
+  COUPON_CODE_EXISTS: 409,
+  COUPON_USAGE_LIMIT_BELOW_USED: 422,
+  FEE_NOT_CONFIGURED: 404,
+  COUPON_NOT_FOUND: 404,
+  COUPON_EXPIRED: 422,
+  COUPON_NOT_ELIGIBLE: 422,
+  COUPON_USAGE_LIMIT_REACHED: 409,
+  PAYMENT_ALREADY_COMPLETED: 409,
+  PAYMENT_SIGNATURE_INVALID: 400,
+  RECEIPT_NOT_READY: 409,
+  ALREADY_REGISTERED: 409,
+  REFUND_EXCEEDS_BALANCE: 409,
+  PAYMENT_NOT_REFUNDABLE: 409,
+  RECONCILIATION_IN_PROGRESS: 409,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -206,6 +239,23 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
     'This template version is published and can no longer be changed. Create a new version to change it.',
   EXAM_TEMPLATE_NOT_PUBLISHABLE:
     'This template cannot be published until its validation problems are fixed.',
+  FEE_PERIOD_OVERLAP:
+    'An active fee for this category and exam cycle already covers some of these dates.',
+  COUPON_CODE_EXISTS: 'Another coupon already uses this code.',
+  COUPON_USAGE_LIMIT_BELOW_USED:
+    'The usage limit cannot be lower than the number of times the coupon has been used.',
+  FEE_NOT_CONFIGURED: 'No registration fee is configured for you yet. Please contact support.',
+  COUPON_NOT_FOUND: 'This coupon code is not valid.',
+  COUPON_EXPIRED: 'This coupon code has expired or is not active yet.',
+  COUPON_NOT_ELIGIBLE: 'This coupon code cannot be used for your registration.',
+  COUPON_USAGE_LIMIT_REACHED: 'This coupon code has reached its usage limit.',
+  PAYMENT_ALREADY_COMPLETED: 'The registration fee has already been paid.',
+  PAYMENT_SIGNATURE_INVALID: 'The payment confirmation could not be verified.',
+  RECEIPT_NOT_READY: 'The receipt is not available yet.',
+  ALREADY_REGISTERED: 'You are already registered for this exam.',
+  REFUND_EXCEEDS_BALANCE: 'The refund amount is more than the refundable balance of this payment.',
+  PAYMENT_NOT_REFUNDABLE: 'This payment cannot be refunded in its current state.',
+  RECONCILIATION_IN_PROGRESS: 'A reconciliation is already running for your organization.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

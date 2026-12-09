@@ -2,7 +2,8 @@ import { http } from '@/services/api/api-client';
 import { ApiError } from '@/services/api/api-error';
 import { EXAM_CONFIGURATION_ENDPOINTS } from '@/services/endpoints';
 import {
-  type ExamAgeInput,
+  type CreateExamInput,
+  EXAM_PUBLICATION_STATUSES,
   type ExamEligibilityConfig,
   type ExamPublicationStatus,
   type ExamUpdateInput,
@@ -36,8 +37,9 @@ function optionalLimit(value: unknown): number | null {
     : null;
 }
 
-function publicationStatus(value: unknown): ExamPublicationStatus | null {
-  return value === 'DRAFT' || value === 'PUBLISHED' || value === 'UNPUBLISHED' ? value : null;
+/** One of the backend's EXAM_STATUSES; anything else is "not provided". */
+export function publicationStatus(value: unknown): ExamPublicationStatus | null {
+  return EXAM_PUBLICATION_STATUSES.find((status) => status === value) ?? null;
 }
 
 /**
@@ -62,9 +64,20 @@ export function parseExamConfiguration(payload: unknown): ExamEligibilityConfig 
   };
 }
 
-/** Exactly the supported request fields, so nothing unsupported is ever sent. */
-function ageBody(input: ExamAgeInput): ExamAgeInput {
-  return { minAge: input.minAge, maxAge: input.maxAge };
+/** Exactly the fields of the strict `CreateExam` schema; optional ones only when given. */
+function createBody(input: CreateExamInput): CreateExamInput {
+  return {
+    code: input.code.trim(),
+    title: input.title.trim(),
+    ...(input.description !== undefined ? { description: input.description } : {}),
+    categoryId: input.categoryId,
+    examLevelId: input.examLevelId,
+    ...(input.minAge !== undefined ? { minAge: input.minAge } : {}),
+    ...(input.maxAge !== undefined ? { maxAge: input.maxAge } : {}),
+    durationMinutes: input.durationMinutes,
+    totalMarks: input.totalMarks,
+    ...(input.passMarks !== undefined ? { passMarks: input.passMarks } : {}),
+  };
 }
 
 function updateBody(input: ExamUpdateInput): ExamUpdateInput {
@@ -92,11 +105,12 @@ export const examConfigurationService = {
   },
 
   /**
-   * R21. Sends only the confirmed age fields. No screen calls this yet: the rest of the exam
-   * creation request is outside the confirmed schema.
+   * R21 (oes-backend `createExamBodySchema`). Returns the created exam's configuration (a new
+   * exam is always DRAFT). No screen calls this yet.
    */
-  async createExam(input: ExamAgeInput): Promise<void> {
-    await http.post<unknown>(EXAM_CONFIGURATION_ENDPOINTS.exams, ageBody(input));
+  async createExam(input: CreateExamInput): Promise<ExamEligibilityConfig> {
+    const payload = await http.post<unknown>(EXAM_CONFIGURATION_ENDPOINTS.exams, createBody(input));
+    return parseExamConfiguration(payload);
   },
 
   /** R22. */

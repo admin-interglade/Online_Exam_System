@@ -93,6 +93,7 @@ export const requireVerifiedContacts: RequestHandler = async (request, _response
   }).assertContactVerified(principal.userId);
   next();
 };
+export { activateStudentAfterFeePayment } from './account-activation.js';
 export { AccountInvitationsRepository } from './account-invitations.repository.js';
 export type { InvitationStoredStatus } from './auth.tables.js';
 export {

@@ -63,3 +63,43 @@ export interface ChangePasswordResult {
   /** The security policy ended this session too: sign in again with the new password. */
   signInRequired: boolean;
 }
+
+/* ---------- Profile change requests (ADR 0010) ---------- */
+
+/** The locked fields a student may ask an administrator to correct. */
+export type ChangeableProfileField = 'dateOfBirth' | 'grade' | 'schoolId';
+
+export type ProfileChangeRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'CANCELLED';
+
+export interface ProfileChange {
+  field: ChangeableProfileField;
+  /** The value on the profile when the request was made. */
+  current: string | number | null;
+  requested: string | number;
+  /** School names for `schoolId` changes. */
+  currentLabel: string | null;
+  requestedLabel: string | null;
+}
+
+export interface ProfileChangeRequest {
+  id: string;
+  changes: ProfileChange[];
+  /** The student's own note. */
+  studentNote: string | null;
+  status: ProfileChangeRequestStatus;
+  createdAt: string;
+  decidedAt: string | null;
+  /** The administrator's reason for the decision. */
+  decisionReason: string | null;
+}
+
+/** At least one of the three fields; only the fields the student filled in are sent. */
+export interface SubmitProfileChangeRequest {
+  /** "YYYY-MM-DD". */
+  dateOfBirth?: string;
+  /** 1 to 12. */
+  grade?: number;
+  schoolId?: string;
+  /** Up to 1000 characters. */
+  note?: string;
+}

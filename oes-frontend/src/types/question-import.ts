@@ -1,7 +1,6 @@
 /*
- * Bulk question import, as the screens model it. The wire format is not agreed yet
- * (docs/api-contracts/question-bulk-import.md); only the service's adapter knows the proposed
- * field names, so these types do not change when the contract is confirmed.
+ * Bulk question import, as the screens model it. Only the service's adapter knows the wire field
+ * names (docs/api-contracts/question-bulk-import.md).
  */
 
 export type TemplateFormat = 'xlsx' | 'csv';
@@ -63,6 +62,11 @@ export interface ImportResult {
   rows: ImportRow[];
   /** The backend has an error report for this import. */
   errorReportAvailable: boolean;
+  /**
+   * The backend returned an identical earlier import instead of importing the file again
+   * (same file within 24 hours of a successful import). Always `false` in a preview.
+   */
+  replayed: boolean;
 }
 
 export interface ImportFiles {

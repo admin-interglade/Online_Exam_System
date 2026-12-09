@@ -56,6 +56,7 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `payments:create`                   | Pay registration and exam fees                                             |           |              |              | ✓       |         |
 | `payments:read`                     | View payments and transactions                                             | ✓         | ✓            | ✓            | ✓       |         |
 | `payments:refund`                   | Refund payments                                                            | ✓         |              |              |         |         |
+| `payments:reconcile`                | View reconciliation runs and mismatches; start a reconciliation            | ✓         |              |              |         |         |
 | `study-materials:read`              | View study materials                                                       | ✓         | ✓            | ✓            | ✓       |         |
 | `study-materials:manage`            | Upload and change study materials                                          | ✓         | ✓            |              |         |         |
 | `proctoring:read`                   | View proctoring snapshots and events                                       | ✓         | ✓            | ✓            |         |         |

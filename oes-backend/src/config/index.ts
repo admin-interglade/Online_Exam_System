@@ -73,6 +73,15 @@ export interface AppConfig {
     readonly timeZone: string;
     readonly eligibilityRateLimit: { readonly max: number; readonly windowMs: number };
   };
+  readonly payments: {
+    readonly provider: RawEnv['PAYMENTS_PROVIDER'];
+    /** Set only when `provider` is `razorpay` (the schema then requires every value). */
+    readonly razorpay: {
+      readonly keyId: string;
+      readonly keySecret: string;
+      readonly webhookSecret: string;
+    } | null;
+  };
   readonly contact: {
     readonly captcha: {
       readonly provider: RawEnv['CAPTCHA_PROVIDER'];
@@ -294,6 +303,20 @@ export function loadConfig(
         max: env.PUBLIC_ELIGIBILITY_RATE_LIMIT_MAX,
         windowMs: env.PUBLIC_ELIGIBILITY_RATE_LIMIT_WINDOW_MS,
       },
+    },
+    payments: {
+      provider: env.PAYMENTS_PROVIDER,
+      razorpay:
+        env.PAYMENTS_PROVIDER === 'razorpay' &&
+        env.RAZORPAY_KEY_ID &&
+        env.RAZORPAY_KEY_SECRET &&
+        env.RAZORPAY_WEBHOOK_SECRET
+          ? {
+              keyId: env.RAZORPAY_KEY_ID,
+              keySecret: env.RAZORPAY_KEY_SECRET,
+              webhookSecret: env.RAZORPAY_WEBHOOK_SECRET,
+            }
+          : null,
     },
     contact: {
       captcha: { provider: env.CAPTCHA_PROVIDER, secretKey: env.CAPTCHA_SECRET_KEY ?? null },

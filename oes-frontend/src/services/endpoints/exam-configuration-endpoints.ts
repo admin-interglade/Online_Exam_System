@@ -1,7 +1,6 @@
 /**
- * Exam configuration (Portal Admin), API references R20–R22. Paths are relative to
- * VITE_API_BASE_URL. Only minimum and maximum age are confirmed on these requests; see
- * docs/api-contracts/student-categories.md.
+ * Exam configuration (Portal Admin), API references R20–R22 (oes-backend `modules/exams`,
+ * `admin-exams.schemas.ts`). Paths are relative to VITE_API_BASE_URL.
  */
 export const EXAM_CONFIGURATION_ENDPOINTS = {
   /** R21. POST: create an exam. */
@@ -11,19 +10,22 @@ export const EXAM_CONFIGURATION_ENDPOINTS = {
 } as const;
 
 /**
- * Student category management. NOT CONFIRMED: no category list, create, update or status
- * endpoint exists in the API specification. `null` keeps the matching action switched off in the
- * UI; set a path here only once the backend team has agreed the contract.
+ * Student category management (Portal / Organization Admin): oes-backend
+ * `modules/student-categories` (`/admin/student-categories`). There is deliberately no DELETE.
+ * Contract: docs/api-contracts/student-categories.md.
  */
 export const STUDENT_CATEGORY_ENDPOINTS: {
-  /** GET: every category (active and inactive) with ranges and status. POST: create. */
+  /** GET ?page&pageSize&q&status&age&grade: `data[]` + `meta.pagination`. POST: create. */
   readonly categories: string | null;
-  /** PUT: update one category. */
+  /** GET: one category with its exams. PUT: change the fields sent (+ expectedUpdatedAt). */
   readonly category: ((id: string) => string) | null;
-  /** Activate or deactivate one category. */
-  readonly categoryStatus: ((id: string) => string) | null;
+  /** POST { expectedUpdatedAt? }: activate one category. */
+  readonly activateCategory: ((id: string) => string) | null;
+  /** POST { expectedUpdatedAt? }: deactivate one category. */
+  readonly deactivateCategory: ((id: string) => string) | null;
 } = {
-  categories: null,
-  category: null,
-  categoryStatus: null,
+  categories: '/admin/student-categories',
+  category: (id) => `/admin/student-categories/${encodeURIComponent(id)}`,
+  activateCategory: (id) => `/admin/student-categories/${encodeURIComponent(id)}/activate`,
+  deactivateCategory: (id) => `/admin/student-categories/${encodeURIComponent(id)}/deactivate`,
 };

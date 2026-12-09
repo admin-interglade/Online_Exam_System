@@ -11,16 +11,29 @@ import { type Status, type Tone } from '@/types/ui';
 const PAYLOAD_TOO_LARGE = 413;
 const UNSUPPORTED_MEDIA_TYPE = 415;
 
-/** Template columns named in the specification. The approved template is the authority. */
+/** Columns of the backend template (`question-import.files.ts`); `*` marks a required column. */
 export const TEMPLATE_COLUMNS: readonly { name: string; description: string }[] = [
-  { name: 'category_id', description: 'The category ID or category code of the question.' },
-  { name: 'complexity', description: 'The complexity level of the question.' },
-  { name: 'question_text', description: 'The question as students will read it.' },
-  { name: 'answer_text', description: 'The answer, in the format its answer type expects.' },
-  { name: 'answer_type', description: 'How the question is answered.' },
-  { name: 'marks', description: 'Marks awarded for a correct answer.' },
-  { name: 'explanation', description: 'Explanation shown with the answer.' },
-  { name: 'image_reference', description: 'The image that belongs to the question, if any.' },
+  {
+    name: 'category_code *',
+    description: 'Code of an active student category (for example JUNIOR), or its ID.',
+  },
+  { name: 'complexity *', description: 'Difficulty: EASY, MEDIUM or HARD.' },
+  { name: 'question_text *', description: 'The question as students will read it.' },
+  {
+    name: 'answer_text *',
+    description: 'The correct answer, written to match answer_type: 12, -7, 0.25 or 1/2.',
+  },
+  { name: 'answer_type *', description: 'INTEGER, NEGATIVE, DECIMAL or FRACTION.' },
+  {
+    name: 'marks *',
+    description: 'Marks for a correct answer: above 0, at most two decimals.',
+  },
+  { name: 'explanation', description: 'Optional. Shown to the student when reviewing answers.' },
+  {
+    name: 'image_reference',
+    description:
+      'Optional. An https:// image URL, or the file name of an image inside the image ZIP.',
+  },
 ];
 
 export function formatBytes(bytes: number): string {

@@ -32,10 +32,10 @@ export interface FieldSupport {
 }
 
 /**
- * What the agreed backend contract supports today. Category actions follow the endpoint
- * registry (all `null` until a category API is agreed). The R21 / R22 request schema confirms
- * minimum and maximum age only, so every other field stays off and is never sent. Turn a field
- * on only together with the confirmed request field in the service.
+ * What the backend contract supports. Category actions follow the endpoint registry
+ * (`/admin/student-categories`). `examFields` covers the exam eligibility dialog (R22): an exam
+ * carries only its own minimum and maximum age, so the category fields stay off there and are
+ * never sent with an exam; they are edited on the category itself.
  */
 export const CATEGORY_CONTRACT: {
   readonly createCategory: boolean;
@@ -45,6 +45,8 @@ export const CATEGORY_CONTRACT: {
 } = {
   createCategory: STUDENT_CATEGORY_ENDPOINTS.categories !== null,
   editCategory: STUDENT_CATEGORY_ENDPOINTS.category !== null,
-  changeCategoryStatus: STUDENT_CATEGORY_ENDPOINTS.categoryStatus !== null,
+  changeCategoryStatus:
+    STUDENT_CATEGORY_ENDPOINTS.activateCategory !== null &&
+    STUDENT_CATEGORY_ENDPOINTS.deactivateCategory !== null,
   examFields: { name: false, grades: false, ageCutoffDate: false, activeStatus: false },
 };

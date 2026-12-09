@@ -13,10 +13,10 @@ payloads are never displayed.
 
 ## Pages
 
-| Route                                 | Who                                       | Shows                                                          |
-| ------------------------------------- | ----------------------------------------- | -------------------------------------------------------------- |
-| `/app/payments/reconciliation`        | `ORGANIZATION_ADMIN` with `payments:read` | Runs (latest first), latest run summary, unresolved alert, Run |
-| `/app/payments/reconciliation/:runId` | same                                      | Run summary and its mismatches; mismatch details (read-only)   |
+| Route                                 | Who                                            | Shows                                                          |
+| ------------------------------------- | ---------------------------------------------- | -------------------------------------------------------------- |
+| `/app/payments/reconciliation`        | `ORGANIZATION_ADMIN` with `payments:reconcile` | Runs (latest first), latest run summary, unresolved alert, Run |
+| `/app/payments/reconciliation/:runId` | same                                           | Run summary and its mismatches; mismatch details (read-only)   |
 
 ## GET `/admin/payments/reconciliation?page=1&pageSize=20`
 
@@ -77,10 +77,9 @@ list is then re-read. Errors: `409` → "A reconciliation is already running"; `
 
 ## Requests to the backend
 
-1. **Permission.** There is no reconciliation permission in the matrix, so the UI uses
-   `ORGANIZATION_ADMIN` + `payments:read`. Please add e.g. `payments:reconcile`
-   (Organization Admin) and enforce it on these APIs; the frontend then switches to it in
-   `src/features/payment-reconciliation/access.ts`.
+1. **Permission.** RESOLVED: the backend added `payments:reconcile` (Organization Admin only)
+   and enforces it on `/admin/payments/reconciliation*`. The UI requires
+   `ORGANIZATION_ADMIN` + `payments:reconcile` (`src/features/payment-reconciliation/access.ts`).
 2. **Alerts.** The existing notifications API is student-only (`/student/notifications`,
    `notifications:read` is STUDENT-only), so Organization Admins have no notification feed yet.
    Until then the dashboard shows the latest run's `totals.unresolved` as the alert. When an admin

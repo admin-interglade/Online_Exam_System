@@ -5,32 +5,32 @@ Implements the backend for the frontend contracts in `oes-frontend/docs/api-cont
 `/api/v1`, need a signed-in **Student** (session cookie) and never accept a student id: the student is
 always the session's user. Admin roles get 403. Responses are `Cache-Control: private, no-store`.
 
-| Method | Path                                      | Guard (role STUDENT +)       | Purpose                                      |
-| ------ | ----------------------------------------- | ---------------------------- | -------------------------------------------- |
-| GET    | `/student/dashboard`                      | `student-dashboard:view`     | R18: every dashboard widget in one response  |
-| GET    | `/student/profile`                        | `students:read` (self scope) | R8: own profile                              |
-| PUT    | `/student/profile`                        | `student-profile:update`     | R9: update editable fields, returns profile  |
-| GET    | `/student/profile/photo`                  | `students:read`              | The file `photo.url` points to (not upload)  |
-| GET    | `/student/notifications`                  | `notifications:read`         | Paginated list (`page`, `limit`, `category`, `unreadOnly`) |
-| GET    | `/student/notifications/unread-count`     | `notifications:read`         | Bell count                                   |
-| PUT    | `/student/notifications/:id/read`         | `notifications:update`       | Mark one read (idempotent)                   |
-| PUT    | `/student/notifications/read-all`         | `notifications:update`       | Mark all read                                |
+| Method | Path                                  | Guard (role STUDENT +)       | Purpose                                                    |
+| ------ | ------------------------------------- | ---------------------------- | ---------------------------------------------------------- |
+| GET    | `/student/dashboard`                  | `student-dashboard:view`     | R18: every dashboard widget in one response                |
+| GET    | `/student/profile`                    | `students:read` (self scope) | R8: own profile                                            |
+| PUT    | `/student/profile`                    | `student-profile:update`     | R9: update editable fields, returns profile                |
+| GET    | `/student/profile/photo`              | `students:read`              | The file `photo.url` points to (not upload)                |
+| GET    | `/student/notifications`              | `notifications:read`         | Paginated list (`page`, `limit`, `category`, `unreadOnly`) |
+| GET    | `/student/notifications/unread-count` | `notifications:read`         | Bell count                                                 |
+| PUT    | `/student/notifications/:id/read`     | `notifications:update`       | Mark one read (idempotent)                                 |
+| PUT    | `/student/notifications/read-all`     | `notifications:update`       | Mark all read                                              |
 
 Password change is the existing R5 `PUT /auth/change-password`; nothing new was added for it.
 
 ## R18 dashboard: where each widget comes from
 
-| Widget | Source and rule |
-| ------ | --------------- |
-| Registration | `users.status` |
-| Payment | latest `REGISTRATION_FEE` row of `payments` → `NOT_APPLICABLE/PENDING/PROCESSING/PAID/FAILED/REFUNDED`; with no row, a `PENDING_PAYMENT` account is `PENDING`, otherwise `NOT_APPLICABLE`. `amountDue` from the payment, else the `payments.registration-fee` setting. `canPay` = account `PENDING_PAYMENT` and status `PENDING`/`FAILED`. |
-| Level, qualification | Level of the latest non-cancelled registration, else the first active level. Qualification = outcome of the latest **PUBLISHED** result at that level (`PASS`→QUALIFIED, `FAIL`/`DISQUALIFIED`→NOT_QUALIFIED, none→PENDING). Never a mark calculation. |
-| Upcoming exam | Next `PUBLISHED`, scheduled exam of the student's category that has not ended. `windowStatus`, `startsInSeconds`, `endsInSeconds` come from the **server** clock. `canStart` = `evaluateExamEligibility` (`dashboard.rules.ts`). |
-| Practice | Completed `practice_attempts` today in `PUBLIC_SITE_TIME_ZONE`; limit from setting `practice.daily-limit` (`{ "limit": n }`), default 10. |
-| Latest result | More recent of: latest PUBLISHED exam result, latest completed practice attempt. |
-| Leaderboard | `results.rank` of the latest published exam result; participants = published results of that exam. `null` when no rank is stored. Ranks are computed when results are published, not here. |
-| Study materials | Published `study_materials` of the organization, narrowed by school, category, level, exam; exam- and level-specific first; max 10. Only `https` links get a `url`; stored files have none until a download endpoint exists. |
-| Notifications | The user's own `notifications` plus published, unexpired `announcements` for STUDENT/ALL in the student's school (read = `null`). Unread first, newest first, max 10. |
+| Widget               | Source and rule                                                                                                                                                                                                                                                                                                                            |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Registration         | `users.status`                                                                                                                                                                                                                                                                                                                             |
+| Payment              | latest `REGISTRATION_FEE` row of `payments` → `NOT_APPLICABLE/PENDING/PROCESSING/PAID/FAILED/REFUNDED`; with no row, a `PENDING_PAYMENT` account is `PENDING`, otherwise `NOT_APPLICABLE`. `amountDue` from the payment, else the `payments.registration-fee` setting. `canPay` = account `PENDING_PAYMENT` and status `PENDING`/`FAILED`. |
+| Level, qualification | Level of the latest non-cancelled registration, else the first active level. Qualification = outcome of the latest **PUBLISHED** result at that level (`PASS`→QUALIFIED, `FAIL`/`DISQUALIFIED`→NOT_QUALIFIED, none→PENDING). Never a mark calculation.                                                                                     |
+| Upcoming exam        | Next `PUBLISHED`, scheduled exam of the student's category that has not ended. `windowStatus`, `startsInSeconds`, `endsInSeconds` come from the **server** clock. `canStart` = `evaluateExamEligibility` (`dashboard.rules.ts`).                                                                                                           |
+| Practice             | Completed `practice_attempts` today in `PUBLIC_SITE_TIME_ZONE`; limit from setting `practice.daily-limit` (`{ "limit": n }`), default 10.                                                                                                                                                                                                  |
+| Latest result        | More recent of: latest PUBLISHED exam result, latest completed practice attempt.                                                                                                                                                                                                                                                           |
+| Leaderboard          | `results.rank` of the latest published exam result; participants = published results of that exam. `null` when no rank is stored. Ranks are computed when results are published, not here.                                                                                                                                                 |
+| Study materials      | Published `study_materials` of the organization, narrowed by school, category, level, exam; exam- and level-specific first; max 10. Only `https` links get a `url`; stored files have none until a download endpoint exists.                                                                                                               |
+| Notifications        | The user's own `notifications` plus published, unexpired `announcements` for STUDENT/ALL in the student's school (read = `null`). Unread first, newest first, max 10.                                                                                                                                                                      |
 
 **Start Exam is advice, not a grant.** The future exam-start endpoint must call
 `evaluateExamEligibility` again (exported from `modules/student-dashboard`).
@@ -63,7 +63,7 @@ in-progress attempt can be resumed).
 - `link` is an in-app path (`/app/...`) or `null`; the table, `NotificationPublisher` and the response
   mapper all refuse external URLs.
 - **Creating notifications:** call `NotificationPublisher.notify(trx, { organizationId, userId,
-  category, title, message, link })` from the event code (payment webhook, exam rescheduling, result
+category, title, message, link })` from the event code (payment webhook, exam rescheduling, result
   publication, new material, re-attempt reminder job). Those modules do not exist yet, so nothing
   publishes today; announcements likewise have no admin API yet.
 
@@ -90,9 +90,9 @@ materials), about 17 small queries. **Not yet measured**: no safe database was a
 seed ~10k students with attempts, results and notifications in a disposable database, run the app
 with `LOG_LEVEL=info` and request the dashboard 200 times as one student; record p50/p95 here.
 
-| Environment | Data volume | p50 | p95 |
-| ----------- | ----------- | --- | --- |
-| _not measured_ | | | |
+| Environment    | Data volume | p50 | p95 |
+| -------------- | ----------- | --- | --- |
+| _not measured_ |             |     |     |
 
 ## Tests
 

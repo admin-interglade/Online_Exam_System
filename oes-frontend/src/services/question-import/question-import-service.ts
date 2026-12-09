@@ -21,9 +21,10 @@ import {
 } from '@/types/question-import';
 
 /*
- * PROPOSED wire format, not agreed with the backend team. It is unreachable while
- * QUESTION_IMPORT_ENDPOINTS holds `null`, and it is the only place that knows field names:
- * change it here (and in docs/api-contracts/question-bulk-import.md) when the contract is agreed.
+ * Wire format of oes-backend `question-import.schemas.ts` (`QuestionImportResult`, inside the
+ * `{ data }` envelope). This is the only place that knows field names. There is no
+ * Idempotency-Key: the backend returns the earlier import (`replayed: true`, HTTP 200) when an
+ * identical file is uploaded again within 24 hours of a successful import.
  */
 
 /** Parsing and checking a large file takes longer than an ordinary request. */
@@ -74,6 +75,7 @@ export function parseImportResult(payload: unknown, stage: ImportStage): ImportR
       },
       rows: list(raw.rows).map(parseRow),
       errorReportAvailable: bool(raw.errorReportAvailable),
+      replayed: bool(raw.replayed),
     };
   });
 }

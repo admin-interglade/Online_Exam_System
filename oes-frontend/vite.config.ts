@@ -16,6 +16,8 @@ export default defineConfig({
     allowedHosts: true, // accept requests from the tunnel's domain
     proxy: {
       '/api': { target: 'http://localhost:8080', changeOrigin: true },
+      // The backend's local-only mock gateway route (dev test checkout); not under /api/v1.
+      '/__dev': { target: 'http://localhost:8080', changeOrigin: true },
     },
   },
   test: {

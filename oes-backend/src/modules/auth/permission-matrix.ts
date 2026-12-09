@@ -99,6 +99,12 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     description: 'Refund payments',
     roles: [ORGANIZATION_ADMIN],
   },
+  // Payment reconciliation (migration 202612090002)
+  {
+    code: 'payments:reconcile',
+    description: 'View reconciliation runs and mismatches; start a reconciliation',
+    roles: [ORGANIZATION_ADMIN],
+  },
   // Study materials
   { code: 'study-materials:read', description: 'View study materials', roles: EVERYONE },
   {

@@ -59,8 +59,8 @@ export function PersonalInfoSection({ personal }: { personal: StudentProfile['pe
       </dl>
       <Alert status="info" title="Need to correct these details?">
         Name, date of birth, grade and school decide your exam category, so you can't change them
-        here. Ask your School Admin, or <Link to={ROUTES.CONTACT}>contact the Portal Admin</Link>,
-        to correct them.
+        here. Use “Request a correction” below for your date of birth, grade or school. For your
+        name, ask your School Admin or <Link to={ROUTES.CONTACT}>contact the Portal Admin</Link>.
       </Alert>
     </Card>
   );

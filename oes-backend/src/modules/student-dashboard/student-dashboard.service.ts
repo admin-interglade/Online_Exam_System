@@ -2,11 +2,12 @@ import { AppError } from '../../common/errors/app-error.js';
 import type { Principal } from '../../common/security/principal.js';
 import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { DbExecutor } from '../../database/transaction.js';
+import { todayInTimeZone } from '../auth/index.js';
+import { resolveRegistrationFee } from '../payments/index.js';
 import { effectiveDailyLimit } from '../practice-tests/practice-tests.rules.js';
 import {
   DEFAULT_PRACTICE_DAILY_LIMIT,
   PRACTICE_DAILY_LIMIT_SETTING,
-  REGISTRATION_FEE_SETTING,
 } from '../system-settings/index.js';
 
 import {
@@ -41,7 +42,7 @@ export class StudentDashboardService {
   private readonly repository: StudentDashboardRepository;
 
   constructor(
-    db: DbExecutor,
+    private readonly db: DbExecutor,
     private readonly settings: TenantSettingsProvider,
     private readonly timeZone: string,
     private readonly clock: () => Date = () => new Date(),
@@ -76,7 +77,8 @@ export class StudentDashboardService {
       repository.listActiveLevels(student.organization_id),
       repository.latestRegistrationLevelId(userId),
       repository.latestRegistrationFeePayment(userId),
-      this.settings.get(tenant, REGISTRATION_FEE_SETTING.key, REGISTRATION_FEE_SETTING.schema),
+      // The same fee the payment page charges (category fee configuration, else the default).
+      resolveRegistrationFee(this.db, this.settings, student, todayInTimeZone(now, this.timeZone)),
       this.settings.get(
         tenant,
         PRACTICE_DAILY_LIMIT_SETTING.key,
@@ -129,7 +131,7 @@ export class StudentDashboardService {
       : feePayment
         ? { amountMinor: toMinor(feePayment.amount), currency: feePayment.currency }
         : feeSetting
-          ? { amountMinor: toMinor(feeSetting.amount), currency: feeSetting.currency }
+          ? { amountMinor: Number(feeSetting.baseMinor), currency: feeSetting.currency }
           : null;
 
     // --- upcoming exam -----------------------------------------------------------------------

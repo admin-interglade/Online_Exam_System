@@ -13,7 +13,7 @@ export const QUESTION_IMPORT_ACCESS: AccessRequirement = {
   allPermissions: ['questions:read', 'questions:manage'],
 };
 
-/** What the agreed backend contract supports. Everything unconfirmed is off or `null`. */
+/** What the backend contract supports. Anything off or `null` is hidden or not checked. */
 export interface QuestionImportContract {
   /** The approved template can be downloaded. */
   readonly templateDownload: boolean;
@@ -35,20 +35,24 @@ export interface QuestionImportContract {
   readonly complexityLevels: readonly string[] | null;
 }
 
+/** Limits and accepted values of oes-backend `question-import.rules.ts` (`IMPORT_LIMITS`). */
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_IMAGE_ZIP_BYTES = 25 * 1024 * 1024;
+
 /**
- * Follows the endpoint registry, so every capability is off until its path is agreed. Limits and
- * accepted values are not confirmed either; set them together with the endpoints.
+ * The backend contract. Capabilities follow the endpoint registry; the limits and accepted values
+ * mirror the backend, which enforces them itself.
  */
 export const QUESTION_IMPORT_CONTRACT: QuestionImportContract = {
   templateDownload: QUESTION_IMPORT_ENDPOINTS.template !== null,
   templateFormats: ['xlsx', 'csv'],
   fileExtensions: ['.xlsx', '.csv'],
-  maxFileBytes: null,
-  imageZip: false,
-  maxImageZipBytes: null,
+  maxFileBytes: MAX_FILE_BYTES,
+  imageZip: true,
+  maxImageZipBytes: MAX_IMAGE_ZIP_BYTES,
   preview: QUESTION_IMPORT_ENDPOINTS.preview !== null,
   importQuestions: QUESTION_IMPORT_ENDPOINTS.imports !== null,
   errorReport: QUESTION_IMPORT_ENDPOINTS.errorReport !== null,
-  answerTypes: null,
-  complexityLevels: null,
+  answerTypes: ['INTEGER', 'NEGATIVE', 'DECIMAL', 'FRACTION'],
+  complexityLevels: ['EASY', 'MEDIUM', 'HARD'],
 };
