@@ -1,5 +1,6 @@
 import {
   type DashboardPayment,
+  type DashboardUpcomingExam,
   type Money,
   type PaymentStatus,
   type QualificationStatus,
@@ -79,6 +80,45 @@ export function shouldShowPayNow(payment: DashboardPayment | null): boolean {
     payment.canPay &&
     (payment.status === 'PENDING' || payment.status === 'FAILED')
   );
+}
+
+/** The one action the competition banner offers. */
+export type CompetitionAction = 'START_EXAM' | 'ENROLL' | 'PAY_NOW' | null;
+
+/**
+ * Which action the competition banner offers, from the backend's statuses only:
+ *
+ * | exam registration | fee                        | action                        |
+ * | ----------------- | -------------------------- | ----------------------------- |
+ * | any, canStart     | any                        | Start Exam                    |
+ * | none / cancelled  | any                        | Enroll                        |
+ * | PENDING_PAYMENT   | due and payable (canPay)   | Pay Now (never Enroll again)  |
+ * | PENDING_PAYMENT   | processing / not payable   | nothing (the note explains)   |
+ * | CONFIRMED         | any                        | nothing until the window opens|
+ *
+ * Only while the window is upcoming or open. An older backend that does not send the exam
+ * registration falls back to the fee status alone (enrolled = a fee is held or confirming).
+ */
+export function competitionAction(
+  exam: DashboardUpcomingExam | null,
+  payment: DashboardPayment | null,
+  { canStart, windowActive }: { canStart: boolean; windowActive: boolean },
+): CompetitionAction {
+  if (!exam) return null;
+  if (canStart) return 'START_EXAM';
+  if (!windowActive) return null;
+
+  const registration = exam.registrationStatus;
+  if (registration === undefined) {
+    const feeHeld =
+      payment?.status === 'PAID' ||
+      payment?.status === 'SPONSORED' ||
+      payment?.status === 'PROCESSING';
+    return feeHeld ? null : 'ENROLL';
+  }
+  if (registration === null || registration === 'CANCELLED') return 'ENROLL';
+  if (registration === 'PENDING_PAYMENT') return shouldShowPayNow(payment) ? 'PAY_NOW' : null;
+  return null;
 }
 
 /** "₹499.00" for { amountMinor: 49900, currency: 'INR' }. */

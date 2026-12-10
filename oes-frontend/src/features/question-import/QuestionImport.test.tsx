@@ -95,6 +95,7 @@ const PREVIEW: ImportResult = {
   },
   rows: ROWS,
   errorReportAvailable: false,
+  replayed: false
 };
 
 const PARTIAL_IMPORT: ImportResult = {
@@ -125,6 +126,7 @@ const PARTIAL_IMPORT: ImportResult = {
     }),
   ],
   errorReportAvailable: true,
+  replayed: false
 };
 
 const csv = (name = 'questions.csv', bytes = 20) =>
@@ -609,7 +611,7 @@ describe('Bulk import route', () => {
   it('turns away users who may only read questions', async () => {
     await open(['questions:read']);
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
   });
 });

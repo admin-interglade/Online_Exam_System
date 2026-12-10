@@ -118,6 +118,8 @@ export const attemptSchema = z
     timePerQuestionSeconds: z.number().int(),
     currentQuestionIndex: z.number().int(),
     remainingSeconds: z.number().int(),
+    /** Seconds left on the current question (server clock); null when questions are untimed. */
+    questionRemainingSeconds: z.number().int().nullable(),
     beganAt: z.string().nullable(),
     answers: z.array(
       z.object({

@@ -12,6 +12,7 @@ import {
   newVisitorToken,
   parseNumeric,
   scorePercentage,
+  questionSecondsLeft,
   secondsLeft,
   sha256Hex,
   testShape,
@@ -97,6 +98,14 @@ describe('answers and scoring', () => {
     expect(secondsLeft(new Date('2026-12-07T10:00:30.2Z'), now)).toBe(31);
     expect(secondsLeft(new Date('2026-12-07T09:00:00Z'), now)).toBe(0);
     expect(secondsLeft(null, now)).toBe(0);
+  });
+  it('resumes the current question clock from when the server started it (M17)', () => {
+    const now = new Date('2026-12-07T10:00:10Z');
+    const started = new Date('2026-12-07T10:00:00Z');
+    expect(questionSecondsLeft(15, started, now)).toBe(5);
+    expect(questionSecondsLeft(15, new Date('2026-12-07T09:59:00Z'), now)).toBe(0);
+    expect(questionSecondsLeft(0, started, now)).toBeNull(); // untimed questions
+    expect(questionSecondsLeft(15, null, now)).toBeNull(); // no question running
   });
 });
 

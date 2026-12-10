@@ -69,6 +69,21 @@ export function secondsLeft(expiresAt: Date | null, now: Date): number {
   return expiresAt ? Math.max(0, Math.ceil((expiresAt.getTime() - now.getTime()) / 1000)) : 0;
 }
 
+/**
+ * Seconds left on the current question, from when the server started it. Null when questions
+ * are not timed or no question is running. A reload therefore resumes the question's clock
+ * instead of restarting it (M17).
+ */
+export function questionSecondsLeft(
+  timePerQuestionSeconds: number,
+  questionStartedAt: Date | null,
+  now: Date,
+): number | null {
+  if (timePerQuestionSeconds <= 0 || !questionStartedAt) return null;
+  const deadline = new Date(questionStartedAt.getTime() + timePerQuestionSeconds * 1000);
+  return secondsLeft(deadline, now);
+}
+
 /** `2026-10-30T00:00:00+05:30`: the instant written in `timeZone`, with its UTC offset. */
 export function isoInTimeZone(instant: Date, timeZone: string): string {
   const parts = new Intl.DateTimeFormat('en-US', {

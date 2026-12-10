@@ -66,6 +66,18 @@ export function RegistrationPaymentPage() {
     void refreshSession();
   }, [view, attempt, setAttempt, refresh, refreshSession]);
 
+  const pay = (replaceOpenOrder: boolean) =>
+    fee.data &&
+    checkout.start({
+      couponCode: coupon.applied?.couponCode ?? null,
+      fresh: view === 'failed',
+      examCycleId: fee.data.examCycleId,
+      // Links the new order to the failed one so its history is kept.
+      retryPaymentId: view === 'failed' ? paymentId : null,
+      openOrder: fee.data.openOrder,
+      replaceOpenOrder,
+    });
+
   const header = (
     <header className={styles.pageHeader}>
       <h1 className={styles.pageTitle}>Complete Your Registration</h1>
@@ -160,15 +172,8 @@ export function RegistrationPaymentPage() {
               onRemove={coupon.remove}
             />
           }
-          onPay={() =>
-            void checkout.start({
-              couponCode: coupon.applied?.couponCode ?? null,
-              fresh: view === 'failed',
-              examCycleId: fee.data.examCycleId,
-              // Links the new order to the failed one so its history is kept.
-              retryPaymentId: view === 'failed' ? paymentId : null,
-            })
-          }
+          onPay={() => void pay(false)}
+          onReplaceOpenOrder={() => void pay(true)}
           onCheckStatus={() => {
             checkout.clearNotice();
             void refresh();

@@ -455,7 +455,7 @@ describe('exam scheduling dashboard', () => {
     signIn(['STUDENT'], ['exams:read']);
     await renderAt(LIST);
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
     expect(listSpy).not.toHaveBeenCalled();
 
@@ -463,7 +463,7 @@ describe('exam scheduling dashboard', () => {
     signIn(['SCHOOL_ADMIN'], ['exams:read', 'exam-slots:assign']);
     await act(() => router.navigate(`${LIST}/new`));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
   });
 });
@@ -1273,7 +1273,7 @@ describe('assign students', () => {
     signIn(['SCHOOL_ADMIN'], ['exams:read']);
     await renderAt(ASSIGN);
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
   });
 });

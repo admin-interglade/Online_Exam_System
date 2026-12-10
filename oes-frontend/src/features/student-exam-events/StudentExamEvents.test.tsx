@@ -299,7 +299,7 @@ describe('student exam schedule', () => {
     signIn(['exams:read'], ['SCHOOL_ADMIN']);
     await renderAt(LIST);
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
     expect(listSpy).not.toHaveBeenCalled();
   });

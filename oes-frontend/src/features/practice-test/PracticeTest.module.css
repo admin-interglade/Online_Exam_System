@@ -118,6 +118,18 @@
   gap: var(--space-4);
 }
 
+.questionHeading {
+  /* Looks like the progress note it replaced; .note keeps the size and colour. */
+  margin: 0;
+  font-weight: var(--font-weight-regular);
+  line-height: inherit;
+}
+
+.questionHeading:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .questionText {
   margin: 0;
   font-size: var(--font-size-xl);

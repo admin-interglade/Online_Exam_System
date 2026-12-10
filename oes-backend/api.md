@@ -110,6 +110,7 @@ Errors always use this shape. Branch on `error.code`, never on `message`:
 | `upcomingExam.startsInSeconds`    | int \| null     | Seconds until the window opens; set only when NOT_OPEN. Drive the countdown from this, not the device clock. |
 | `upcomingExam.endsInSeconds`      | int \| null     | Seconds until the window closes; set only when OPEN.                                                         |
 | `upcomingExam.canStart`           | boolean         | true only when the window is OPEN and the student is eligible. Show Start Exam only then.                    |
+| `upcomingExam.registrationStatus` | enum \| null    | The student's own registration for this exam: PENDING_PAYMENT, CONFIRMED or CANCELLED; null = not enrolled.  |
 | `practice.usedToday`              | int             | Practice tests completed today (organization time zone).                                                     |
 | `practice.dailyLimit`             | int             | Configured daily limit (setting `practice.daily-limit`, default 10). Never hardcode.                         |
 | `practice.remainingToday`         | int             | dailyLimit minus usedToday, never below 0.                                                                   |
@@ -156,7 +157,8 @@ Errors always use this shape. Branch on `error.code`, never on `message`:
       "windowStatus": "NOT_OPEN",
       "startsInSeconds": 266400,
       "endsInSeconds": null,
-      "canStart": false
+      "canStart": false,
+      "registrationStatus": "PENDING_PAYMENT"
     },
     "practice": { "usedToday": 3, "dailyLimit": 10, "remainingToday": 7 },
     "latestResult": {

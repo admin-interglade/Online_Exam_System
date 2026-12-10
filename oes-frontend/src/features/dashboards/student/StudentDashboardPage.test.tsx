@@ -14,7 +14,12 @@ import { store } from '@/store';
 import { sessionCleared, sessionEstablished } from '@/store/slices/auth-slice';
 import { type StudentDashboard } from '@/types/student-dashboard';
 
-import { formatCountdown, materialLink, shouldShowPayNow } from './student-dashboard-model';
+import {
+  competitionAction,
+  formatCountdown,
+  materialLink,
+  shouldShowPayNow,
+} from './student-dashboard-model';
 
 const EMPTY: StudentDashboard = {
   registration: null,
@@ -160,6 +165,23 @@ describe('Student dashboard', () => {
     expect(
       within(card).getByRole('link', { name: /Payment history and receipts/ }),
     ).toHaveAttribute('href', '/app/student/payments');
+  });
+
+  it('offers Pay Now, not Enroll, to a student already enrolled with the fee due (M15)', async () => {
+    vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue({
+      ...FULL,
+      upcomingExam: { ...FULL.upcomingExam!, registrationStatus: 'PENDING_PAYMENT' },
+    });
+    await renderDashboard();
+    const card = await findHero();
+    expect(within(card).getByRole('link', { name: /Pay Now · ₹499\.00/ })).toHaveAttribute(
+      'href',
+      '/app/student/payment',
+    );
+    expect(
+      within(card).queryByRole('link', { name: /Enroll for Examination/ }),
+    ).not.toBeInTheDocument();
+    expect(within(card).getByText(/You are enrolled in this exam/)).toBeInTheDocument();
   });
 
   it('never shows Pay Now once paid', async () => {
@@ -333,6 +355,51 @@ describe('student dashboard model and parser', () => {
       false,
     );
     expect(shouldShowPayNow(null)).toBe(false);
+  });
+
+  it('picks Enroll, Pay Now or nothing from the exam registration and fee status (M15)', () => {
+    const exam = FULL.upcomingExam!;
+    const due = { status: 'PENDING' as const, amountDue: null, canPay: true };
+    const active = { canStart: false, windowActive: true };
+    const at = (registrationStatus: typeof exam.registrationStatus) => ({
+      ...exam,
+      registrationStatus,
+    });
+    expect(competitionAction(at(null), due, active)).toBe('ENROLL');
+    expect(competitionAction(at('CANCELLED'), due, active)).toBe('ENROLL');
+    expect(competitionAction(at('PENDING_PAYMENT'), due, active)).toBe('PAY_NOW');
+    expect(
+      competitionAction(at('PENDING_PAYMENT'), { ...due, status: 'PROCESSING' }, active),
+    ).toBeNull();
+    expect(competitionAction(at('PENDING_PAYMENT'), { ...due, canPay: false }, active)).toBeNull();
+    expect(competitionAction(at('CONFIRMED'), due, active)).toBeNull();
+    expect(competitionAction(at('CONFIRMED'), due, { canStart: true, windowActive: true })).toBe(
+      'START_EXAM',
+    );
+    expect(competitionAction(at(null), due, { canStart: false, windowActive: false })).toBeNull();
+    // An older backend without the field: fee status alone, as before.
+    expect(competitionAction(at(undefined), due, active)).toBe('ENROLL');
+    expect(
+      competitionAction(at(undefined), { ...due, status: 'PAID', canPay: false }, active),
+    ).toBeNull();
+    expect(competitionAction(null, due, active)).toBeNull();
+  });
+
+  it('reads the exam registration status and drops unknown values', () => {
+    const base = {
+      id: 'e1',
+      title: 'Exam',
+      startsAt: '2026-12-01T04:30:00Z',
+      endsAt: '2026-12-01T06:30:00Z',
+      windowStatus: 'OPEN',
+      canStart: false,
+    };
+    const read = (upcomingExam: object) =>
+      parseStudentDashboard({ data: { upcomingExam } }).upcomingExam?.registrationStatus;
+    expect(read({ ...base, registrationStatus: 'PENDING_PAYMENT' })).toBe('PENDING_PAYMENT');
+    expect(read({ ...base, registrationStatus: 'BOGUS' })).toBeNull();
+    expect(read({ ...base, registrationStatus: null })).toBeNull();
+    expect(read(base)).toBeUndefined();
   });
 
   it('formats countdowns and filters unsafe links', () => {

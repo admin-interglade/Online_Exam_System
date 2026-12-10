@@ -95,6 +95,11 @@ export interface PracticeAttempt {
   /** 0-based index of the question to answer next. */
   currentQuestionIndex: number;
   remainingSeconds: number;
+  /**
+   * Seconds left on the current question by the server's clock, so a reload resumes the
+   * question's countdown instead of restarting it. Null when questions are untimed.
+   */
+  questionRemainingSeconds: number | null;
   beganAt: string | null;
   answers: SavedAnswer[];
   questions: PracticeQuestion[] | null;

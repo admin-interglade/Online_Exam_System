@@ -1,6 +1,12 @@
+import { type OpenPaymentOrder } from '@/types/payments';
+
 /**
  * The student's current payment attempt, kept in sessionStorage so a refresh or browser back
- * neither loses track of a payment nor creates a second one:
+ * neither loses track of a payment nor creates a second one.
+ *
+ * sessionStorage is per tab, so it is only a cache: the backend's open order (in the fee
+ * response) is the source of truth, and `adopt` takes it over in any tab or device (M16).
+ *
  *
  * - The idempotency key is created once per attempt and reused for every create-order retry,
  *   so the backend returns the same order instead of charging twice.
@@ -68,6 +74,23 @@ export const paymentAttemptStore = {
     } catch {
       // Nothing to clear.
     }
+  },
+
+  /**
+   * Continue the backend's open order (started in this or another tab or device): the same
+   * idempotency key makes create-order return that order instead of a second one.
+   */
+  adopt(userId: string, open: OpenPaymentOrder): PaymentAttempt {
+    const current = this.read(userId);
+    const attempt: PaymentAttempt = {
+      userId,
+      idempotencyKey: open.idempotencyKey,
+      couponCode: open.couponCode,
+      paymentId: open.paymentId,
+      submitted: current?.idempotencyKey === open.idempotencyKey ? current.submitted : false,
+    };
+    this.write(attempt);
+    return attempt;
   },
 
   /** The attempt to use for Pay Now: the unfinished one for the same coupon, or a new one. */

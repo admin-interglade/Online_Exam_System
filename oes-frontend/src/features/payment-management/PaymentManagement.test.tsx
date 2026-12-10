@@ -189,7 +189,7 @@ describe('Payment management list', () => {
     const fetch = vi.spyOn(adminPaymentService, 'fetchPayments');
     await renderAt('/app/payments/manage');
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
     expect(fetch).not.toHaveBeenCalled();
   });
@@ -373,7 +373,7 @@ describe('Revenue report', () => {
     const fetch = vi.spyOn(adminPaymentService, 'fetchRevenue');
     await renderAt('/app/reports/revenue');
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
     expect(fetch).not.toHaveBeenCalled();
   });

@@ -955,7 +955,7 @@ describe('Practice history route access', () => {
     );
     await act(() => router.navigate('/app/student/results'));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
     expect(fetchResults).not.toHaveBeenCalled();
     expect(fetchAnalytics).not.toHaveBeenCalled();

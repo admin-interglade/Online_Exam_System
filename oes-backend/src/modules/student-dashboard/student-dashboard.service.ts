@@ -268,6 +268,7 @@ export class StudentDashboardService {
       startsInSeconds: window.startsInSeconds,
       endsInSeconds: window.endsInSeconds,
       canStart: eligibility.canStart,
+      registrationStatus: registration?.status ?? null,
     };
   }
 }

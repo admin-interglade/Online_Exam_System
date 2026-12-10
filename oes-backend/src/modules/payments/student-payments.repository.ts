@@ -131,6 +131,16 @@ export class StudentPaymentsRepository {
     return row ? this.couponRule(row) : undefined;
   }
 
+  /** The code a coupon was entered with, to hand an open order back to the browser. */
+  async couponCode(id: string): Promise<string | null> {
+    const row = await this.db
+      .selectFrom('coupons')
+      .select('code')
+      .where('id', '=', id)
+      .executeTakeFirst();
+    return row?.code ?? null;
+  }
+
   async findCouponById(id: string): Promise<CouponRule | undefined> {
     const row = await this.db
       .selectFrom('coupons')

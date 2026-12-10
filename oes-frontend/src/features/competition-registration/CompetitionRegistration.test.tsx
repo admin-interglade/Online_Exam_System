@@ -84,6 +84,7 @@ const FEE: RegistrationFee = {
   paymentStatus: 'PENDING',
   paymentId: null,
   examCycleId: null,
+  openOrder: null,
 };
 
 async function renderAt(path: string) {

@@ -180,7 +180,9 @@ export class StudentPaymentsService {
   async registrationFee(principal: Principal): Promise<RegistrationFeeDto> {
     const student = await this.student(principal);
     const fee = await this.fee(student);
-    const { latest, paid } = await this.repository().latestRegistrationFee(student.user_id);
+    const repository = this.repository();
+    const { latest, paid } = await repository.latestRegistrationFee(student.user_id);
+    const open = !paid && latest && OPEN_STATUSES.includes(latest.status) ? latest : undefined;
     return {
       baseAmount: toApiAmount(fee.baseMinor),
       discountAmount: 0,
@@ -189,6 +191,17 @@ export class StudentPaymentsService {
       paymentStatus: feeStatus(paid !== undefined, latest?.status),
       paymentId: latest?.id ?? null,
       examCycleId: fee.examCycleId,
+      openOrder: open
+        ? {
+            paymentId: open.id,
+            idempotencyKey: open.idempotency_key,
+            couponCode: open.coupon_id ? await repository.couponCode(open.coupon_id) : null,
+            amount: toApiAmount(toMinor(open.amount)),
+            currency: open.currency,
+            gatewayOrderCreated: open.provider_order_id !== null,
+            createdAt: open.created_at.toISOString(),
+          }
+        : null,
     };
   }
 

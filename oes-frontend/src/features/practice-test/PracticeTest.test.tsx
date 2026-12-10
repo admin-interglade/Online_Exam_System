@@ -97,6 +97,7 @@ const ATTEMPT: PracticeAttempt = {
   timePerQuestionSeconds: 15,
   currentQuestionIndex: 0,
   remainingSeconds: 30,
+  questionRemainingSeconds: null,
   beganAt: null,
   answers: [],
   questions: QUESTIONS,
@@ -476,6 +477,31 @@ describe('exam runner', () => {
     expect(screen.queryByRole('button', { name: /previous|back/i })).toBeNull();
   });
 
+  it('moves focus to the next question heading after an answer (M18)', async () => {
+    setup();
+    const submit = screen.getByRole('button', { name: 'Submit answer' });
+    fireEvent.click(screen.getByRole('radio', { name: '4' }));
+    submit.focus();
+    fireEvent.click(submit);
+    const heading = await screen.findByRole('heading', { name: 'Question 2 of 2' });
+    await waitFor(() => {
+      expect(heading).toHaveFocus();
+    });
+  });
+
+  it('does not take focus on first load (M18)', () => {
+    setup();
+    expect(screen.getByRole('heading', { name: 'Question 1 of 2' })).not.toHaveFocus();
+  });
+
+  it('describes the numeric answer box with its question (M18)', () => {
+    setup({ currentQuestionIndex: 1 });
+    const input = screen.getByRole('textbox', { name: 'Your answer' });
+    expect(input).toHaveAccessibleDescription(/What is 7 - 10\?/);
+    // The field's own hint is still part of the description.
+    expect(input).toHaveAccessibleDescription(/For example 12/);
+  });
+
   it('asks for an answer, or a skip, before sending anything', () => {
     const { saveAnswer } = setup();
     fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }));
@@ -587,6 +613,26 @@ describe('exam runner', () => {
       expect(saveAnswer).toHaveBeenCalledTimes(1);
       expect(saveAnswer).toHaveBeenCalledWith({ questionId: 'q1', action: 'SKIP' });
       expect(screen.getByText('Question 2 of 2')).toBeInTheDocument();
+      expect(screen.getByRole('timer', { name: 'Time left for this question' })).toHaveTextContent(
+        '00:15',
+      );
+    });
+
+    it('resumes the running question from the server time after a reload (M17)', async () => {
+      // The server started q1 eleven seconds ago: 4 of its 15 seconds are left.
+      const { saveAnswer } = setup({
+        timePerQuestionSeconds: 15,
+        questionRemainingSeconds: 4,
+        remainingSeconds: 100,
+      });
+      expect(screen.getByRole('timer', { name: 'Time left for this question' })).toHaveTextContent(
+        '00:04',
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4_500);
+      });
+      expect(saveAnswer).toHaveBeenCalledWith({ questionId: 'q1', action: 'SKIP' });
+      // The next question is new: it gets its full time.
       expect(screen.getByRole('timer', { name: 'Time left for this question' })).toHaveTextContent(
         '00:15',
       );

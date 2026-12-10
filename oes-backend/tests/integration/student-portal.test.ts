@@ -399,17 +399,32 @@ describe.skipIf(!url)('student profile, notifications and dashboard (PostgreSQL)
         .execute();
 
       type Upcoming = {
-        data: { upcomingExam: { windowStatus: string; canStart: boolean; endsInSeconds: number } };
+        data: {
+          upcomingExam: {
+            windowStatus: string;
+            canStart: boolean;
+            endsInSeconds: number;
+            registrationStatus: string | null;
+          };
+        };
       };
       const registered = (await call('bob', 'GET', '/api/v1/student/dashboard')).json<Upcoming>()
         .data.upcomingExam;
-      expect(registered).toMatchObject({ windowStatus: 'OPEN', canStart: true });
+      expect(registered).toMatchObject({
+        windowStatus: 'OPEN',
+        canStart: true,
+        registrationStatus: 'CONFIRMED',
+      });
       expect(registered.endsInSeconds).toBeGreaterThan(0);
 
       const unregistered = (
         await call('alice', 'GET', '/api/v1/student/dashboard')
       ).json<Upcoming>().data.upcomingExam;
-      expect(unregistered).toMatchObject({ windowStatus: 'OPEN', canStart: false });
+      expect(unregistered).toMatchObject({
+        windowStatus: 'OPEN',
+        canStart: false,
+        registrationStatus: null,
+      });
     });
 
     it('returns empty sections for a student with no data and never another student’s data', async () => {

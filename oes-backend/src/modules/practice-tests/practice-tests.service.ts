@@ -30,6 +30,7 @@ import {
   parseNumeric,
   type PracticeQuestionType,
   scorePercentage,
+  questionSecondsLeft,
   secondsLeft,
   sha256Hex,
   testShape,
@@ -763,6 +764,14 @@ export class PracticeTestsService {
           : attempt.status === 'CREATED'
             ? (attempt.duration_seconds ?? 0)
             : 0,
+      questionRemainingSeconds:
+        attempt.status === 'IN_PROGRESS'
+          ? questionSecondsLeft(
+              attempt.time_per_question_seconds ?? 0,
+              attempt.question_started_at,
+              now,
+            )
+          : null,
       beganAt: attempt.began_at ? isoInTimeZone(attempt.began_at, this.deps.timeZone) : null,
       answers: rows.flatMap((row) =>
         row.action

@@ -170,6 +170,12 @@ export function parseAttempt(payload: unknown): PracticeAttempt {
       timePerQuestionSeconds: count(raw.timePerQuestionSeconds),
       currentQuestionIndex,
       remainingSeconds: count(raw.remainingSeconds),
+      // Null (untimed, or an older backend that does not send it): the runner uses the full time.
+      questionRemainingSeconds:
+        typeof raw.questionRemainingSeconds === 'number' &&
+        Number.isFinite(raw.questionRemainingSeconds)
+          ? Math.max(0, Math.floor(raw.questionRemainingSeconds))
+          : null,
       beganAt: nullableText(raw.beganAt),
       answers: list(raw.answers ?? []).map(parseSavedAnswer),
       questions,

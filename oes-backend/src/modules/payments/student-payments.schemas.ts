@@ -36,6 +36,23 @@ export const registrationFeeSchema = z
     paymentId: z.uuid().nullable(),
     /** The exam cycle of the fee configuration; null when the organization default applies. */
     examCycleId: z.string().nullable(),
+    /**
+     * The student's unfinished payment attempt (CREATED or PENDING), or null. Any tab or device
+     * continues it by calling create-order with this `idempotencyKey` and `couponCode`, which
+     * returns the same order: one open order per student, never a second charge (M16).
+     */
+    openOrder: z
+      .object({
+        paymentId: z.uuid(),
+        idempotencyKey: z.string(),
+        couponCode: z.string().nullable(),
+        amount,
+        currency,
+        /** True once a gateway order exists, i.e. a checkout may already have been opened. */
+        gatewayOrderCreated: z.boolean(),
+        createdAt: z.iso.datetime(),
+      })
+      .nullable(),
   })
   .meta({ id: 'RegistrationFee' });
 export type RegistrationFeeDto = z.infer<typeof registrationFeeSchema>;

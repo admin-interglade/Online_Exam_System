@@ -127,9 +127,12 @@ category, **422** `INSUFFICIENT_QUESTIONS`, **429** `DAILY_PRACTICE_LIMIT_REACHE
 ### GET `/attempts/:id`
 
 `{ attemptId, testType, categoryId, status, totalQuestions, durationSeconds, timePerQuestionSeconds,
-currentQuestionIndex (0-based), remainingSeconds, beganAt, answers: [{ questionId, action:
-"ANSWER"|"SKIP", selectedOptionId, answerText }], questions }` — `questions` (no keys) only while
-`CREATED` / `IN_PROGRESS`. Resuming the runner = this call. Another student's id → 404.
+currentQuestionIndex (0-based), remainingSeconds, questionRemainingSeconds, beganAt, answers: [{
+questionId, action: "ANSWER"|"SKIP", selectedOptionId, answerText }], questions }` — `questions`
+(no keys) only while `CREATED` / `IN_PROGRESS`. Resuming the runner = this call. Another student's
+id → 404. `questionRemainingSeconds` is the current question's time left from `question_started_at`
+(server clock), so a reload resumes the question clock instead of restarting it; null when
+questions are untimed or the attempt is not in progress.
 
 ### POST `/attempts/:id/begin`
 

@@ -5,10 +5,14 @@ import { useRefreshPaymentStatus } from '@/hooks/use-registration-payment';
 import { normalizeApiError } from '@/services/api/api-error';
 import { type PaymentAttempt, paymentAttemptStore } from '@/services/payments/payment-attempt';
 import { paymentService } from '@/services/payments/payment-service';
-import { type PaymentOrder, type PaymentVerification } from '@/types/payments';
+import {
+  type OpenPaymentOrder,
+  type PaymentOrder,
+  type PaymentVerification,
+} from '@/types/payments';
 
 import { GatewayUnavailableError, paymentGateway } from './gateways';
-import { type CheckoutNotice } from './payment-model';
+import { type CheckoutNotice, formatAmount, sameCoupon } from './payment-model';
 
 /**
  * `creating`: asking the backend for an order. `checkout`: the gateway window is open.
@@ -50,6 +54,10 @@ export function useCheckout(userId: string, setAttempt: (attempt: PaymentAttempt
       examCycleId: string | null;
       /** The failed or abandoned payment being retried. */
       retryPaymentId: string | null;
+      /** The backend's unfinished order for this student, from the fee response. */
+      openOrder: OpenPaymentOrder | null;
+      /** The student confirmed replacing an open order priced with another coupon. */
+      replaceOpenOrder?: boolean;
     }) => {
       if (running.current) return;
       running.current = true;
@@ -59,7 +67,23 @@ export function useCheckout(userId: string, setAttempt: (attempt: PaymentAttempt
       try {
         // A retry after a failed payment needs a new order; otherwise reuse the open attempt.
         if (request.fresh) paymentAttemptStore.clear();
-        let attempt = paymentAttemptStore.begin(userId, request.couponCode);
+        const open = request.fresh ? null : request.openOrder;
+        let attempt: PaymentAttempt;
+        if (open && sameCoupon(open.couponCode, request.couponCode)) {
+          // Continue the backend's open order, even one started in another tab or device:
+          // its key returns the same order, so the student is never charged twice (M16).
+          attempt = paymentAttemptStore.adopt(userId, open);
+        } else if (open?.gatewayOrderCreated && !request.replaceOpenOrder) {
+          // That order may already be paid in another window; a second one could charge twice.
+          setNotice({
+            kind: 'open-order',
+            amount: formatAmount(open.amount, open.currency),
+            couponCode: open.couponCode,
+          });
+          return;
+        } else {
+          attempt = paymentAttemptStore.begin(userId, request.couponCode);
+        }
         setAttempt(attempt);
 
         let created: PaymentOrder;

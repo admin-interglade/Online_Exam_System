@@ -34,6 +34,7 @@ const FEE: RegistrationFee = {
   paymentStatus: 'PENDING',
   paymentId: null,
   examCycleId: null,
+  openOrder: null
 };
 
 const PAID_FEE: RegistrationFee = { ...FEE, paymentStatus: 'SUCCESS' };

@@ -5,6 +5,7 @@ import {
   type AttemptStatus,
   type CouponQuote,
   type FeePaymentStatus,
+  type OpenPaymentOrder,
   type PaymentOrder,
   type PaymentStatusDetails,
   type PaymentVerification,
@@ -80,6 +81,25 @@ export function parseRegistrationFee(payload: unknown): RegistrationFee {
     paymentStatus: status,
     paymentId: text(body.paymentId),
     examCycleId: text(body.examCycleId),
+    openOrder: parseOpenOrder(body.openOrder),
+  };
+}
+
+/** The open order, only when complete: a partial one could not be continued safely. */
+function parseOpenOrder(value: unknown): OpenPaymentOrder | null {
+  if (!isRecord(value)) return null;
+  const paymentId = text(value.paymentId);
+  const idempotencyKey = text(value.idempotencyKey);
+  const total = amount(value.amount);
+  const code = currency(value.currency);
+  if (!paymentId || !idempotencyKey || total === null || !code) return null;
+  return {
+    paymentId,
+    idempotencyKey,
+    couponCode: text(value.couponCode),
+    amount: total,
+    currency: code,
+    gatewayOrderCreated: value.gatewayOrderCreated === true,
   };
 }
 

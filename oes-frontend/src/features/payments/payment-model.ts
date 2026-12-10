@@ -156,7 +156,13 @@ export type CheckoutNotice =
   | { kind: 'gateway-unavailable' }
   | { kind: 'order-failed'; message: string }
   | { kind: 'already-handled' }
-  | { kind: 'unconfirmed'; message: string };
+  | { kind: 'unconfirmed'; message: string }
+  | { kind: 'open-order'; amount: string; couponCode: string | null };
+
+/** Same coupon, ignoring case and spacing (the backend normalizes codes the same way). */
+export function sameCoupon(a: string | null, b: string | null): boolean {
+  return (a?.trim().toUpperCase() || null) === (b?.trim().toUpperCase() || null);
+}
 
 export function checkoutNoticeText(notice: CheckoutNotice): {
   status: Status;
@@ -193,6 +199,12 @@ export function checkoutNoticeText(notice: CheckoutNotice): {
         status: 'info',
         title: 'Payment already in progress or complete',
         body: 'A payment for your registration fee already exists. The latest status is shown here.',
+      };
+    case 'open-order':
+      return {
+        status: 'warning',
+        title: 'A payment is already in progress',
+        body: `A payment of ${notice.amount} (${notice.couponCode ? `coupon ${notice.couponCode}` : 'no coupon'}) was started, possibly in another tab or on another device. If you paid there, do not pay again: it can take a few minutes to confirm. To pay with the coupon now applied instead, start a new payment.`,
       };
     case 'unconfirmed':
       return {

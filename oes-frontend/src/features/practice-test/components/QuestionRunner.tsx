@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Hourglass, Timer } from 'lucide-react';
 
 import { Alert } from '@/components/alerts/Alert';
@@ -34,7 +34,8 @@ export interface QuestionRunnerProps {
 
 /**
  * The exam runner: one question at a time, forward only. The overall clock is anchored on the
- * server's `remainingSeconds` every time the server answers; the per-question clock skips the
+ * server's `remainingSeconds` every time the server answers, and the running question's clock on
+ * `questionRemainingSeconds`, so neither restarts on a reload; the per-question clock skips the
  * question when it runs out; running out of overall time (or answering the last question)
  * submits the test. Every request is sent once at a time, so a double click cannot save an answer
  * twice. A failed request keeps the student on the same question to try again.
@@ -108,10 +109,27 @@ export function QuestionRunner({
 
   // Out of overall time: the server finalizes the attempt; unanswered questions count as missed.
   const overall = useCountdown(clock.seconds, clock.version, () => void finishTest());
+  // The question the server says is running continues from the server's time left (a reload
+  // must not grant a fresh clock); every later question starts with its full time (M17).
+  const questionSeconds =
+    index === attempt.currentQuestionIndex && attempt.questionRemainingSeconds !== null
+      ? Math.min(attempt.questionRemainingSeconds, attempt.timePerQuestionSeconds)
+      : attempt.timePerQuestionSeconds;
   // Out of time for this question: skip it. A failed skip leaves the Skip button to retry.
-  const perQuestion = useCountdown(attempt.timePerQuestionSeconds, index, () => {
+  const perQuestion = useCountdown(questionSeconds, index, () => {
     if (limited && question) void send({ questionId: question.questionId, action: 'SKIP' });
   });
+
+  // After an answer or skip the next question replaces the form, and the button that had focus
+  // disappears with it: focus would fall to <body> and keyboard and screen-reader users would
+  // lose their place. Move it to the "Question N of M" heading instead (M18). Not on first load.
+  const progressHeading = useRef<HTMLHeadingElement>(null);
+  const shownIndex = useRef(index);
+  useEffect(() => {
+    if (shownIndex.current === index) return;
+    shownIndex.current = index;
+    progressHeading.current?.focus();
+  }, [index]);
 
   if (!question) {
     return (
@@ -127,9 +145,15 @@ export function QuestionRunner({
     <div className={styles.runner}>
       <div className={styles.runnerBar}>
         <div>
-          <p className={styles.note} id="runner-progress-label">
+          {/* Focus target after each answer or skip (see the effect above). */}
+          <h2
+            ref={progressHeading}
+            tabIndex={-1}
+            className={`${styles.note} ${styles.questionHeading}`}
+            id="runner-progress-label"
+          >
             Question {index + 1} of {total}
-          </p>
+          </h2>
           <progress
             className={styles.meter}
             max={total}

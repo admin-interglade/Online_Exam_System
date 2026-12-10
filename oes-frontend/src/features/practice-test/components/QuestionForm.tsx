@@ -27,6 +27,7 @@ export function QuestionForm({ question, disabled, isLast, onSubmit }: QuestionF
   const [answer, setAnswer] = useState('');
   const [error, setError] = useState<string | undefined>();
   const numeric = question.type === 'NUMERIC';
+  const textId = `question-${question.questionId}`;
 
   const submit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -49,11 +50,13 @@ export function QuestionForm({ question, disabled, isLast, onSubmit }: QuestionF
     <form className={styles.questionCard} onSubmit={submit} noValidate>
       {numeric ? (
         <>
-          <p id={`question-${question.questionId}`} className={styles.questionText}>
+          <p id={textId} className={styles.questionText}>
             {question.text}
           </p>
           <TextInput
             label="Your answer"
+            // The question itself, so the answer box is announced with what it answers.
+            aria-describedby={textId}
             helperText="For example 12, -7, 0.25 or 1/2."
             value={answer}
             error={error}

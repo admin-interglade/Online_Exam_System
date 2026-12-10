@@ -32,6 +32,7 @@ treats only a backend `SUCCESS` as paid.
     "currency": "INR",
     "paymentStatus": "PENDING", // PENDING | SUCCESS | FAILED
     "paymentId": "PAY-1001", // OPTIONAL, see "Requests to the backend" below
+    "openOrder": null, // or the unfinished attempt, see "Idempotency" under create-order
   },
 }
 ```
@@ -47,10 +48,20 @@ goes back to the fee GET amounts and Pay Now sends no `couponCode`.
 Header `Idempotency-Key: <uuid>`. Body `{ "couponCode": "WELCOME10" }` or `{}` without a coupon.
 Response `201` `{ "data": { "paymentId", "orderId", "amount", "currency", "gatewayKey" } }`.
 
-How the frontend uses the key: one key per payment attempt, kept in `sessionStorage`. Repeating
-Pay Now after a cancelled checkout, a refresh or a network retry sends **the same key and body**,
-so the backend must return the same order. A new key is used only after the backend reports
-`FAILED` (Retry Payment) or when the coupon changes.
+How the frontend uses the key: one key per payment attempt. Repeating Pay Now after a cancelled
+checkout, a refresh or a network retry sends **the same key and body**, so the backend returns the
+same order.
+
+The backend is the source of truth for the open attempt (M16): `GET /student/registration-fee`
+returns `openOrder` (`paymentId`, `idempotencyKey`, `couponCode`, `amount`, `currency`,
+`gatewayOrderCreated`, `createdAt`) while a CREATED or PENDING payment exists. `sessionStorage`
+is only a per-tab cache:
+
+- Same coupon as the open order → Pay Now reuses the open order's key, in any tab or device.
+- Different coupon and the open order already has a gateway order → the page warns that a payment
+  may be in progress elsewhere and creates a new order only after the student confirms.
+- A new key is otherwise used only after `FAILED` (Retry Payment), or for a coupon change while
+  the open order has no gateway order yet (nothing could have been paid).
 
 ### POST `/payments/verify`
 

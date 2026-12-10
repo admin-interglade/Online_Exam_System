@@ -20,7 +20,18 @@ export const SIGN_OUT_UNCONFIRMED_MESSAGE =
  * 3. Never pretends the server revoked the session when it did not confirm: the user is told,
  *    and the server sign-out is retried before anything else when the app next starts.
  */
-export function useLogout(): { logout: () => Promise<void>; isLoggingOut: boolean } {
+export interface UseLogoutOptions {
+  /**
+   * Go to the login page once signed out (default). Pass `false` to stay on the current URL,
+   * e.g. a password-reset or invitation link whose token must survive the sign-out.
+   */
+  redirectToLogin?: boolean;
+}
+
+export function useLogout({ redirectToLogin = true }: UseLogoutOptions = {}): {
+  logout: () => Promise<void>;
+  isLoggingOut: boolean;
+} {
   const navigate = useNavigate();
   const notify = useNotify();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -35,10 +46,12 @@ export function useLogout(): { logout: () => Promise<void>; isLoggingOut: boolea
       if (confirmed) pendingSignOut.clear();
       else pendingSignOut.set();
       endSession('signed-out');
-      await navigate(ROUTES.LOGIN, {
-        replace: true,
-        state: { reason: 'signed-out' } satisfies LoginRedirectState,
-      });
+      if (redirectToLogin) {
+        await navigate(ROUTES.LOGIN, {
+          replace: true,
+          state: { reason: 'signed-out' } satisfies LoginRedirectState,
+        });
+      }
       if (!confirmed) {
         notify.warning(SIGN_OUT_UNCONFIRMED_MESSAGE, { dedupeKey: 'sign-out-unconfirmed' });
       }
@@ -46,7 +59,7 @@ export function useLogout(): { logout: () => Promise<void>; isLoggingOut: boolea
       busy.current = false;
       setIsLoggingOut(false);
     }
-  }, [navigate, notify]);
+  }, [navigate, notify, redirectToLogin]);
 
   return { logout, isLoggingOut };
 }
