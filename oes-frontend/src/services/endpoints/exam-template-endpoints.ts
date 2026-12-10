@@ -13,6 +13,8 @@ const template = (id: string) => `/admin/exam-templates/${encodeURIComponent(id)
 export const EXAM_TEMPLATE_ENDPOINTS: {
   /** GET: categories, levels, accepted values, question bank topics, defaults and limits. */
   readonly options: string | null;
+  /** GET ?categoryId&examLevelId: published actual versions an exam may follow. */
+  readonly usableVersions: string | null;
   /** GET ?page&pageSize&sort&q&categoryId&examLevelId&templateType&status. */
   readonly list: string | null;
   /** POST: creates the template as DRAFT version 1. */
@@ -29,6 +31,7 @@ export const EXAM_TEMPLATE_ENDPOINTS: {
   readonly versions: ((id: string) => string) | null;
 } = {
   options: '/admin/exam-templates/options',
+  usableVersions: '/admin/exam-templates/usable-versions',
   list: '/admin/exam-templates',
   create: '/admin/exam-templates',
   detail: template,

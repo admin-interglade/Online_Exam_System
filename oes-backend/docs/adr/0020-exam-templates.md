@@ -48,10 +48,10 @@ questions are archived), so "there were enough questions when I looked" is not a
 
 ## Consequences
 
-- R20–R22 keep their meaning. Nothing links an exam to a template version yet: creating exams
-  from a template, and the `exams` column that records which version an exam uses, come with the
-  exam scheduling work. Until then "historical exams keep their version" is guaranteed only in
-  the sense that a published version can never change.
+- R20–R22 keep their meaning and gain one optional field, `templateVersionId` (2026-12-09,
+  migration `202612090001`). An exam follows one published ACTUAL version of its own category
+  and level, chosen while the exam is a DRAFT and frozen afterwards by a trigger, so historical
+  exams keep their version. The exam's duration and marks are not copied from the template.
 - The availability check is a count, not a reservation: questions can be archived after a
   template is published. The exam-generation step must check again.
 - Whole-configuration saves are simple and atomic but replace every section row, so section ids

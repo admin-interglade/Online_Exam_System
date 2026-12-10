@@ -151,6 +151,7 @@ export function PublicationCard({
                   <th scope="col">Status</th>
                   <th scope="col">Published</th>
                   <th scope="col">Last saved</th>
+                  <th scope="col">Exams using it</th>
                 </tr>
               </thead>
               <tbody>
@@ -175,6 +176,7 @@ export function PublicationCard({
                     </td>
                     <td>{item.publishedAt ? formatDateTime(item.publishedAt) : '—'}</td>
                     <td>{formatDateTime(item.updatedAt)}</td>
+                    <td>{String(item.examCount)}</td>
                   </tr>
                 ))}
               </tbody>

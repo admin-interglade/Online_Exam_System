@@ -11,8 +11,8 @@ import { useBeginPracticeAttempt, usePracticeAttempt } from '@/hooks/use-practic
 import { normalizeApiError } from '@/services/api/api-error';
 
 import { FactList } from '../components/FactList';
-import { PRACTICE_PATH, practiceResultPath, practiceRunPath } from '../paths';
 import { formatDuration, loadFailureText } from '../practice-model';
+import { usePracticePaths } from '../use-practice-paths';
 
 import styles from '../PracticeTest.module.css';
 
@@ -22,12 +22,13 @@ import styles from '../PracticeTest.module.css';
  */
 export function PracticeInstructionsPage() {
   const { attemptId = '' } = useParams();
+  const paths = usePracticePaths();
   const navigate = useNavigate();
   const attempt = usePracticeAttempt(attemptId);
   const begin = useBeginPracticeAttempt(attemptId);
 
   const back = (
-    <Link to={PRACTICE_PATH} className={styles.note}>
+    <Link to={paths.home} className={styles.note}>
       <ArrowLeft aria-hidden="true" /> Back to Practice test
     </Link>
   );
@@ -41,7 +42,7 @@ export function PracticeInstructionsPage() {
     );
   }
   if (attempt.isError) {
-    const text = loadFailureText(attempt.error, 'practice test');
+    const text = loadFailureText(attempt.error, 'practice test', paths.isPublic);
     return (
       <div className={styles.page}>
         <PageHeader title="Practice test instructions" breadcrumbs={back} />
@@ -56,8 +57,8 @@ export function PracticeInstructionsPage() {
   }
 
   const data = attempt.data;
-  if (data.status === 'IN_PROGRESS') return <Navigate to={practiceRunPath(attemptId)} replace />;
-  if (data.status === 'COMPLETED') return <Navigate to={practiceResultPath(attemptId)} replace />;
+  if (data.status === 'IN_PROGRESS') return <Navigate to={paths.run(attemptId)} replace />;
+  if (data.status === 'COMPLETED') return <Navigate to={paths.result(attemptId)} replace />;
   if (data.status === 'EXPIRED') {
     return (
       <div className={styles.page}>
@@ -73,12 +74,12 @@ export function PracticeInstructionsPage() {
     if (begin.isPending) return;
     begin.mutate(undefined, {
       onSuccess: () => {
-        void navigate(practiceRunPath(attemptId), { replace: true });
+        void navigate(paths.run(attemptId), { replace: true });
       },
       onError: (error) => {
         // Already begun or finished elsewhere: the runner and result pages sort out where to go.
         if (normalizeApiError(error).kind === 'conflict') {
-          void navigate(practiceRunPath(attemptId), { replace: true });
+          void navigate(paths.run(attemptId), { replace: true });
         }
       },
     });

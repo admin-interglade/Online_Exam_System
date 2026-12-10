@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -8,6 +8,7 @@ import { AppProviders } from '@/app/providers/AppProviders';
 import { router } from '@/app/routes/router';
 import { ApiError } from '@/services/api/api-error';
 import { practiceTestService } from '@/services/practice-test/practice-test-service';
+import { publicSiteService } from '@/services/public-site/public-site-service';
 import { store } from '@/store';
 import { sessionCleared, sessionEstablished } from '@/store/slices/auth-slice';
 import { type SessionUser } from '@/types/auth';
@@ -17,7 +18,6 @@ import {
   type PracticeInfo,
   type PracticeQuestion,
   type PracticeResult,
-  type PracticeReview,
 } from '@/types/practice-test';
 
 import { QuestionRunner } from './components/QuestionRunner';
@@ -59,6 +59,21 @@ const INFO: PracticeInfo = {
   activeAttemptId: null,
 };
 
+const VISITOR_INFO: PracticeInfo = {
+  ...INFO,
+  audience: 'VISITOR',
+  canStart: false,
+  startBlockedReason: 'NO_CATEGORY',
+  categoryId: null,
+  categoryName: null,
+  defaultDailyLimit: null,
+  dailyLimit: null,
+  attemptsUsedToday: null,
+  remainingAttempts: null,
+  limitReached: null,
+  resetAt: null,
+};
+
 const QUESTIONS: PracticeQuestion[] = [
   {
     questionId: 'q1',
@@ -89,49 +104,22 @@ const ATTEMPT: PracticeAttempt = {
 
 const RESULT: PracticeResult = {
   attemptId: 'att-1',
+  categoryName: 'Junior',
   totalQuestions: 2,
   answeredCount: 1,
   skippedCount: 1,
-  unansweredCount: 0,
+  unansweredCount: 1,
   correctCount: 1,
   incorrectCount: 0,
+  score: 1,
+  totalMarks: 2,
   scorePercentage: 50,
   timeTakenSeconds: 20,
+  durationSeconds: 30,
   completedAt: '2026-10-29T10:05:00Z',
+  submittedAt: '2026-10-29T10:05:00Z',
   autoSubmitted: false,
-};
-
-const REVIEW: PracticeReview = {
-  attemptId: 'att-1',
-  items: [
-    {
-      order: 1,
-      questionId: 'q1',
-      type: 'SINGLE_CHOICE',
-      text: 'What is 2 + 2?',
-      options: [
-        { optionId: 'a', text: '3', isCorrect: false },
-        { optionId: 'b', text: '4', isCorrect: true },
-      ],
-      selectedOptionId: 'b',
-      answerText: null,
-      correctAnswer: null,
-      outcome: 'CORRECT',
-      explanation: 'Two and two make four.',
-    },
-    {
-      order: 2,
-      questionId: 'q2',
-      type: 'NUMERIC',
-      text: 'What is 7 - 10?',
-      options: [],
-      selectedOptionId: null,
-      answerText: null,
-      correctAnswer: '-3',
-      outcome: 'SKIPPED',
-      explanation: null,
-    },
-  ],
+  sectionPerformance: [],
 };
 
 async function renderAt(url: string, heading: string) {
@@ -171,6 +159,9 @@ describe('practice wording and checks', () => {
     expect(
       blockedMessage({ ...INFO, canStart: false, startBlockedReason: 'STUDENT_ACCOUNT_REQUIRED' }),
     ).toMatch(/student accounts/);
+    expect(
+      blockedMessage({ ...INFO, canStart: false, startBlockedReason: 'ACCOUNT_NOT_ACTIVE' }),
+    ).toMatch(/registration is not complete/);
     expect(blockedMessage({ ...INFO, canStart: false, startBlockedReason: 'OTHER' })).toMatch(
       /cannot be started right now/,
     );
@@ -221,24 +212,108 @@ describe('practice wording and checks', () => {
 });
 
 describe('Practice Test page', () => {
-  it('asks a visitor to sign in and shows no limit', async () => {
-    vi.spyOn(practiceTestService, 'fetchInfo').mockResolvedValue({
-      ...INFO,
-      audience: 'VISITOR',
-      canStart: false,
-      startBlockedReason: 'SIGN_IN_REQUIRED',
-      defaultDailyLimit: null,
-      dailyLimit: null,
-      attemptsUsedToday: null,
-      remainingAttempts: null,
-      limitReached: null,
-      resetAt: null,
+  it('lets a visitor choose a category and start without signing in', async () => {
+    vi.spyOn(publicSiteService, 'fetchCategories').mockResolvedValue([
+      { id: 'cat-1', name: 'Junior', appliesTo: 'Grades 3–4' },
+    ]);
+    const fetchInfo = vi.spyOn(practiceTestService, 'fetchInfo').mockImplementation((categoryId) =>
+      Promise.resolve(
+        categoryId
+          ? {
+              ...VISITOR_INFO,
+              categoryId,
+              categoryName: 'Junior',
+              canStart: true,
+              startBlockedReason: null,
+            }
+          : VISITOR_INFO,
+      ),
+    );
+    const create = vi.spyOn(practiceTestService, 'createAttempt').mockResolvedValue({
+      attemptId: 'att-v',
+      status: 'CREATED',
+      categoryId: 'cat-1',
+      totalQuestions: 2,
+      durationSeconds: 30,
+      timePerQuestionSeconds: 15,
+      proctoringEnabled: false,
+      dailyLimit: 10,
+      attemptsUsedToday: 1,
+      remainingAttempts: 9,
+      resumed: false,
+      accessToken: 'T'.repeat(43),
     });
+    vi.spyOn(practiceTestService, 'fetchAttempt').mockResolvedValue({
+      ...ATTEMPT,
+      attemptId: 'att-v',
+    });
+    const user = userEvent.setup();
+
     await renderAt('/practice-test', 'Practice test');
-    expect(await screen.findByRole('button', { name: 'Sign in to start' })).toBeEnabled();
-    expect(screen.queryByRole('button', { name: 'Start Practice Test' })).toBeNull();
+    // No sign-in prompt, no allowance: a visitor picks a category first.
+    expect(await screen.findByRole('combobox', { name: /Exam category/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Sign in to start' })).toBeNull();
     expect(screen.queryByText("Today's practice allowance")).toBeNull();
-    expect(screen.getByText('7 minutes 30 seconds')).toBeInTheDocument();
+    expect(
+      screen.getByText('Choose your exam category to see the practice test.'),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Start Practice Test' })).toBeDisabled();
+    expect(screen.getByRole('link', { name: 'Create a student account' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('combobox', { name: /Exam category/ }));
+    await user.click(await screen.findByRole('option', { name: /Junior/ }));
+    await waitFor(() => {
+      expect(fetchInfo).toHaveBeenCalledWith('cat-1', expect.anything());
+    });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Start Practice Test' })).toBeEnabled();
+    });
+    await user.click(screen.getByRole('button', { name: 'Start Practice Test' }));
+    expect(create).toHaveBeenCalledWith('cat-1');
+
+    // The whole test stays on the public site.
+    expect(
+      await screen.findByRole('heading', { name: 'Practice test instructions', level: 1 }),
+    ).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/practice-test/att-v');
+  });
+
+  it('keeps a visitor on the public site for the result and offers an account instead of the dashboard', async () => {
+    vi.spyOn(practiceTestService, 'fetchResult').mockResolvedValue({
+      ...RESULT,
+      attemptId: 'att-v',
+    });
+    await renderAt('/practice-test/att-v/result', 'Practice result');
+    expect(await screen.findByText('50%')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create a student account' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Back to dashboard' })).toBeNull();
+    expect(screen.getByRole('link', { name: /Practice again/ })).toHaveAttribute(
+      'href',
+      '/practice-test',
+    );
+  });
+
+  it('explains that a visitor attempt can only be reopened in the tab that started it', async () => {
+    vi.spyOn(practiceTestService, 'fetchAttempt').mockRejectedValue(
+      new ApiError('unauthorized', { status: 401 }),
+    );
+    await renderAt('/practice-test/att-v', 'Practice test instructions');
+    expect(await screen.findByText(/cannot be opened here/)).toBeInTheDocument();
+    expect(screen.getByText(/only be reopened in the browser tab/)).toBeInTheDocument();
+  });
+
+  it('tells a visitor who hit the daily limit that the network shares it', () => {
+    const limit = new ApiError('rateLimited', {
+      status: 429,
+      code: 'DAILY_PRACTICE_LIMIT_REACHED',
+    });
+    expect(startFailureText(limit, 'Asia/Kolkata', true).message).toMatch(
+      /everyone on your network/,
+    );
+    expect(startFailureText(limit, 'Asia/Kolkata', false).message).not.toMatch(/network/);
+    expect(blockedMessage(VISITOR_INFO)).toBe(
+      'Choose your exam category to see the practice test.',
+    );
   });
 
   it('shows a student their allowance from the API and starts a test', async () => {
@@ -256,6 +331,7 @@ describe('Practice Test page', () => {
       attemptsUsedToday: 3,
       remainingAttempts: 2,
       resumed: false,
+      accessToken: null,
     });
     let begun = false;
     vi.spyOn(practiceTestService, 'fetchAttempt').mockImplementation(() =>
@@ -360,51 +436,6 @@ describe('Practice Test page', () => {
     await renderAt('/practice-test', 'Practice test');
     expect(await screen.findByText('Not available')).toBeInTheDocument();
     expect(screen.getByText(/do not have access to this practice test/)).toBeInTheDocument();
-  });
-});
-
-describe('result and review', () => {
-  it('shows the scorecard first and asks for the review only on request', async () => {
-    store.dispatch(sessionEstablished(STUDENT));
-    vi.spyOn(practiceTestService, 'fetchResult').mockResolvedValue(RESULT);
-    const review = vi.spyOn(practiceTestService, 'fetchReview').mockResolvedValue(REVIEW);
-    const user = userEvent.setup();
-
-    await renderAt('/app/practice/att-1/result', 'Practice result');
-    expect(await screen.findByText('50%')).toBeInTheDocument();
-    expect(screen.getByText('1 of 2 correct')).toBeInTheDocument();
-    expect(review).not.toHaveBeenCalled();
-
-    await user.click(screen.getByRole('button', { name: 'Review answers' }));
-    const list = await screen.findByRole('list', { name: 'Answer review' });
-    expect(review).toHaveBeenCalledTimes(1);
-    expect(within(list).getByText('Two and two make four.')).toBeInTheDocument();
-    expect(within(list).getAllByText('Correct answer').length).toBeGreaterThan(0);
-    expect(within(list).getByText('-3')).toBeInTheDocument();
-    expect(within(list).getByText('Skipped')).toBeInTheDocument();
-  });
-
-  it('says so when the test was submitted automatically', async () => {
-    store.dispatch(sessionEstablished(STUDENT));
-    vi.spyOn(practiceTestService, 'fetchResult').mockResolvedValue({
-      ...RESULT,
-      autoSubmitted: true,
-    });
-    await renderAt('/app/practice/att-1/result', 'Practice result');
-    expect(await screen.findByText('Submitted automatically')).toBeInTheDocument();
-  });
-
-  it('sends the student back into a test that is not finished', async () => {
-    store.dispatch(sessionEstablished(STUDENT));
-    vi.spyOn(practiceTestService, 'fetchResult').mockRejectedValue(
-      new ApiError('conflict', { status: 409 }),
-    );
-    vi.spyOn(practiceTestService, 'fetchAttempt').mockResolvedValue({
-      ...ATTEMPT,
-      status: 'IN_PROGRESS',
-    });
-    await renderAt('/app/practice/att-1/result', 'Practice test');
-    expect(await screen.findByText('Question 1 of 2')).toBeInTheDocument();
   });
 });
 

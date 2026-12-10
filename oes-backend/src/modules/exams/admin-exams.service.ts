@@ -57,6 +57,22 @@ function toDto(row: Row): ExamConfigurationDto {
     passMarks: row.pass_marks === null ? null : Number(row.pass_marks),
     practiceDailyLimit: row.practice_daily_limit,
     practiceLimitEnabled: row.practice_limit_enabled ?? false,
+    templateVersion:
+      row.template_version_id !== null &&
+      row.template_id !== null &&
+      row.template_version_number !== null &&
+      row.template_name !== null &&
+      row.template_type !== null &&
+      row.template_status !== null
+        ? {
+            versionId: row.template_version_id,
+            templateId: row.template_id,
+            version: row.template_version_number,
+            name: row.template_name,
+            templateType: row.template_type,
+            status: row.template_status,
+          }
+        : null,
     createdAt: row.created_at.toISOString(),
     updatedAt: row.updated_at.toISOString(),
   };
@@ -120,6 +136,36 @@ export class AdminExamsService {
     if (details.length > 0) throw AppError.validation(details);
   }
 
+  /**
+   * An exam may follow only a PUBLISHED, ACTUAL template version of its own category and level.
+   * Practice templates describe practice tests, and a draft can still change.
+   */
+  private async assertTemplateVersion(
+    repository: AdminExamsRepository,
+    organizationId: string,
+    versionId: string,
+    exam: { categoryId: string; examLevelId: string },
+  ): Promise<void> {
+    const version = await repository.findTemplateVersion(organizationId, versionId);
+    const field = 'templateVersionId';
+    if (!version) throw AppError.validation([invalid(field, 'is not a known template version')]);
+    if (version.status !== 'PUBLISHED') {
+      throw AppError.validation([
+        invalid(field, 'Only a published template version can be used by an exam.'),
+      ]);
+    }
+    if (version.template_type !== 'ACTUAL') {
+      throw AppError.validation([
+        invalid(field, 'A practice template cannot be used by an exam. Choose an actual template.'),
+      ]);
+    }
+    if (version.category_id !== exam.categoryId || version.exam_level_id !== exam.examLevelId) {
+      throw AppError.validation([
+        invalid(field, "The template's category and level must match the exam's."),
+      ]);
+    }
+  }
+
   private assertMarks(totalMarks: number, passMarks: number | null): void {
     if (passMarks !== null && passMarks > totalMarks) {
       throw AppError.validation([invalid('passMarks', 'cannot be higher than the total marks')]);
@@ -143,6 +189,13 @@ export class AdminExamsService {
           throw AppError.validation([invalid('examLevelId', 'is not a known exam level')]);
         }
         this.assertAgesWithinCategory({ minAge, maxAge }, category);
+        const templateVersionId = body.templateVersionId ?? null;
+        if (templateVersionId !== null) {
+          await this.assertTemplateVersion(repository, organizationId, templateVersionId, {
+            categoryId: body.categoryId,
+            examLevelId: body.examLevelId,
+          });
+        }
         const id = await repository.insert({
           organization_id: organizationId,
           category_id: body.categoryId,
@@ -155,6 +208,7 @@ export class AdminExamsService {
           duration_minutes: body.durationMinutes,
           total_marks: body.totalMarks,
           pass_marks: passMarks,
+          template_version_id: templateVersionId,
           created_by: principal.userId,
           updated_by: principal.userId,
         });
@@ -169,7 +223,11 @@ export class AdminExamsService {
       action: 'exams.exam.created',
       outcome: 'success',
       resource: { type: 'exam', id: created.id },
-      metadata: { code: created.code, categoryId: created.categoryId },
+      metadata: {
+        code: created.code,
+        categoryId: created.categoryId,
+        templateVersionId: created.templateVersion?.versionId ?? null,
+      },
     });
     return created;
   }
@@ -204,6 +262,15 @@ export class AdminExamsService {
       const row = await repository.findById(organizationId, id);
       if (!row) throw AppError.notFound('exam');
 
+      const versionSent = body.templateVersionId !== undefined;
+      const versionId = versionSent ? (body.templateVersionId ?? null) : row.template_version_id;
+      const versionChanged = versionSent && versionId !== row.template_version_id;
+      if (versionChanged && locked.status !== 'DRAFT') {
+        throw AppError.conflict(
+          'This exam is no longer a draft, so its template version can no longer be changed.',
+        );
+      }
+
       const categoryChanged = body.categoryId !== undefined && body.categoryId !== row.category_id;
       const category = categoryChanged
         ? await this.assertAssignable(repository, organizationId, body.categoryId ?? '')
@@ -214,6 +281,14 @@ export class AdminExamsService {
         !(await repository.levelExists(organizationId, body.examLevelId))
       ) {
         throw AppError.validation([invalid('examLevelId', 'is not a known exam level')]);
+      }
+
+      const levelChanged = body.examLevelId !== undefined && body.examLevelId !== row.exam_level_id;
+      if (versionId !== null && (versionChanged || categoryChanged || levelChanged)) {
+        await this.assertTemplateVersion(repository, organizationId, versionId, {
+          categoryId: body.categoryId ?? row.category_id,
+          examLevelId: body.examLevelId ?? row.exam_level_id,
+        });
       }
 
       const agesSent = body.minAge !== undefined;
@@ -263,6 +338,7 @@ export class AdminExamsService {
           ...(body.durationMinutes !== undefined ? { duration_minutes: body.durationMinutes } : {}),
           ...(body.totalMarks !== undefined ? { total_marks: body.totalMarks } : {}),
           ...(body.passMarks !== undefined ? { pass_marks: body.passMarks } : {}),
+          ...(versionChanged ? { template_version_id: versionId } : {}),
           updated_by: principal.userId,
         });
       }

@@ -165,6 +165,8 @@ export type TemplateSummaryDto = z.infer<typeof templateSummarySchema>;
 export const templateSchema = z
   .object({
     id: z.uuid(),
+    /** Identifies this version; an exam follows a version through it. */
+    versionId: z.uuid(),
     /** The version this response describes. */
     version: versionNumberSchema,
     status: statusSchema,
@@ -208,17 +210,43 @@ export const templateSchema = z
     updatedAt: z.iso.datetime(),
     versions: z.array(
       z.object({
+        versionId: z.uuid(),
         version: versionNumberSchema,
         status: statusSchema,
         publishedAt: z.iso.datetime().nullable(),
         createdAt: z.iso.datetime(),
         updatedAt: z.iso.datetime(),
+        /** Exams that follow this version. */
+        examCount: z.number().int().min(0),
       }),
     ),
     allowedActions: allowedActionsSchema,
   })
   .meta({ id: 'ExamTemplate' });
 export type TemplateDto = z.infer<typeof templateSchema>;
+
+/** The published versions an exam of one category and level may follow. */
+export const usableVersionsQuerySchema = z.object({
+  categoryId: z.uuid(),
+  examLevelId: z.uuid(),
+});
+export type UsableVersionsQuery = z.infer<typeof usableVersionsQuerySchema>;
+
+export const usableVersionSchema = z
+  .object({
+    versionId: z.uuid(),
+    templateId: z.uuid(),
+    version: versionNumberSchema,
+    name: z.string(),
+    durationMinutes: z.number().int(),
+    sectionCount: z.number().int(),
+    totalQuestions: z.number().int(),
+    publishedAt: z.iso.datetime().nullable(),
+    /** Exams that already follow this version. */
+    examCount: z.number().int().min(0),
+  })
+  .meta({ id: 'ExamTemplateUsableVersion' });
+export type UsableVersionDto = z.infer<typeof usableVersionSchema>;
 
 export const templateOptionsSchema = z
   .object({

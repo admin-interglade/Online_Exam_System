@@ -123,6 +123,33 @@ export class ExamTemplatesRepository {
     return { rows: rows.rows, total: Number(count.rows[0]?.total ?? 0) };
   }
 
+  /** PUBLISHED ACTUAL versions of one category and level, for the exam template picker. */
+  usableVersions(organizationId: string, categoryId: string, examLevelId: string) {
+    return this.db
+      .selectFrom('exam_template_versions as v')
+      .select((eb) => [
+        'v.id',
+        'v.template_id',
+        'v.version_number',
+        'v.name',
+        'v.duration_minutes',
+        'v.published_at',
+        eb
+          .selectFrom('exams')
+          .select(eb.fn.countAll<string>().as('total'))
+          .whereRef('exams.template_version_id', '=', 'v.id')
+          .as('exam_count'),
+      ])
+      .where('v.organization_id', '=', organizationId)
+      .where('v.category_id', '=', categoryId)
+      .where('v.exam_level_id', '=', examLevelId)
+      .where('v.status', '=', 'PUBLISHED')
+      .where('v.template_type', '=', 'ACTUAL')
+      .orderBy('v.name')
+      .orderBy('v.version_number', 'desc')
+      .execute();
+  }
+
   /** Section and question counts of the given versions. */
   async sectionStats(
     versionIds: readonly string[],
@@ -188,7 +215,20 @@ export class ExamTemplatesRepository {
   listVersions(templateId: string) {
     return this.db
       .selectFrom('exam_template_versions')
-      .select(['version_number', 'status', 'published_at', 'created_at', 'updated_at'])
+      .select((eb) => [
+        'id',
+        'version_number',
+        'status',
+        'published_at',
+        'created_at',
+        'updated_at',
+        // Exams that follow this version (they keep it even after a newer one is published).
+        eb
+          .selectFrom('exams')
+          .select(eb.fn.countAll<string>().as('total'))
+          .whereRef('exams.template_version_id', '=', 'exam_template_versions.id')
+          .as('exam_count'),
+      ])
       .where('template_id', '=', templateId)
       .orderBy('version_number', 'desc')
       .execute();

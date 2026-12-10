@@ -9,6 +9,7 @@ import {
   studentEmailHistoryModule,
 } from './email-notifications/index.js';
 import { emailTemplatesModule } from './email-templates/index.js';
+import { examEventsModule, studentExamEventsModule } from './exam-scheduling/index.js';
 import { examTemplatesModule } from './exam-templates/index.js';
 import { adminExamsModule } from './exams/index.js';
 import { financialReportsModule } from './financial-reports/index.js';
@@ -34,7 +35,11 @@ import {
   studentPaymentsModule,
   studentRegistrationFeeModule,
 } from './payments/index.js';
-import { practiceAttemptsModule, practiceInfoModule } from './practice-tests/index.js';
+import {
+  practiceAttemptsModule,
+  practiceInfoModule,
+  studentResultsModule,
+} from './practice-tests/index.js';
 import { publicSiteModule } from './public-site/index.js';
 import { questionImportModule } from './question-import/index.js';
 import { schoolAdminDashboardModule } from './school-admin-dashboard/index.js';
@@ -97,7 +102,10 @@ export const appModules: readonly AppModule[] = [
   questionImportModule,
   practiceInfoModule,
   practiceAttemptsModule,
+  studentResultsModule,
   examTemplatesModule,
+  examEventsModule,
+  studentExamEventsModule,
   emailTemplatesModule,
   emailNotificationsModule,
   studentEmailHistoryModule,

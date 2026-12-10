@@ -45,7 +45,12 @@ export interface PracticeAttemptsTable {
   id: Generated<string>;
   organization_id: string;
   school_id: string | null;
-  student_id: string;
+  /** Null for a visitor's attempt (migration 202612090003). */
+  student_id: string | null;
+  /** SHA-256 of a visitor's secret; set exactly when `student_id` is null. */
+  visitor_token_hash: string | null;
+  /** SHA-256 of a visitor's network address, only to count the daily allowance. */
+  visitor_key_hash: string | null;
   exam_level_id: string | null;
   category_id: string | null;
   test_type: Generated<string>;
@@ -56,6 +61,13 @@ export interface PracticeAttemptsTable {
   total_questions: number | null;
   correct_count: number | null;
   score_percentage: NullableNumeric;
+  /** Marks earned and available, written when the attempt is finalized (migration 202612090004). */
+  score: ColumnType<string | null, string | number | null | undefined, string | number | null>;
+  total_marks: ColumnType<
+    string | null,
+    string | number | null | undefined,
+    string | number | null
+  >;
   duration_seconds: number | null;
   time_per_question_seconds: number | null;
   proctoring_enabled: Generated<boolean>;

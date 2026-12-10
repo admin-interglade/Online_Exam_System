@@ -25,4 +25,5 @@ editing an accepted one; mark the old one "Superseded by NNNN".
 | [0018](0018-financial-report-exports.md)                     | Financial report exports: revenue rules, background jobs, no invoices                 | Proposed                  |
 | [0019](0019-school-performance-comparison.md)                | School performance comparison: shared figures, guarded ranking, snapshot sharing      | Proposed                  |
 | [0020](0020-exam-templates.md)                               | Exam templates: versioned snapshots, server-side question bank check, locked versions | Proposed                  |
+| [0021](0021-exam-scheduling.md)                              | Exam scheduling: events on `exams`, counted slot capacity, strict deadline            | Proposed                  |
 | [0007](0007-access-and-refresh-tokens.md)                    | Opaque access + refresh tokens on the server-side session                             | Proposed                  |

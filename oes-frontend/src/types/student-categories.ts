@@ -35,6 +35,22 @@ export interface ExamEligibilityConfig {
   practiceDailyLimit: number | null;
   /** Whether that override is in force (otherwise the organization default applies). */
   practiceLimitEnabled: boolean;
+  /** The exam's category and level, needed to find the template versions it may follow. */
+  categoryId: string | null;
+  examLevelId: string | null;
+  /** The exam template version this exam follows; null when it follows none. */
+  templateVersion: ExamTemplateLink | null;
+}
+
+/** The template version an exam follows (R20 `templateVersion`). */
+export interface ExamTemplateLink {
+  versionId: string;
+  templateId: string;
+  version: number;
+  name: string;
+  templateType: 'PRACTICE' | 'ACTUAL';
+  /** A version's own lifecycle status, never the exam's. */
+  status: string;
 }
 
 /** The age fields of the R21 / R22 request bodies. */
@@ -72,7 +88,11 @@ export interface CreateExamInput {
 }
 
 /** What R22 may carry: ages, practice-limit fields, or both. */
-export type ExamUpdateInput = Partial<ExamAgeInput> & PracticeLimitInput;
+export type ExamUpdateInput = Partial<ExamAgeInput> &
+  PracticeLimitInput & {
+    /** A published version of the exam's category and level, or `null` to clear. DRAFT exams only. */
+    templateVersionId?: string | null;
+  };
 
 /* ---------- Category management (`/admin/student-categories`) ---------- */
 

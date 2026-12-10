@@ -7,17 +7,38 @@ Services: `services/practice-test/`; feature: `features/practice-test/`.
 
 ## Pages
 
-| Path                              | Who                  | What                                                                  |
-| --------------------------------- | -------------------- | --------------------------------------------------------------------- |
-| `/practice-test`                  | Visitors (public)    | Practice details, "Sign in to start". No limit or allowance shown     |
-| `/app/practice`                   | Students             | Same page with the allowance, Start (or Resume) and the reason if off |
-| `/app/practice/:attemptId`        | Student, own attempt | Instructions; **Begin Paper** starts the server timer                 |
-| `/app/practice/:attemptId/run`    | Student, own attempt | The exam runner                                                       |
-| `/app/practice/:attemptId/result` | Student, own attempt | Scorecard, then "Review answers" (correct answers, explanations)      |
+| Path                               | Who                  | What                                                                                          |
+| ---------------------------------- | -------------------- | --------------------------------------------------------------------------------------------- |
+| `/practice-test`                   | Visitors (public)    | Choose a category, practice details, **Start Practice Test** (no account). No allowance shown |
+| `/practice-test/:attemptId`        | Visitor, own attempt | Instructions (same screens as the student flow, in the public layout)                         |
+| `/practice-test/:attemptId/run`    | Visitor, own attempt | The exam runner                                                                               |
+| `/practice-test/:attemptId/result` | Visitor, own attempt | Scorecard, "Review answers", "Create a student account"                                       |
+| `/practice-test/:attemptId/review` | Visitor, own attempt | Answer review (see practice-results.md)                                                       |
+| `/app/practice`                    | Students             | Same page with the allowance, Start (or Resume) and the reason if off                         |
+| `/app/practice/:attemptId`         | Student, own attempt | Instructions; **Begin Paper** starts the server timer                                         |
+| `/app/practice/:attemptId/run`     | Student, own attempt | The exam runner                                                                               |
+| `/app/practice/:attemptId/result`  | Student, own attempt | Scorecard; **Review answers** opens the review page                                           |
+| `/app/practice/:attemptId/review`  | Student, own attempt | Answer review (correct answers, explanations, study materials)                                |
+| `/app/student/results`             | Students             | Practice history (see practice-results.md)                                                    |
 
 Students need the STUDENT role and `attempts:take`. These guards are for usability; the backend
 authorizes every call and returns 404 for another student's attempt. The dashboard's "Start
 Practice" links to `/app/practice` (`STUDENT_DESTINATIONS.practice`).
+
+## Visitors (no account)
+
+A visitor takes the whole test without signing in. They choose a category (from the public
+categories list), start, and the backend returns a one-time `accessToken`. `visitorAttempts`
+(`services/practice-test/visitor-attempts.ts`) keeps it in **sessionStorage** (this tab only, at
+most 20 attempts, never in a URL or localStorage) and `practiceTestService` sends it as
+`X-Practice-Token` on every call of that attempt, with `skipAuthHandling` so a visitor's 401 never
+signs anybody out or redirects. A signed-in student has no stored token and uses the session.
+Reopening a visitor attempt in another tab or after closing the tab fails (401/404); the screens
+say it can only be reopened in the tab where it was started. The screens choose `/practice-test…`
+or `/app/practice…` links from the current URL (`usePracticePaths`). Visitors are **not** subject to
+the students' daily limit: they are unrestricted unless an administrator configures
+`practice.visitor-daily-limit` (0 = none, the default). If one is configured and reached, the 429
+message says everyone on the network shares it.
 
 ## Wired calls
 
@@ -31,7 +52,7 @@ else. The student is the session; no student id is sent. `POST` calls are never 
   default limit, attempts used/remaining and the reset time all come from the response.
   `resetAt` is shown in the response's `timeZone`.
 - **Start** is enabled only when `canStart` is true. The reason text follows `startBlockedReason`
-  (`SIGN_IN_REQUIRED`, `STUDENT_ACCOUNT_REQUIRED`, `NO_CATEGORY`, `DAILY_LIMIT_REACHED`,
+  (`STUDENT_ACCOUNT_REQUIRED`, `NO_CATEGORY` (a visitor must choose a category), `DAILY_LIMIT_REACHED`,
   `NOT_ENOUGH_QUESTIONS`); any other value gets a generic message. With `activeAttemptId` the page
   offers **Resume** (no new attempt, no extra try used).
 - **429 `DAILY_PRACTICE_LIMIT_REACHED`** at start: the reset time is read from `error.details`

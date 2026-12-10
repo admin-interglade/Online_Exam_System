@@ -73,6 +73,7 @@ const PUBLISHED_ACTIONS = { edit: false, validate: false, publish: false, create
 
 const template = (overrides: Partial<ExamTemplate> = {}): ExamTemplate => ({
   id: ID,
+  versionId: 'ver-1',
   version: 1,
   status: 'DRAFT',
   latestVersion: 1,
@@ -119,7 +120,15 @@ const template = (overrides: Partial<ExamTemplate> = {}): ExamTemplate => ({
   createdAt: SAVED_AT,
   updatedAt: SAVED_AT,
   versions: [
-    { version: 1, status: 'DRAFT', publishedAt: null, createdAt: SAVED_AT, updatedAt: SAVED_AT },
+    {
+      versionId: 'ver-1',
+      version: 1,
+      status: 'DRAFT',
+      publishedAt: null,
+      createdAt: SAVED_AT,
+      updatedAt: SAVED_AT,
+      examCount: 0,
+    },
   ],
   allowedActions: DRAFT_ACTIONS,
   ...overrides,
@@ -177,11 +186,13 @@ const PUBLISHED = template({
   validation: PASSED,
   versions: [
     {
+      versionId: 'ver-1',
       version: 1,
       status: 'PUBLISHED',
       publishedAt: '2026-12-01T10:10:00.000Z',
       createdAt: SAVED_AT,
       updatedAt: SAVED_AT,
+      examCount: 2,
     },
   ],
   allowedActions: PUBLISHED_ACTIONS,
@@ -962,11 +973,13 @@ describe('published exam template', () => {
       durationMinutes: 75,
       versions: [
         {
+          versionId: 'ver-2',
           version: 2,
           status: 'DRAFT',
           publishedAt: null,
           createdAt: SAVED_AT,
           updatedAt: SAVED_AT,
+          examCount: 0,
         },
         ...PUBLISHED.versions,
       ],

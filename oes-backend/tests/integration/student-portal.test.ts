@@ -157,6 +157,8 @@ describe.skipIf(!url)('student profile, notifications and dashboard (PostgreSQL)
 
     const built = await buildTestApp({
       env,
+      // The practice limit is a system setting: read it from the database like production.
+      dbSettings: true,
       sessionResolver: {
         resolve: (request: RequestLike) => {
           const who = request.headers['x-test-user'];

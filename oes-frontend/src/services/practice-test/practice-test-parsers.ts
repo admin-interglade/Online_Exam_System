@@ -24,6 +24,8 @@ import {
   type ReviewItem,
   type ReviewOutcome,
   type SavedAnswer,
+  type SectionPerformance,
+  type StudyMaterial,
 } from '@/types/practice-test';
 
 /*
@@ -41,6 +43,7 @@ const QUESTION_TYPES: readonly PracticeQuestionType[] = ['SINGLE_CHOICE', 'TRUE_
 const BLOCKED_REASONS: readonly PracticeBlockedReason[] = [
   'SIGN_IN_REQUIRED',
   'NO_CATEGORY',
+  'ACCOUNT_NOT_ACTIVE',
   'DAILY_LIMIT_REACHED',
   'NOT_ENOUGH_QUESTIONS',
   'STUDENT_ACCOUNT_REQUIRED',
@@ -52,6 +55,12 @@ const optionalCount = (value: unknown) =>
 
 function optionalBool(value: unknown): boolean | null {
   return value === null || value === undefined ? null : bool(value);
+}
+
+/** Marks are non-negative numbers, possibly with decimals. */
+function marks(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) throw new ShapeError();
+  return value;
 }
 
 function percentage(value: unknown): number {
@@ -109,6 +118,7 @@ export function parseAttemptStart(payload: unknown): PracticeAttemptStart {
       attemptsUsedToday: optionalCount(raw.attemptsUsedToday),
       remainingAttempts: optionalCount(raw.remainingAttempts),
       resumed: bool(raw.resumed),
+      accessToken: nullableText(raw.accessToken),
     };
   });
 }
@@ -199,29 +209,77 @@ export function parseSubmit(payload: unknown): { attemptId: string; resultAvaila
   });
 }
 
+function parseSection(value: unknown): SectionPerformance {
+  const raw = record(value);
+  return {
+    sectionId: text(raw.sectionId),
+    sectionName: text(raw.sectionName),
+    totalQuestions: count(raw.totalQuestions),
+    correctCount: count(raw.correctCount),
+    incorrectCount: count(raw.incorrectCount),
+    unansweredCount: count(raw.unansweredCount),
+    totalMarks: marks(raw.totalMarks),
+    score: marks(raw.score),
+    percentage: percentage(raw.percentage),
+  };
+}
+
 export function parseResult(payload: unknown): PracticeResult {
   return parseEnvelope(payload, 'practice result', (data) => {
     const raw = record(data);
     return {
       attemptId: text(raw.attemptId),
+      categoryName: nullableText(raw.categoryName),
       totalQuestions: count(raw.totalQuestions),
       answeredCount: count(raw.answeredCount),
       skippedCount: count(raw.skippedCount),
       unansweredCount: count(raw.unansweredCount),
       correctCount: count(raw.correctCount),
       incorrectCount: count(raw.incorrectCount),
+      score: marks(raw.score),
+      totalMarks: marks(raw.totalMarks),
       scorePercentage: percentage(raw.scorePercentage),
       timeTakenSeconds: count(raw.timeTakenSeconds),
+      durationSeconds: count(raw.durationSeconds),
       completedAt: text(raw.completedAt),
+      submittedAt: text(raw.submittedAt),
       autoSubmitted: bool(raw.autoSubmitted),
+      // Absent or empty when sections are not supported (practice): nothing to show.
+      sectionPerformance: list(raw.sectionPerformance ?? []).map(parseSection),
     };
   });
 }
 
+/**
+ * Study materials never decide whether a page loads: a missing list is empty and a malformed
+ * entry is dropped. Whether a link may be opened is decided later, by `safeHttpsUrl`.
+ */
+export function parseMaterials(value: unknown): StudyMaterial[] {
+  if (!Array.isArray(value)) return [];
+  const materials: StudyMaterial[] = [];
+  for (const entry of value as unknown[]) {
+    try {
+      const raw = record(entry);
+      materials.push({
+        id: text(raw.id),
+        title: text(raw.title),
+        description: nullableText(raw.description),
+        materialType: typeof raw.materialType === 'string' ? raw.materialType : 'LINK',
+        url: text(raw.url),
+      });
+    } catch {
+      // Skip the broken entry; the rest of the review is unaffected.
+    }
+  }
+  return materials;
+}
+
 function parseReviewItem(value: unknown): ReviewItem {
   const raw = record(value);
+  const order = count(raw.order);
   return {
-    order: count(raw.order),
+    order,
+    questionNumber: count(raw.questionNumber),
     questionId: text(raw.questionId),
     type: oneOf(raw.type, QUESTION_TYPES),
     text: text(raw.text),
@@ -237,13 +295,31 @@ function parseReviewItem(value: unknown): ReviewItem {
     answerText: nullableText(raw.answerText),
     correctAnswer: nullableText(raw.correctAnswer),
     outcome: oneOf(raw.outcome, OUTCOMES),
+    isAnswered: bool(raw.isAnswered),
+    isCorrect: optionalBool(raw.isCorrect),
+    marksAwarded: marks(raw.marksAwarded),
+    maxMarks: marks(raw.maxMarks),
+    selectedAnswer: nullableText(raw.selectedAnswer),
+    correctOptionId: nullableText(raw.correctOptionId),
+    // The explanation is optional: a question without one still reviews fine.
     explanation: nullableText(raw.explanation),
+    studyMaterials: parseMaterials(raw.studyMaterials),
   };
 }
 
 export function parseReview(payload: unknown): PracticeReview {
   return parseEnvelope(payload, 'practice review', (data) => {
     const raw = record(data);
-    return { attemptId: text(raw.attemptId), items: list(raw.items).map(parseReviewItem) };
+    return {
+      attemptId: text(raw.attemptId),
+      categoryName: nullableText(raw.categoryName),
+      submittedAt: text(raw.submittedAt),
+      totalQuestions: count(raw.totalQuestions),
+      score: marks(raw.score),
+      totalMarks: marks(raw.totalMarks),
+      scorePercentage: percentage(raw.scorePercentage),
+      items: list(raw.items).map(parseReviewItem),
+      studyMaterials: parseMaterials(raw.studyMaterials),
+    };
   });
 }

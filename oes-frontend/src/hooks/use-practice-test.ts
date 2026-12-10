@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { type ApiError } from '@/services/api/api-error';
 import {
@@ -10,6 +10,7 @@ import {
   practiceTestService,
 } from '@/services/practice-test/practice-test-service';
 import { STUDENT_DASHBOARD_QUERY_KEY } from '@/services/student-dashboard/student-dashboard-service';
+import { STUDENT_RESULTS_QUERY_KEY } from '@/services/student-results/student-results-service';
 import { type AnswerInput } from '@/types/practice-test';
 
 const retryReads = (failureCount: number, error: ApiError) =>
@@ -23,6 +24,8 @@ export function usePracticeInfo(categoryId: string | null) {
     retry: retryReads,
     // The allowance changes with every attempt, so it is always re-read on return to the page.
     staleTime: 0,
+    // A visitor switching category keeps seeing the page (and the picker) while it reloads.
+    placeholderData: keepPreviousData,
     meta: { suppressErrorNotification: true },
   });
 }
@@ -84,6 +87,8 @@ export function useSubmitPracticeAttempt(id: string) {
       Promise.all([
         queryClient.invalidateQueries({ queryKey: practiceAttemptQueryKey(id) }),
         queryClient.invalidateQueries({ queryKey: STUDENT_DASHBOARD_QUERY_KEY }),
+        // A new result changes the history, its summary and the analytics.
+        queryClient.invalidateQueries({ queryKey: STUDENT_RESULTS_QUERY_KEY }),
       ]),
   });
 }

@@ -44,6 +44,8 @@ export const createExamBodySchema = z
     durationMinutes: z.number().int().min(1).max(1440),
     totalMarks: marks.positive(),
     passMarks: marks.nullable().optional(),
+    /** A PUBLISHED ACTUAL exam template version of the same category and level. */
+    templateVersionId: z.uuid().nullable().optional(),
   })
   .refine(agePair, agePairIssue)
   .refine(ageOrder, ageOrderIssue)
@@ -66,6 +68,8 @@ export const updateExamBodySchema = z
     durationMinutes: z.number().int().min(1).max(1440),
     totalMarks: marks.positive(),
     passMarks: marks.nullable(),
+    /** Links the exam to a template version, or clears the link (`null`). DRAFT exams only. */
+    templateVersionId: z.uuid().nullable(),
     /** Practice tests per student per day for the exam's category; 0 allows none. */
     practiceDailyLimit: z.number().int().min(0).max(1000),
     /** Switches the category's override on or off (off: the default limit applies). */
@@ -113,6 +117,17 @@ export const examConfigurationSchema = z
     /** The category's practice daily-limit override; null when none is set. */
     practiceDailyLimit: z.number().int().nullable(),
     practiceLimitEnabled: z.boolean(),
+    /** The template version the exam follows; null when it has none. */
+    templateVersion: z
+      .object({
+        versionId: z.uuid(),
+        templateId: z.uuid(),
+        version: z.number().int(),
+        name: z.string(),
+        templateType: z.enum(['PRACTICE', 'ACTUAL']),
+        status: z.enum(['DRAFT', 'PUBLISHED']),
+      })
+      .nullable(),
     createdAt: z.iso.datetime(),
     updatedAt: z.iso.datetime(),
   })

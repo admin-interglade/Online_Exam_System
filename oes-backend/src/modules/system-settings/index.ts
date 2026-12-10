@@ -26,9 +26,13 @@ export const maintenanceModule: AppModule = {
 
 export { ConfigurationService } from './configuration.service.js';
 export {
+  DEFAULT_PRACTICE_ANALYTICS_MIN_QUESTIONS,
   DEFAULT_PRACTICE_DAILY_LIMIT,
+  DEFAULT_PRACTICE_VISITOR_DAILY_LIMIT,
   KNOWN_SETTINGS,
+  PRACTICE_ANALYTICS_MIN_QUESTIONS_SETTING,
   PRACTICE_DAILY_LIMIT_SETTING,
+  PRACTICE_VISITOR_DAILY_LIMIT_SETTING,
   type PracticeDailyLimitSetting,
   REGISTRATION_FEE_SETTING,
   type RegistrationFeeSetting,

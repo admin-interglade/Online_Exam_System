@@ -8,6 +8,7 @@ import { competitionRegistrationModule } from '@/features/competition-registrati
 import { dashboardsModule } from '@/features/dashboards/routes';
 import { emailNotificationsModule } from '@/features/email-notifications/routes';
 import { emailTemplatesModule } from '@/features/email-templates/routes';
+import { examSchedulingModule } from '@/features/exam-scheduling/routes';
 import { examTemplatesModule } from '@/features/exam-templates/routes';
 import { feeConfigurationModule } from '@/features/fee-configuration/routes';
 import { financialReportsModule } from '@/features/financial-reports/routes';
@@ -32,7 +33,9 @@ import { schoolStudentsModule } from '@/features/school-students/routes';
 import { schoolsModule } from '@/features/schools/routes';
 import { smsTemplatesModule } from '@/features/sms-templates/routes';
 import { studentCategoriesModule } from '@/features/student-categories/routes';
+import { studentExamEventsModule } from '@/features/student-exam-events/routes';
 import { studentProfileModule } from '@/features/student-profile/routes';
+import { studentResultsModule } from '@/features/student-results/routes';
 import { studentsModule } from '@/features/students/routes';
 import { systemSettingsModule } from '@/features/system-settings/routes';
 import { whatsappTemplatesModule } from '@/features/whatsapp-templates/routes';
@@ -67,6 +70,9 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   systemSettingsModule,
   accountModule,
   studentProfileModule,
+  studentResultsModule,
+  examSchedulingModule,
+  studentExamEventsModule,
   guardianConsentModule,
   notificationsModule,
   competitionRegistrationModule,

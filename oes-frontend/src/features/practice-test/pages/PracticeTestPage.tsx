@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { LogIn, Play, RotateCcw } from 'lucide-react';
+import { Play, RotateCcw } from 'lucide-react';
 
 import { type LoginRedirectState, ROUTES } from '@/app/routes/paths';
 import { Alert } from '@/components/alerts/Alert';
@@ -9,13 +9,15 @@ import { Badge } from '@/components/common/Badge';
 import { Card } from '@/components/common/Card';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/feedback/ErrorState';
+import { Select } from '@/components/inputs/Select';
 import { Skeleton } from '@/components/loaders/Skeleton';
 import { useCreatePracticeAttempt, usePracticeInfo } from '@/hooks/use-practice-test';
+import { useExamCategories } from '@/hooks/use-public-site-queries';
 import { normalizeApiError } from '@/services/api/api-error';
 import { type PracticeInfo } from '@/types/practice-test';
 
 import { FactList } from '../components/FactList';
-import { practiceInstructionsPath, practiceRunPath, PUBLIC_PRACTICE_PATH } from '../paths';
+import { PUBLIC_PRACTICE_PATH } from '../paths';
 import {
   blockedMessage,
   type FailureText,
@@ -24,6 +26,7 @@ import {
   loadFailureText,
   startFailureText,
 } from '../practice-model';
+import { usePracticePaths } from '../use-practice-paths';
 
 import styles from '../PracticeTest.module.css';
 
@@ -68,7 +71,11 @@ function Allowance({ info }: { info: PracticeInfo }) {
  */
 export function PracticeTestPage() {
   const navigate = useNavigate();
-  const info = usePracticeInfo(null);
+  const paths = usePracticePaths();
+  // A visitor has no category of their own: they choose one. A student's is the session's.
+  const [chosen, setChosen] = useState<string | null>(null);
+  const info = usePracticeInfo(chosen);
+  const categories = useExamCategories();
   const create = useCreatePracticeAttempt();
   const [failure, setFailure] = useState<FailureText | null>(null);
 
@@ -105,19 +112,24 @@ export function PracticeTestPage() {
   const start = () => {
     if (create.isPending) return;
     setFailure(null);
-    create.mutate(data.categoryId, {
+    create.mutate(isVisitor ? chosen : data.categoryId, {
       onSuccess: (attempt) => {
         void navigate(
           attempt.status === 'IN_PROGRESS'
-            ? practiceRunPath(attempt.attemptId)
-            : practiceInstructionsPath(attempt.attemptId),
+            ? paths.run(attempt.attemptId)
+            : paths.instructions(attempt.attemptId),
         );
       },
       onError: (error) => {
-        setFailure(startFailureText(normalizeApiError(error), data.timeZone));
+        setFailure(startFailureText(normalizeApiError(error), data.timeZone, isVisitor));
       },
     });
   };
+
+  const categoryOptions = (categories.data ?? []).map((category) => ({
+    value: category.id,
+    label: category.appliesTo ? `${category.name} (${category.appliesTo})` : category.name,
+  }));
 
   const signInState: LoginRedirectState = { from: PUBLIC_PRACTICE_PATH };
 
@@ -132,6 +144,30 @@ export function PracticeTestPage() {
         <Alert status="error" title={failure.title}>
           {failure.message}
         </Alert>
+      )}
+      {isVisitor && data.startBlockedReason !== 'STUDENT_ACCOUNT_REQUIRED' && (
+        <Card as="section" title="Choose your category">
+          <div className={styles.stack}>
+            <Select
+              label="Exam category"
+              required
+              options={categoryOptions}
+              value={chosen}
+              placeholder={categories.isPending ? 'Loading categories…' : 'Select your category'}
+              disabled={categories.isPending || categoryOptions.length === 0}
+              helperText={
+                categories.isError ||
+                (categories.data !== undefined && categoryOptions.length === 0)
+                  ? 'Categories are not available right now. Please try again later.'
+                  : 'No account is needed to practise.'
+              }
+              onChange={(value) => {
+                setFailure(null);
+                setChosen(value);
+              }}
+            />
+          </div>
+        </Card>
       )}
       {blocked && !isVisitor && !data.activeAttemptId && (
         <Alert status="warning" title="You cannot start a practice test right now">
@@ -158,25 +194,13 @@ export function PracticeTestPage() {
       </div>
 
       <div className={styles.actions}>
-        {isVisitor && data.startBlockedReason === 'STUDENT_ACCOUNT_REQUIRED' ? null : isVisitor ? (
-          <>
-            <Button
-              size="lg"
-              leadingIcon={<LogIn aria-hidden="true" />}
-              onClick={() => {
-                void navigate(ROUTES.LOGIN, { state: signInState });
-              }}
-            >
-              Sign in to start
-            </Button>
-            <Link to={ROUTES.REGISTER}>Create a student account</Link>
-          </>
-        ) : data.activeAttemptId ? (
+        {isVisitor &&
+        data.startBlockedReason === 'STUDENT_ACCOUNT_REQUIRED' ? null : data.activeAttemptId ? (
           <Button
             size="lg"
             leadingIcon={<RotateCcw aria-hidden="true" />}
             onClick={() => {
-              void navigate(practiceInstructionsPath(data.activeAttemptId ?? ''));
+              void navigate(paths.instructions(data.activeAttemptId ?? ''));
             }}
           >
             Resume practice test
@@ -186,11 +210,19 @@ export function PracticeTestPage() {
             size="lg"
             leadingIcon={<Play aria-hidden="true" />}
             loading={create.isPending}
-            disabled={!data.canStart}
+            disabled={!data.canStart || (isVisitor && chosen === null)}
             onClick={start}
           >
             Start Practice Test
           </Button>
+        )}
+        {isVisitor && data.startBlockedReason !== 'STUDENT_ACCOUNT_REQUIRED' && (
+          <>
+            <Link to={ROUTES.LOGIN} state={signInState}>
+              Sign in
+            </Link>
+            <Link to={ROUTES.REGISTER}>Create a student account</Link>
+          </>
         )}
       </div>
       {isVisitor && blocked && <p className={styles.note}>{blocked}</p>}

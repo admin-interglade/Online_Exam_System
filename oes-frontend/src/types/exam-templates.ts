@@ -108,16 +108,21 @@ export interface TemplateValidation {
 }
 
 export interface TemplateVersionSummary {
+  /** Identifies this version; an exam follows a version through it. */
+  readonly versionId: string;
   readonly version: number;
   readonly status: TemplateVersionStatus;
   readonly publishedAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** Exams that follow this version. */
+  readonly examCount: number;
 }
 
 /** One version of a template. */
 export interface ExamTemplate {
   readonly id: string;
+  readonly versionId: string;
   readonly version: number;
   readonly status: TemplateVersionStatus;
   readonly latestVersion: number;
@@ -219,4 +224,21 @@ export interface ExamTemplatePage {
     readonly totalItems: number;
     readonly totalPages: number;
   };
+}
+
+/**
+ * A published, actual template version an exam may follow (GET `/usable-versions`): the picker's
+ * options for an exam of one category and level.
+ */
+export interface UsableTemplateVersion {
+  readonly versionId: string;
+  readonly templateId: string;
+  readonly version: number;
+  readonly name: string;
+  readonly durationMinutes: number;
+  readonly sectionCount: number;
+  readonly totalQuestions: number;
+  readonly publishedAt: string | null;
+  /** Exams that already follow this version. */
+  readonly examCount: number;
 }

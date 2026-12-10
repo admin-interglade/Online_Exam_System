@@ -13,6 +13,7 @@ const EXAM_COLUMNS = [
   'exams.duration_minutes',
   'exams.total_marks',
   'exams.pass_marks',
+  'exams.template_version_id',
   'exams.created_at',
   'exams.updated_at',
   'student_categories.name as category_name',
@@ -23,6 +24,11 @@ const EXAM_COLUMNS = [
   'student_categories.is_active as category_is_active',
   'practice_test_config.daily_limit as practice_daily_limit',
   'practice_test_config.limit_enabled as practice_limit_enabled',
+  'exam_template_versions.template_id as template_id',
+  'exam_template_versions.version_number as template_version_number',
+  'exam_template_versions.name as template_name',
+  'exam_template_versions.template_type as template_type',
+  'exam_template_versions.status as template_status',
 ] as const;
 
 /** Data access for exam configuration (R20-R22). Every query is scoped to one organization. */
@@ -39,6 +45,7 @@ export class AdminExamsRepository {
           .onRef('practice_test_config.category_id', '=', 'exams.category_id')
           .onRef('practice_test_config.organization_id', '=', 'exams.organization_id'),
       )
+      .leftJoin('exam_template_versions', 'exam_template_versions.id', 'exams.template_version_id')
       .select(EXAM_COLUMNS)
       .where('exams.organization_id', '=', organizationId)
       .where('exams.id', '=', id)
@@ -49,10 +56,20 @@ export class AdminExamsRepository {
   lockById(organizationId: string, id: string) {
     return this.db
       .selectFrom('exams')
-      .select(['id', 'status', 'updated_at'])
+      .select(['id', 'status', 'updated_at', 'template_version_id'])
       .where('organization_id', '=', organizationId)
       .where('id', '=', id)
       .forUpdate()
+      .executeTakeFirst();
+  }
+
+  /** A template version of the organization, or `undefined`. */
+  findTemplateVersion(organizationId: string, id: string) {
+    return this.db
+      .selectFrom('exam_template_versions')
+      .select(['id', 'category_id', 'exam_level_id', 'status', 'template_type'])
+      .where('organization_id', '=', organizationId)
+      .where('id', '=', id)
       .executeTakeFirst();
   }
 
@@ -102,6 +119,7 @@ export class AdminExamsRepository {
     duration_minutes: number;
     total_marks: number;
     pass_marks: number | null;
+    template_version_id: string | null;
     created_by: string;
     updated_by: string;
   }): Promise<string> {
@@ -126,6 +144,7 @@ export class AdminExamsRepository {
       duration_minutes?: number;
       total_marks?: number;
       pass_marks?: number | null;
+      template_version_id?: string | null;
       updated_by: string;
     },
   ): Promise<void> {

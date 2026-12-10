@@ -47,6 +47,8 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `student-categories:manage`         | Create and change student categories                                       | ✓         | ✓            |              |         |         |
 | `exams:read`                        | View exams and exam levels                                                 | ✓         | ✓            | ✓            | ✓       |         |
 | `exams:manage`                      | Create, schedule and publish exams and exam levels                         | ✓         | ✓            |              |         |         |
+| `exam-slots:assign`                 | Assign eligible students to exam slots (school admins: own school only)    | ✓         | ✓            | ✓            |         |         |
+| `exam-slots:select`                 | Choose an exam slot for oneself                                            |           |              |              | ✓       |         |
 | `questions:read`                    | View question banks                                                        | ✓         | ✓            |              |         |         |
 | `questions:manage`                  | Create and change questions                                                | ✓         | ✓            |              |         |         |
 | `attempts:take`                     | Start and submit exam attempts                                             |           |              |              | ✓       |         |

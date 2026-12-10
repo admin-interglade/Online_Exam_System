@@ -1,3 +1,5 @@
+import { createHash, randomBytes } from 'node:crypto';
+
 /** Pure rules of practice tests (no database, no HTTP). */
 
 /** The test shape when a category has no configuration of its own. */
@@ -125,4 +127,66 @@ export function isNumericCorrect(
 /** Percentage of correct answers over ALL questions of the test, two decimals. */
 export function scorePercentage(correct: number, total: number): number {
   return total <= 0 ? 0 : Math.round((correct / total) * 10_000) / 100;
+}
+
+/** SHA-256 hex of a secret or address: what is stored instead of the value itself. */
+export function sha256Hex(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+/** A new visitor secret: 256 random bits, URL-safe. Shown to the visitor once, never stored. */
+export function newVisitorToken(): string {
+  return randomBytes(32).toString('base64url');
+}
+
+/** The header a visitor sends with the secret of their attempt. */
+export const VISITOR_TOKEN_HEADER = 'x-practice-token';
+
+/** True for a string that can be a visitor secret (so junk never reaches the database). */
+export function isVisitorTokenShape(value: unknown): value is string {
+  return typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
+}
+
+/** Accuracy (percent) from which a rated topic is a strength, and below which it is a weakness. */
+export const TOPIC_STRONG_ACCURACY = 80;
+export const TOPIC_WEAK_ACCURACY = 60;
+
+export type TopicLevel = 'STRONG' | 'AVERAGE' | 'WEAK' | 'INSUFFICIENT_DATA';
+
+/** correct ÷ total as a percentage with 2 decimals; 0 when there are no questions. */
+export function accuracyPercentage(correct: number, total: number): number {
+  return total <= 0 ? 0 : Math.round((correct / total) * 10_000) / 100;
+}
+
+/**
+ * Rates a topic. With fewer than `minQuestions` questions included the topic is never called
+ * weak or strong: there is not enough data to say.
+ */
+export function topicLevel(
+  accuracy: number,
+  totalQuestions: number,
+  minQuestions: number,
+): TopicLevel {
+  if (totalQuestions < minQuestions) return 'INSUFFICIENT_DATA';
+  if (accuracy >= TOPIC_STRONG_ACCURACY) return 'STRONG';
+  if (accuracy < TOPIC_WEAK_ACCURACY) return 'WEAK';
+  return 'AVERAGE';
+}
+
+const LEVEL_ORDER: Readonly<Record<TopicLevel, number>> = {
+  WEAK: 0,
+  AVERAGE: 1,
+  STRONG: 2,
+  INSUFFICIENT_DATA: 3,
+};
+
+/** Rated topics first (weakest first), then the topics without enough data; names break ties. */
+export function compareTopics(
+  a: { level: TopicLevel; accuracyPercentage: number; topic: string },
+  b: { level: TopicLevel; accuracyPercentage: number; topic: string },
+): number {
+  if (a.level === 'INSUFFICIENT_DATA' || b.level === 'INSUFFICIENT_DATA') {
+    return LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level] || a.topic.localeCompare(b.topic);
+  }
+  return a.accuracyPercentage - b.accuracyPercentage || a.topic.localeCompare(b.topic);
 }

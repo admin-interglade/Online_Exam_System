@@ -1,6 +1,10 @@
 import type { AppConfig } from '../../config/index.js';
 
-import { DEFAULT_PRACTICE_DAILY_LIMIT } from './known-settings.js';
+import {
+  DEFAULT_PRACTICE_ANALYTICS_MIN_QUESTIONS,
+  DEFAULT_PRACTICE_DAILY_LIMIT,
+  DEFAULT_PRACTICE_VISITOR_DAILY_LIMIT,
+} from './known-settings.js';
 
 /**
  * The configuration catalog (ADR 0011): every setting the System Settings screen manages, with
@@ -56,6 +60,8 @@ const NOT_BUILT = (feature: string) => `Saved now; it takes effect when ${featur
 /** Setting keys read by other modules. */
 export const SETTING_KEYS = {
   dailyPracticeLimit: 'practice.daily-limit',
+  visitorPracticeLimit: 'practice.visitor-daily-limit',
+  analyticsMinQuestions: 'practice.analytics-min-questions',
   otpValiditySeconds: 'auth.otp-validity-seconds',
   lockoutMaxAttempts: 'auth.lockout.max-attempts',
   lockoutDurationMinutes: 'auth.lockout.duration-minutes',
@@ -120,6 +126,38 @@ export function settingCatalog(config: Pick<AppConfig, 'auth'>): readonly Settin
       defaultValue: DEFAULT_PRACTICE_DAILY_LIMIT,
       min: 1,
       max: 50,
+      unit: 'attempts per day',
+      sensitive: true,
+      restricted: false,
+      editable: true,
+      inEffect: true,
+    },
+    {
+      key: SETTING_KEYS.analyticsMinQuestions,
+      category: 'PRACTICE',
+      label: 'Minimum questions to rate a practice topic',
+      description:
+        "How many questions of one topic a student's practice history must include before the analytics call the topic strong or weak. Below it the topic shows as not enough data.",
+      dataType: 'NUMBER',
+      defaultValue: DEFAULT_PRACTICE_ANALYTICS_MIN_QUESTIONS,
+      min: 1,
+      max: 100,
+      unit: 'questions',
+      sensitive: false,
+      restricted: false,
+      editable: true,
+      inEffect: true,
+    },
+    {
+      key: SETTING_KEYS.visitorPracticeLimit,
+      category: 'PRACTICE',
+      label: 'Daily practice limit for visitors',
+      description:
+        'How many practice tests a visitor without an account may start per day from one network address. 0 means no limit (the default). A school or office sharing one address shares this allowance.',
+      dataType: 'NUMBER',
+      defaultValue: DEFAULT_PRACTICE_VISITOR_DAILY_LIMIT,
+      min: 0,
+      max: 200,
       unit: 'attempts per day',
       sensitive: true,
       restricted: false,

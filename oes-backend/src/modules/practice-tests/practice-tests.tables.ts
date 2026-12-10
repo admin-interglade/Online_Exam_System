@@ -1,4 +1,11 @@
-import type { Generated } from 'kysely';
+import type { ColumnType, Generated } from 'kysely';
+
+/** `numeric` comes back from pg as a string; null until finalized, optional on insert. */
+type NullableNumeric = ColumnType<
+  string | null,
+  string | number | null | undefined,
+  string | number | null
+>;
 
 /** `practice_test_config` (migration 202612070003): one optional row per category. */
 export interface PracticeTestConfigTable {
@@ -26,6 +33,9 @@ export interface PracticeAttemptQuestionsTable {
   selected_option_id: string | null;
   answer_text: string | null;
   is_correct: boolean | null;
+  /** The question's marks and the marks earned (migration 202612090004); null before finalizing. */
+  max_marks: NullableNumeric;
+  marks_awarded: NullableNumeric;
   answered_at: Date | null;
   time_taken_seconds: number | null;
 }

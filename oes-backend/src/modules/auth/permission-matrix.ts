@@ -85,6 +85,16 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     description: 'Create, schedule and publish exams and exam levels',
     roles: CENTRAL,
   },
+  {
+    code: 'exam-slots:assign',
+    description: 'Assign eligible students to exam slots (school admins: own school only)',
+    roles: [ORGANIZATION_ADMIN, PORTAL_ADMIN, SCHOOL_ADMIN],
+  },
+  {
+    code: 'exam-slots:select',
+    description: 'Choose an exam slot for oneself',
+    roles: [STUDENT],
+  },
   { code: 'questions:read', description: 'View question banks', roles: CENTRAL },
   { code: 'questions:manage', description: 'Create and change questions', roles: CENTRAL },
   { code: 'attempts:take', description: 'Start and submit exam attempts', roles: [STUDENT] },

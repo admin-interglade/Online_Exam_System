@@ -40,6 +40,8 @@ import {
   type TemplateValidationDto,
   templateValidationSchema,
   type UpdateTemplateBody,
+  type UsableVersionDto,
+  type UsableVersionsQuery,
 } from './exam-templates.schemas.js';
 import type { ExamTemplateSectionRow, NewExamTemplateSectionRow } from './exam-templates.tables.js';
 
@@ -171,6 +173,7 @@ function toDto(
   const stored = templateValidationSchema.safeParse(version.validation);
   return {
     id: template.id,
+    versionId: version.id,
     version: version.version_number,
     status: version.status,
     latestVersion: template.latest_version,
@@ -207,11 +210,13 @@ function toDto(
     createdAt: version.created_at.toISOString(),
     updatedAt: version.updated_at.toISOString(),
     versions: versions.map((row) => ({
+      versionId: row.id,
       version: row.version_number,
       status: row.status,
       publishedAt: row.published_at?.toISOString() ?? null,
       createdAt: row.created_at.toISOString(),
       updatedAt: row.updated_at.toISOString(),
+      examCount: Number(row.exam_count ?? 0),
     })),
     allowedActions: allowedActions(
       version.status,
@@ -233,6 +238,31 @@ export class ExamTemplatesService {
 
   private organizationOf(principal: Principal): string {
     return requireTenant(principal).organizationId;
+  }
+
+  /** Published, actual versions an exam of this category and level may follow. */
+  async usableVersions(
+    principal: Principal,
+    query: UsableVersionsQuery,
+  ): Promise<UsableVersionDto[]> {
+    const repository = new ExamTemplatesRepository(this.deps.db);
+    const rows = await repository.usableVersions(
+      this.organizationOf(principal),
+      query.categoryId,
+      query.examLevelId,
+    );
+    const stats = await repository.sectionStats(rows.map((row) => row.id));
+    return rows.map((row) => ({
+      versionId: row.id,
+      templateId: row.template_id,
+      version: row.version_number,
+      name: row.name,
+      durationMinutes: row.duration_minutes,
+      sectionCount: stats.get(row.id)?.sectionCount ?? 0,
+      totalQuestions: stats.get(row.id)?.totalQuestions ?? 0,
+      publishedAt: row.published_at?.toISOString() ?? null,
+      examCount: Number(row.exam_count ?? 0),
+    }));
   }
 
   async options(principal: Principal): Promise<TemplateOptionsDto> {

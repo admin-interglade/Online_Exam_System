@@ -41,6 +41,11 @@ export interface ExamRegistrationsTable {
   address_city: string | null;
   address_region: string | null;
   address_postal_code: string | null;
+  /** Slot booking (migration 202612090002, ADR 0021); written by the exam-scheduling module. */
+  slot_id: Generated<string | null>;
+  slot_assigned_at: Generated<Date | null>;
+  slot_assigned_by: Generated<string | null>;
+  slot_assigned_via: Generated<'ADMIN' | 'SCHOOL' | 'STUDENT' | null>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

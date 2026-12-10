@@ -7,6 +7,7 @@ import { queryClient } from '@/app/providers/app-services';
 import { AppProviders } from '@/app/providers/AppProviders';
 import { router } from '@/app/routes/router';
 import { ApiError } from '@/services/api/api-error';
+import { examTemplateService } from '@/services/exam-templates/exam-template-service';
 import { publicSiteService } from '@/services/public-site/public-site-service';
 import {
   examConfigurationService,
@@ -50,6 +51,9 @@ const EXAM: ExamEligibilityConfig = {
   maxAge: 12,
   practiceDailyLimit: null,
   practiceLimitEnabled: false,
+  categoryId: 'CAT-1',
+  examLevelId: 'LEVEL-1',
+  templateVersion: null,
 };
 
 const AGES_ONLY: FieldSupport = {
@@ -233,6 +237,9 @@ describe('daily practice limit (category override)', () => {
     expect(parseExamConfiguration({ data: { id: 'EXAM-1' } })).toMatchObject({
       practiceDailyLimit: null,
       practiceLimitEnabled: false,
+      categoryId: null,
+      examLevelId: null,
+      templateVersion: null,
     });
   });
 });
@@ -251,6 +258,9 @@ describe('exam configuration parser', () => {
       maxAge: 12,
       practiceDailyLimit: null,
       practiceLimitEnabled: false,
+      categoryId: null,
+      examLevelId: null,
+      templateVersion: null,
     });
   });
 
@@ -263,7 +273,49 @@ describe('exam configuration parser', () => {
       maxAge: null,
       practiceDailyLimit: null,
       practiceLimitEnabled: false,
+      categoryId: null,
+      examLevelId: null,
+      templateVersion: null,
     });
+  });
+
+  it('reads the template version an exam follows and its category and level', () => {
+    expect(
+      parseExamConfiguration({
+        data: {
+          id: 'EXAM-1',
+          categoryId: 'CAT-1',
+          examLevelId: 'LEVEL-1',
+          templateVersion: {
+            versionId: 'ver-2',
+            templateId: 'tpl-1',
+            version: 2,
+            name: 'Junior Level 1',
+            templateType: 'ACTUAL',
+            status: 'PUBLISHED',
+          },
+        },
+      }),
+    ).toMatchObject({
+      categoryId: 'CAT-1',
+      examLevelId: 'LEVEL-1',
+      templateVersion: {
+        versionId: 'ver-2',
+        templateId: 'tpl-1',
+        version: 2,
+        name: 'Junior Level 1',
+        templateType: 'ACTUAL',
+        status: 'PUBLISHED',
+      },
+    });
+  });
+
+  it('treats an incomplete template version as none instead of guessing', () => {
+    const exam = parseExamConfiguration({
+      id: 'EXAM-1',
+      templateVersion: { versionId: 'ver-2', name: 'Junior Level 1', version: 2 },
+    });
+    expect(exam.templateVersion).toBeNull();
   });
 
   it('rejects a response without an exam id', () => {
@@ -445,5 +497,138 @@ describe('Student categories page', () => {
     expect(await screen.findByText('Level 1 Junior')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit age range' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Create category' })).not.toBeInTheDocument();
+  });
+
+  describe('exam template version', () => {
+    const VERSIONS = [
+      {
+        versionId: 'ver-1',
+        templateId: 'tpl-1',
+        version: 1,
+        name: 'Junior Level 1',
+        durationMinutes: 60,
+        sectionCount: 7,
+        totalQuestions: 35,
+        publishedAt: '2026-12-01T10:10:00.000Z',
+        examCount: 3,
+      },
+    ];
+
+    async function openExam() {
+      const user = userEvent.setup();
+      await renderAt('/app/student-categories?exam=EXAM-1');
+      expect(await screen.findByText('Level 1 Junior')).toBeInTheDocument();
+      return user;
+    }
+
+    it('shows the followed version and the exam it belongs to', async () => {
+      vi.spyOn(examConfigurationService, 'fetchExam').mockResolvedValue({
+        ...EXAM,
+        templateVersion: {
+          versionId: 'ver-1',
+          templateId: 'tpl-1',
+          version: 1,
+          name: 'Junior Level 1',
+          templateType: 'ACTUAL',
+          status: 'PUBLISHED',
+        },
+      });
+      await openExam();
+      expect(screen.getByText('Junior Level 1 · Version 1 (Published)')).toBeInTheDocument();
+    });
+
+    it('links a draft exam to a published version and shows what the server stored', async () => {
+      const linked = {
+        ...EXAM,
+        templateVersion: {
+          versionId: 'ver-1',
+          templateId: 'tpl-1',
+          version: 1,
+          name: 'Junior Level 1',
+          templateType: 'ACTUAL' as const,
+          status: 'PUBLISHED',
+        },
+      };
+      vi.spyOn(examConfigurationService, 'fetchExam')
+        .mockResolvedValueOnce(EXAM)
+        .mockResolvedValue(linked);
+      const usable = vi
+        .spyOn(examTemplateService, 'fetchUsableVersions')
+        .mockResolvedValue(VERSIONS);
+      const update = vi.spyOn(examConfigurationService, 'updateExam').mockResolvedValue();
+      const user = await openExam();
+
+      expect(screen.getByText('None')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Choose exam template' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Exam template' });
+      // The options come from the backend, for the exam's own category and level.
+      await waitFor(() => {
+        expect(usable).toHaveBeenCalledWith('CAT-1', 'LEVEL-1', expect.anything());
+      });
+      expect(within(dialog).getByRole('button', { name: 'Save template' })).toBeDisabled();
+
+      await user.click(within(dialog).getByRole('combobox', { name: /Template version/ }));
+      await user.click(await screen.findByRole('option', { name: /Junior Level 1 · Version 1/ }));
+      expect(within(dialog).getByText('35')).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Save template' }));
+
+      await waitFor(() => {
+        expect(update).toHaveBeenCalledWith('EXAM-1', { templateVersionId: 'ver-1' });
+      });
+      expect(update).toHaveBeenCalledTimes(1);
+      expect(await screen.findByText('Junior Level 1 · Version 1 (Published)')).toBeInTheDocument();
+      expect(
+        screen.getByText(/The server confirmed the exam's template version/),
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the choice and shows the backend reason when it refuses the version', async () => {
+      vi.spyOn(examConfigurationService, 'fetchExam').mockResolvedValue(EXAM);
+      vi.spyOn(examTemplateService, 'fetchUsableVersions').mockResolvedValue(VERSIONS);
+      vi.spyOn(examConfigurationService, 'updateExam').mockRejectedValue(
+        new ApiError('validation', {
+          status: 400,
+          fieldErrors: [
+            {
+              field: 'templateVersionId',
+              issue: "The template's category and level must match the exam's.",
+            },
+          ],
+        }),
+      );
+      const user = await openExam();
+      await user.click(screen.getByRole('button', { name: 'Choose exam template' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Exam template' });
+      await user.click(within(dialog).getByRole('combobox', { name: /Template version/ }));
+      await user.click(await screen.findByRole('option', { name: /Junior Level 1 · Version 1/ }));
+      await user.click(within(dialog).getByRole('button', { name: 'Save template' }));
+
+      expect(
+        await within(dialog).findByText("The template's category and level must match the exam's."),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByText('Not saved')).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Save template' })).toBeEnabled();
+    });
+
+    it('locks the template once the exam is no longer a draft', async () => {
+      vi.spyOn(examConfigurationService, 'fetchExam').mockResolvedValue({
+        ...EXAM,
+        publicationStatus: 'PUBLISHED',
+      });
+      await openExam();
+      expect(screen.queryByRole('button', { name: 'Choose exam template' })).toBeNull();
+      expect(screen.getByText(/template version is locked/)).toBeInTheDocument();
+    });
+
+    it('says so when no published template fits the exam', async () => {
+      vi.spyOn(examConfigurationService, 'fetchExam').mockResolvedValue(EXAM);
+      vi.spyOn(examTemplateService, 'fetchUsableVersions').mockResolvedValue([]);
+      const user = await openExam();
+      await user.click(screen.getByRole('button', { name: 'Choose exam template' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Exam template' });
+      expect(
+        await within(dialog).findByText(/No published actual template exists/),
+      ).toBeInTheDocument();
+    });
   });
 });

@@ -102,3 +102,20 @@ The business rules still to confirm are listed in `oes-backend/docs/exam-templat
 
 Creating an exam from a template, showing which exams use a version, unpublish, archive, delete
 and a comparison between versions. None has a backend operation.
+
+## Exams that follow a template version (added 2026-12-09)
+
+- `GET /admin/exam-templates/usable-versions?categoryId&examLevelId` lists the **published,
+  actual** versions an exam of that category and level may follow: `versionId`, `templateId`,
+  `version`, `name`, `durationMinutes`, `sectionCount`, `totalQuestions`, `publishedAt`,
+  `examCount`. It feeds the "Choose exam template" dialog on the Student categories screen.
+- A template response carries `versionId`; every entry of `versions[]` carries `versionId` and
+  `examCount` (exams following that version, shown as "Exams using it" in the version history).
+- R20 returns `categoryId`, `examLevelId` and `templateVersion` (`versionId`, `templateId`,
+  `version`, `name`, `templateType`, `status`, or `null`). R22 accepts `templateVersionId` (a
+  version id, or `null` to clear). The screen sends only that field when only the template
+  changed, and shows the exam as the server re-read it.
+- Only a DRAFT exam can change its template; the screen hides the action otherwise and the
+  backend answers 409 if it is attempted. A refused choice (400 on `templateVersionId`) keeps the
+  selection and shows the backend's reason.
+- An incomplete `templateVersion` in R20 is shown as "None", never guessed.

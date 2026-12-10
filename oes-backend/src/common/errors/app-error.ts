@@ -89,6 +89,21 @@ export const ERROR_CODES = {
   REFUND_EXCEEDS_BALANCE: 'REFUND_EXCEEDS_BALANCE',
   PAYMENT_NOT_REFUNDABLE: 'PAYMENT_NOT_REFUNDABLE',
   RECONCILIATION_IN_PROGRESS: 'RECONCILIATION_IN_PROGRESS',
+  // Exam scheduling (ADR 0021)
+  SLOT_FULL: 'SLOT_FULL',
+  ALREADY_ASSIGNED: 'ALREADY_ASSIGNED',
+  SLOT_UNAVAILABLE: 'SLOT_UNAVAILABLE',
+  REGISTRATION_CLOSED: 'REGISTRATION_CLOSED',
+  EVENT_CANCELLED: 'EVENT_CANCELLED',
+  EVENT_NOT_OPEN: 'EVENT_NOT_OPEN',
+  EVENT_LOCKED: 'EVENT_LOCKED',
+  ALLOCATION_MODE_MISMATCH: 'ALLOCATION_MODE_MISMATCH',
+  ASSIGNMENT_REJECTED: 'ASSIGNMENT_REJECTED',
+  NOT_ELIGIBLE: 'NOT_ELIGIBLE',
+  EVENT_NOT_SCHEDULABLE: 'EVENT_NOT_SCHEDULABLE',
+  SLOT_HAS_ASSIGNMENTS: 'SLOT_HAS_ASSIGNMENTS',
+  SLOT_CAPACITY_BELOW_ASSIGNED: 'SLOT_CAPACITY_BELOW_ASSIGNED',
+  RESCHEDULE_CONFLICTS_WITH_SLOTS: 'RESCHEDULE_CONFLICTS_WITH_SLOTS',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -165,6 +180,20 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   REFUND_EXCEEDS_BALANCE: 409,
   PAYMENT_NOT_REFUNDABLE: 409,
   RECONCILIATION_IN_PROGRESS: 409,
+  SLOT_FULL: 409,
+  ALREADY_ASSIGNED: 409,
+  SLOT_UNAVAILABLE: 409,
+  REGISTRATION_CLOSED: 409,
+  EVENT_CANCELLED: 409,
+  EVENT_NOT_OPEN: 409,
+  EVENT_LOCKED: 409,
+  ALLOCATION_MODE_MISMATCH: 409,
+  ASSIGNMENT_REJECTED: 422,
+  NOT_ELIGIBLE: 403,
+  EVENT_NOT_SCHEDULABLE: 422,
+  SLOT_HAS_ASSIGNMENTS: 409,
+  SLOT_CAPACITY_BELOW_ASSIGNED: 409,
+  RESCHEDULE_CONFLICTS_WITH_SLOTS: 409,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -256,6 +285,21 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   REFUND_EXCEEDS_BALANCE: 'The refund amount is more than the refundable balance of this payment.',
   PAYMENT_NOT_REFUNDABLE: 'This payment cannot be refunded in its current state.',
   RECONCILIATION_IN_PROGRESS: 'A reconciliation is already running for your organization.',
+  SLOT_FULL: 'This slot is full.',
+  ALREADY_ASSIGNED: 'This student is already assigned to this slot.',
+  SLOT_UNAVAILABLE: 'This slot is not available.',
+  REGISTRATION_CLOSED: 'Registration for this exam has closed.',
+  EVENT_CANCELLED: 'This exam event has been cancelled.',
+  EVENT_NOT_OPEN: 'Registration for this exam event is not open.',
+  EVENT_LOCKED: 'This exam event can no longer be changed this way.',
+  ALLOCATION_MODE_MISMATCH: 'This exam event does not allow slots to be allocated this way.',
+  ASSIGNMENT_REJECTED: 'Some students cannot be assigned. Nothing was saved.',
+  NOT_ELIGIBLE: 'You are not eligible for this exam event.',
+  EVENT_NOT_SCHEDULABLE: 'This exam event cannot be scheduled until its problems are fixed.',
+  SLOT_HAS_ASSIGNMENTS: 'Students are assigned to this slot. Move them first.',
+  SLOT_CAPACITY_BELOW_ASSIGNED:
+    'The capacity cannot be lower than the number of students already assigned.',
+  RESCHEDULE_CONFLICTS_WITH_SLOTS: 'The new schedule does not fit the existing slots.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

@@ -33,6 +33,22 @@ export function useExamTemplateOptions(enabled = true) {
   });
 }
 
+/** Published versions an exam of this category and level may follow. Idle until both are known. */
+export function useUsableTemplateVersions(
+  categoryId: string | null,
+  examLevelId: string | null,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: EXAM_TEMPLATE_QUERY_KEYS.usable(categoryId ?? '', examLevelId ?? ''),
+    queryFn: ({ signal }) =>
+      examTemplateService.fetchUsableVersions(categoryId ?? '', examLevelId ?? '', signal),
+    enabled: enabled && categoryId !== null && examLevelId !== null,
+    retry: retryServerErrors,
+    meta: OWN_ERROR_UI,
+  });
+}
+
 export function useExamTemplates(query: ExamTemplateListQuery, enabled = true) {
   return useQuery({
     queryKey: EXAM_TEMPLATE_QUERY_KEYS.list(query),

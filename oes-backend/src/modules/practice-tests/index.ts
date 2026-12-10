@@ -1,6 +1,10 @@
 import type { AppModule } from '../module.types.js';
 
-import { practiceAttemptsController, practiceInfoController } from './practice-tests.controller.js';
+import {
+  practiceAttemptsController,
+  practiceInfoController,
+  studentResultsController,
+} from './practice-tests.controller.js';
 
 /** Practice test configuration: `/api/v1/practice` (public, with a student's allowance). */
 export const practiceInfoModule: AppModule = {
@@ -14,6 +18,13 @@ export const practiceAttemptsModule: AppModule = {
   name: 'practice-attempts',
   prefix: '/attempts',
   routes: practiceAttemptsController,
+};
+
+/** A student's previous practice results: `/api/v1/student/results`. */
+export const studentResultsModule: AppModule = {
+  name: 'student-results',
+  prefix: '/student/results',
+  routes: studentResultsController,
 };
 
 export { PracticeTestsRepository } from './practice-tests.repository.js';

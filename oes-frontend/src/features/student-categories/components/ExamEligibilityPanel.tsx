@@ -1,6 +1,6 @@
 import { type SyntheticEvent, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { Pencil } from 'lucide-react';
+import { FileText, Pencil } from 'lucide-react';
 
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
@@ -20,6 +20,7 @@ import {
 } from '../category-model';
 import { DetailsList } from './DetailsList';
 import { ExamEligibilityDialog } from './ExamEligibilityDialog';
+import { ExamTemplateDialog } from './ExamTemplateDialog';
 
 import styles from '../StudentCategories.module.css';
 
@@ -36,6 +37,8 @@ export function ExamEligibilityPanel() {
   const [idText, setIdText] = useState(examId ?? '');
   const [idError, setIdError] = useState<string | undefined>();
   const [editing, setEditing] = useState(false);
+  const [choosingTemplate, setChoosingTemplate] = useState(false);
+  const [templateSaved, setTemplateSaved] = useState(false);
   const [saved, setSaved] = useState(false);
 
   const open = (event: SyntheticEvent<HTMLFormElement>) => {
@@ -126,10 +129,28 @@ export function ExamEligibilityPanel() {
                   label: 'Daily practice limit (whole category)',
                   value: practiceLimitText(exam.data),
                 },
+                {
+                  label: 'Exam template',
+                  value: exam.data.templateVersion
+                    ? `${exam.data.templateVersion.name} · Version ${String(exam.data.templateVersion.version)} (${exam.data.templateVersion.status === 'PUBLISHED' ? 'Published' : exam.data.templateVersion.status})`
+                    : 'None',
+                },
               ]}
             />
+            {templateSaved && (
+              <Alert
+                status="success"
+                title="Template saved"
+                onDismiss={() => {
+                  setTemplateSaved(false);
+                }}
+              >
+                The server confirmed the exam's template version. The values above are what it
+                stored.
+              </Alert>
+            )}
             {can(EXAM_CONFIG_MANAGE) ? (
-              <div>
+              <div className={styles.pair}>
                 <Button
                   leadingIcon={<Pencil aria-hidden="true" />}
                   onClick={() => {
@@ -138,6 +159,21 @@ export function ExamEligibilityPanel() {
                 >
                   Edit age range
                 </Button>
+                {exam.data.publicationStatus === 'DRAFT' ? (
+                  <Button
+                    variant="secondary"
+                    leadingIcon={<FileText aria-hidden="true" />}
+                    onClick={() => {
+                      setChoosingTemplate(true);
+                    }}
+                  >
+                    Choose exam template
+                  </Button>
+                ) : (
+                  <p className={styles.note}>
+                    The template version is locked: only a draft exam can change it.
+                  </p>
+                )}
               </div>
             ) : (
               <p className={styles.note}>You have view-only access to exam configuration.</p>
@@ -145,6 +181,19 @@ export function ExamEligibilityPanel() {
           </>
         )}
       </div>
+
+      {choosingTemplate && exam.data && (
+        <ExamTemplateDialog
+          exam={exam.data}
+          onClose={() => {
+            setChoosingTemplate(false);
+          }}
+          onSaved={() => {
+            setChoosingTemplate(false);
+            setTemplateSaved(true);
+          }}
+        />
+      )}
 
       {editing && exam.data && (
         <ExamEligibilityDialog

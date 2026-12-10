@@ -117,7 +117,14 @@ export function registerSecurity(app: Express, config: AppConfig): void {
       },
       credentials: true,
       methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE'],
-      allowedHeaders: ['Content-Type', 'Accept', 'X-Request-Id', 'Idempotency-Key'],
+      allowedHeaders: [
+        'Content-Type',
+        'Accept',
+        'X-Request-Id',
+        'Idempotency-Key',
+        // A visitor's practice attempt secret (practice-tests module).
+        'X-Practice-Token',
+      ],
       exposedHeaders: ['X-Request-Id', 'Retry-After'],
       maxAge: 600,
     }),

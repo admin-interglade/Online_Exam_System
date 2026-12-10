@@ -7,16 +7,17 @@ Decision record: [ADR 0020](adr/0020-exam-templates.md). Frontend contract:
 the caller's organization (another organization's template is a 404). Standard `{ data }` /
 `{ error }` envelopes. R20–R22 (`/admin/exams`) are unchanged and unrelated to this lifecycle.
 
-| Method | Path            | Purpose                                                                      |
-| ------ | --------------- | ---------------------------------------------------------------------------- |
-| GET    | `/options`      | Active categories and levels, accepted values, topics, defaults, limits      |
-| GET    | `/`             | List: `?page&pageSize&sort&q&categoryId&examLevelId&templateType&status`     |
-| POST   | `/`             | Create a template as DRAFT version 1. 201                                    |
-| GET    | `/:id`          | The latest version, or `?version=n`                                          |
-| PUT    | `/:id`          | Save the DRAFT version (whole configuration + `expectedUpdatedAt`)           |
-| POST   | `/:id/validate` | Check the draft against the question bank; the result is stored and returned |
-| POST   | `/:id/publish`  | Re-check and publish the draft                                               |
-| POST   | `/:id/versions` | Start the next version as a DRAFT copy of the latest published one. 201      |
+| Method | Path               | Purpose                                                                      |
+| ------ | ------------------ | ---------------------------------------------------------------------------- |
+| GET    | `/options`         | Active categories and levels, accepted values, topics, defaults, limits      |
+| GET    | `/usable-versions` | Published ACTUAL versions of `?categoryId&examLevelId` an exam may follow    |
+| GET    | `/`                | List: `?page&pageSize&sort&q&categoryId&examLevelId&templateType&status`     |
+| POST   | `/`                | Create a template as DRAFT version 1. 201                                    |
+| GET    | `/:id`             | The latest version, or `?version=n`                                          |
+| PUT    | `/:id`             | Save the DRAFT version (whole configuration + `expectedUpdatedAt`)           |
+| POST   | `/:id/validate`    | Check the draft against the question bank; the result is stored and returned |
+| POST   | `/:id/publish`     | Re-check and publish the draft                                               |
+| POST   | `/:id/versions`    | Start the next version as a DRAFT copy of the latest published one. 201      |
 
 `sort`: `name`, `createdAt`, `updatedAt` (default `-updatedAt`). `status` and the other list
 filters apply to the template's latest version.
@@ -60,7 +61,7 @@ Values: `templateType` `PRACTICE | ACTUAL`; `navigationMode` `FREE | LOCKED_SEQU
 The configuration above, plus: `id`, `version`, `status`, `latestVersion`, `publishedVersion`,
 `category` / `level` (`id`, `name`, `active`, level `sequence`), section `id` and `position`,
 `totalQuestions`, `totalMarks`, `validation`, `publishedAt`, `createdAt`, `updatedAt`,
-`versions[]` (`version`, `status`, `publishedAt`, `createdAt`, `updatedAt`, newest first) and
+`versionId` (this version's id; an exam follows a version through it), `versions[]` (`versionId`, `version`, `status`, `examCount`, `publishedAt`, `createdAt`, `updatedAt`, newest first) and
 `allowedActions` (`edit`, `validate`, `publish`, `createVersion`).
 
 `validation` is `null` until the draft is validated, and again after every save:
@@ -167,8 +168,27 @@ new template, not a restriction.
 `trg_exam_template_versions_locked` and `trg_exam_template_sections_locked` keep a published
 version unchanged.
 
+## Exams that follow a version (R20-R22)
+
+`POST /admin/exams` accepts an optional `templateVersionId`; `PUT /admin/exams/:id` accepts
+`templateVersionId` (a version, or `null` to clear). `GET /admin/exams/:id` returns
+`templateVersion` (`versionId`, `templateId`, `version`, `name`, `templateType`, `status`) or
+`null`. Migration `202612090001` adds `exams.template_version_id`.
+
+- Only a **PUBLISHED**, **ACTUAL** version of the exam's own category and level can be used (400,
+  `details[].field = templateVersionId`). Changing an exam's category or level while it follows a
+  version re-checks the match.
+- Only a **DRAFT** exam may link, change or clear its version (409 otherwise). A trigger
+  (`trg_exams_template_link_locked`) enforces it for any caller, so a scheduled, published,
+  closed or archived exam keeps the exact version it was configured with, even after a newer
+  version is published.
+- A version that exams follow cannot be deleted (foreign key RESTRICT). `versions[].examCount`
+  and `/usable-versions` show how many exams follow each version.
+- R21/R22 stay otherwise unchanged: the exam's own duration and marks are not copied from the
+  template.
+
 ## Not built
 
-Creating an exam from a template and recording the version an exam uses; applying navigation,
+Applying navigation,
 timing, negative marking, passing and progression rules during an exam; unpublish, archive and
 delete; a diff between versions.

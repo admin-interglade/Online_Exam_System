@@ -6,6 +6,7 @@ import {
   EXAM_PUBLICATION_STATUSES,
   type ExamEligibilityConfig,
   type ExamPublicationStatus,
+  type ExamTemplateLink,
   type ExamUpdateInput,
 } from '@/types/student-categories';
 
@@ -61,6 +62,9 @@ export function parseExamConfiguration(payload: unknown): ExamEligibilityConfig 
     maxAge: optionalAge(exam.maxAge),
     practiceDailyLimit: optionalLimit(exam.practiceDailyLimit),
     practiceLimitEnabled: exam.practiceLimitEnabled === true,
+    categoryId: optionalText(exam.categoryId),
+    examLevelId: optionalText(exam.examLevelId),
+    templateVersion: templateLink(exam.templateVersion),
   };
 }
 
@@ -80,6 +84,31 @@ function createBody(input: CreateExamInput): CreateExamInput {
   };
 }
 
+/** The followed template version; anything incomplete counts as "none", never a guess. */
+function templateLink(value: unknown): ExamTemplateLink | null {
+  if (!isRecord(value)) return null;
+  const versionId = optionalText(value.versionId);
+  const templateId = optionalText(value.templateId);
+  const name = optionalText(value.name);
+  const status = optionalText(value.status);
+  const type =
+    value.templateType === 'PRACTICE' || value.templateType === 'ACTUAL'
+      ? value.templateType
+      : null;
+  if (
+    versionId === null ||
+    templateId === null ||
+    name === null ||
+    status === null ||
+    type === null ||
+    typeof value.version !== 'number' ||
+    !Number.isInteger(value.version)
+  ) {
+    return null;
+  }
+  return { versionId, templateId, version: value.version, name, templateType: type, status };
+}
+
 function updateBody(input: ExamUpdateInput): ExamUpdateInput {
   return {
     ...(input.minAge !== undefined ? { minAge: input.minAge } : {}),
@@ -89,6 +118,9 @@ function updateBody(input: ExamUpdateInput): ExamUpdateInput {
       : {}),
     ...(input.practiceLimitEnabled !== undefined
       ? { practiceLimitEnabled: input.practiceLimitEnabled }
+      : {}),
+    ...(input.templateVersionId !== undefined
+      ? { templateVersionId: input.templateVersionId }
       : {}),
   };
 }

@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 import type { AppDependencies } from '../../app.js';
 import { ROLES } from '../../common/constants/roles.js';
 import type { ApiRouter } from '../../common/http/api-router.js';
@@ -22,6 +24,8 @@ import {
   templateSummarySchema,
   templateVersionQuerySchema,
   updateTemplateBodySchema,
+  usableVersionSchema,
+  usableVersionsQuerySchema,
 } from './exam-templates.schemas.js';
 import { ExamTemplatesService } from './exam-templates.service.js';
 
@@ -59,6 +63,26 @@ export function examTemplatesController(api: ApiRouter, deps: AppDependencies): 
       },
     },
     async (request) => ok(await templates.options(await authenticate(request))),
+  );
+
+  api.get(
+    '/usable-versions',
+    {
+      preHandler: canRead,
+      schema: {
+        tags,
+        security,
+        summary:
+          'Published actual template versions of one category and level that an exam may follow',
+        query: usableVersionsQuerySchema,
+        response: {
+          200: dataResponseSchema(z.array(usableVersionSchema)),
+          ...standardErrorResponses,
+        },
+      },
+    },
+    async (request) =>
+      ok(await templates.usableVersions(await authenticate(request), request.query)),
   );
 
   api.get(

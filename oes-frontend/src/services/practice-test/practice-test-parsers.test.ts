@@ -168,16 +168,23 @@ describe('attempts', () => {
 describe('result and review', () => {
   const RESULT = {
     attemptId: 'att-1',
+    categoryName: 'Junior',
+    status: 'COMPLETED',
     totalQuestions: 30,
     answeredCount: 25,
     skippedCount: 3,
-    unansweredCount: 2,
+    unansweredCount: 5,
     correctCount: 20,
     incorrectCount: 5,
+    score: 20,
+    totalMarks: 30,
     scorePercentage: 66.67,
     timeTakenSeconds: 300,
+    durationSeconds: 450,
     completedAt: '2026-10-29T10:05:00Z',
+    submittedAt: '2026-10-29T10:05:00Z',
     autoSubmitted: false,
+    sectionPerformance: [],
   };
 
   it('reads the scorecard, allowing a fractional percentage', () => {
@@ -185,33 +192,194 @@ describe('result and review', () => {
     expect(() => parseResult({ data: { ...RESULT, scorePercentage: 120 } })).toThrow(ApiError);
   });
 
-  it('reads the review with correct answers and explanations', () => {
+  it('reads the marks, duration and counts exactly as the backend sent them', () => {
+    const result = parseResult({ data: { ...RESULT, score: 19.5, totalMarks: 30.25 } });
+    expect(result).toMatchObject({
+      categoryName: 'Junior',
+      score: 19.5,
+      totalMarks: 30.25,
+      durationSeconds: 450,
+      submittedAt: '2026-10-29T10:05:00Z',
+      sectionPerformance: [],
+    });
+    // Unanswered is every question not answered; skipped is a subset of it, never added to it.
+    expect(result.unansweredCount).toBe(5);
+    expect(result.skippedCount).toBe(3);
+    expect(result.correctCount + result.incorrectCount + result.unansweredCount).toBe(
+      result.totalQuestions,
+    );
+  });
+
+  it('treats a missing section list as none and reads sections when present', () => {
+    const { sectionPerformance: _omitted, ...withoutSections } = RESULT;
+    expect(parseResult({ data: withoutSections }).sectionPerformance).toEqual([]);
+    const sections = parseResult({
+      data: {
+        ...RESULT,
+        sectionPerformance: [
+          {
+            sectionId: 'sec-1',
+            sectionName: 'Mathematics',
+            totalQuestions: 15,
+            correctCount: 12,
+            incorrectCount: 2,
+            unansweredCount: 1,
+            totalMarks: 15,
+            score: 12,
+            percentage: 80,
+          },
+        ],
+      },
+    }).sectionPerformance;
+    expect(sections).toEqual([
+      {
+        sectionId: 'sec-1',
+        sectionName: 'Mathematics',
+        totalQuestions: 15,
+        correctCount: 12,
+        incorrectCount: 2,
+        unansweredCount: 1,
+        totalMarks: 15,
+        score: 12,
+        percentage: 80,
+      },
+    ]);
+  });
+
+  it('refuses a scorecard without its marks or with impossible values', () => {
+    const { score: _score, ...noScore } = RESULT;
+    expect(() => parseResult({ data: noScore })).toThrow(ApiError);
+    expect(() => parseResult({ data: { ...RESULT, totalMarks: -1 } })).toThrow(ApiError);
+    expect(() => parseResult({ data: { ...RESULT, durationSeconds: 'x' } })).toThrow(ApiError);
+    expect(() => parseResult({ data: { ...RESULT, sectionPerformance: [{}] } })).toThrow(ApiError);
+  });
+
+  const REVIEW_ITEM = {
+    order: 1,
+    questionNumber: 1,
+    questionId: 'q1',
+    type: 'SINGLE_CHOICE',
+    text: '2 + 2?',
+    options: [
+      { optionId: 'a', text: '3', isCorrect: false },
+      { optionId: 'b', text: '4', isCorrect: true },
+    ],
+    selectedOptionId: 'a',
+    answerText: null,
+    selectedAnswer: '3',
+    correctOptionId: 'b',
+    correctAnswer: null,
+    outcome: 'INCORRECT',
+    isAnswered: true,
+    isCorrect: false,
+    marksAwarded: 0,
+    maxMarks: 1,
+    explanation: 'Two and two make four.',
+    studyMaterials: [],
+  };
+  const REVIEW = {
+    attemptId: 'att-1',
+    status: 'COMPLETED',
+    categoryName: 'Junior',
+    submittedAt: '2026-10-29T10:05:00Z',
+    totalQuestions: 1,
+    score: 0,
+    totalMarks: 1,
+    scorePercentage: 0,
+    items: [REVIEW_ITEM],
+    studyMaterials: [
+      {
+        id: 'm1',
+        title: 'Basic Addition',
+        description: 'Practise adding.',
+        materialType: 'LINK',
+        url: 'https://example.org/addition',
+      },
+    ],
+  };
+
+  it('reads the review with correct answers, marks and explanations', () => {
+    const review = parseReview({ data: REVIEW });
+    expect(review).toMatchObject({
+      categoryName: 'Junior',
+      submittedAt: '2026-10-29T10:05:00Z',
+      score: 0,
+      totalMarks: 1,
+      totalQuestions: 1,
+    });
+    expect(review.items[0]).toMatchObject({
+      questionNumber: 1,
+      outcome: 'INCORRECT',
+      isAnswered: true,
+      isCorrect: false,
+      marksAwarded: 0,
+      maxMarks: 1,
+      selectedAnswer: '3',
+      correctOptionId: 'b',
+      explanation: 'Two and two make four.',
+    });
+    expect(review.items[0]?.options[1]?.isCorrect).toBe(true);
+    expect(review.studyMaterials).toEqual([
+      {
+        id: 'm1',
+        title: 'Basic Addition',
+        description: 'Practise adding.',
+        materialType: 'LINK',
+        url: 'https://example.org/addition',
+      },
+    ]);
+  });
+
+  it('reads an unanswered question with no selection and no explanation', () => {
+    const { explanation: _explanation, ...withoutExplanation } = REVIEW_ITEM;
     const review = parseReview({
       data: {
-        attemptId: 'att-1',
+        ...REVIEW,
         items: [
           {
-            order: 1,
-            questionId: 'q1',
-            type: 'SINGLE_CHOICE',
-            text: '2 + 2?',
-            options: [
-              { optionId: 'a', text: '3', isCorrect: false },
-              { optionId: 'b', text: '4', isCorrect: true },
-            ],
-            selectedOptionId: 'a',
-            answerText: null,
-            correctAnswer: null,
-            outcome: 'INCORRECT',
-            explanation: 'Two and two make four.',
+            ...withoutExplanation,
+            outcome: 'SKIPPED',
+            isAnswered: false,
+            isCorrect: null,
+            selectedOptionId: null,
+            selectedAnswer: null,
           },
         ],
       },
     });
     expect(review.items[0]).toMatchObject({
-      outcome: 'INCORRECT',
-      explanation: 'Two and two make four.',
+      outcome: 'SKIPPED',
+      isAnswered: false,
+      isCorrect: null,
+      selectedAnswer: null,
+      explanation: null,
     });
-    expect(review.items[0]?.options[1]?.isCorrect).toBe(true);
+  });
+
+  it('never fails the review because of study materials', () => {
+    const { studyMaterials: _materials, ...withoutMaterials } = REVIEW;
+    expect(parseReview({ data: withoutMaterials }).studyMaterials).toEqual([]);
+    expect(parseReview({ data: { ...REVIEW, studyMaterials: 'nope' } }).studyMaterials).toEqual([]);
+    const broken = parseReview({
+      data: {
+        ...REVIEW,
+        items: [
+          {
+            ...REVIEW_ITEM,
+            studyMaterials: [{ id: 'x' }, 7, { id: 'm2', title: 'Ok', url: 'https://a.b' }],
+          },
+        ],
+        studyMaterials: [{ title: 'No id', url: 'https://a.b' }, REVIEW.studyMaterials[0]],
+      },
+    });
+    expect(broken.studyMaterials.map((item) => item.id)).toEqual(['m1']);
+    expect(broken.items[0]?.studyMaterials.map((item) => item.id)).toEqual(['m2']);
+  });
+
+  it('refuses a review item without its marks or question number', () => {
+    const { marksAwarded: _marks, ...noMarks } = REVIEW_ITEM;
+    expect(() => parseReview({ data: { ...REVIEW, items: [noMarks] } })).toThrow(ApiError);
+    const { questionNumber: _number, ...noNumber } = REVIEW_ITEM;
+    expect(() => parseReview({ data: { ...REVIEW, items: [noNumber] } })).toThrow(ApiError);
   });
 });

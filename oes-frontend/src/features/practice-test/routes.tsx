@@ -8,15 +8,20 @@ import {
   PRACTICE_ATTEMPT_PATTERN,
   PRACTICE_PATH,
   PRACTICE_RESULT_PATTERN,
+  PRACTICE_REVIEW_PATTERN,
   PRACTICE_RUN_PATTERN,
+  PUBLIC_PRACTICE_ATTEMPT_PATTERN,
   PUBLIC_PRACTICE_PATH,
+  PUBLIC_PRACTICE_RESULT_PATTERN,
+  PUBLIC_PRACTICE_REVIEW_PATTERN,
+  PUBLIC_PRACTICE_RUN_PATTERN,
 } from './paths';
 
 /**
- * Practice tests. Visitors see the Practice Test page on the public site (and are asked to sign
- * in to start); students use the same page inside the app, then the instructions, the exam
- * runner and the result. Route guards are for usability; the backend authorizes every call and
- * an attempt can only be opened by its owner.
+ * Practice tests. Visitors take the whole test on the public site (`/practice-test…`) without an
+ * account; students use the same screens inside the app (`/app/practice…`). Route guards are for
+ * usability; the backend authorizes every call and an attempt can only be opened by its owner
+ * (a student by session, a visitor by the secret returned when the attempt was created).
  */
 export const practiceTestModule: FeatureModule = {
   id: 'practice-test',
@@ -26,6 +31,34 @@ export const practiceTestModule: FeatureModule = {
       handle: { title: 'Practice test' },
       lazy: async () => ({
         Component: (await import('./pages/PracticeTestPage')).PracticeTestPage,
+      }),
+    },
+    {
+      path: PUBLIC_PRACTICE_ATTEMPT_PATTERN,
+      handle: { title: 'Practice instructions' },
+      lazy: async () => ({
+        Component: (await import('./pages/PracticeInstructionsPage')).PracticeInstructionsPage,
+      }),
+    },
+    {
+      path: PUBLIC_PRACTICE_RUN_PATTERN,
+      handle: { title: 'Practice test' },
+      lazy: async () => ({
+        Component: (await import('./pages/PracticeRunnerPage')).PracticeRunnerPage,
+      }),
+    },
+    {
+      path: PUBLIC_PRACTICE_RESULT_PATTERN,
+      handle: { title: 'Practice result' },
+      lazy: async () => ({
+        Component: (await import('./pages/PracticeResultPage')).PracticeResultPage,
+      }),
+    },
+    {
+      path: PUBLIC_PRACTICE_REVIEW_PATTERN,
+      handle: { title: 'Review answers' },
+      lazy: async () => ({
+        Component: (await import('./pages/PracticeReviewPage')).PracticeReviewPage,
       }),
     },
   ],
@@ -59,6 +92,13 @@ export const practiceTestModule: FeatureModule = {
           handle: { title: 'Practice result', breadcrumb: 'Result' },
           lazy: async () => ({
             Component: (await import('./pages/PracticeResultPage')).PracticeResultPage,
+          }),
+        },
+        {
+          path: PRACTICE_REVIEW_PATTERN,
+          handle: { title: 'Review answers', breadcrumb: 'Review' },
+          lazy: async () => ({
+            Component: (await import('./pages/PracticeReviewPage')).PracticeReviewPage,
           }),
         },
       ],

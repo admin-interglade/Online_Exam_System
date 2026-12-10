@@ -10,6 +10,7 @@ import type { RequestLike } from '../../src/common/security/session.js';
 import { createDatabase, type DatabaseHandle } from '../../src/database/client.js';
 import { createMigrator } from '../../src/database/migrator.js';
 import { permissionsForRole } from '../../src/modules/auth/index.js';
+import { sha256Hex } from '../../src/modules/practice-tests/practice-tests.rules.js';
 import { createTestOrganization } from '../helpers/database.js';
 import {
   ALLOWED_ORIGIN,
@@ -42,6 +43,9 @@ interface Created {
   remainingAttempts: number;
   durationSeconds: number;
   questions: Question[];
+}
+interface CreatedForVisitor extends Created {
+  accessToken: string | null;
 }
 interface Info {
   audience: string;
@@ -100,7 +104,7 @@ describe.skipIf(!url)('practice tests and the daily limit (PostgreSQL)', () => {
           user_id: user.id,
           organization_id: org,
           school_id: null,
-          school_name_other: null,
+          school_name_other: 'Test School',
           full_name: `Student ${n}`,
           date_of_birth: '2015-05-01',
           age_at_registration: 11,
@@ -128,7 +132,15 @@ describe.skipIf(!url)('practice tests and the daily limit (PostgreSQL)', () => {
     app.inject({
       method,
       url: `/api/v1${path}`,
-      headers: { origin: ALLOWED_ORIGIN, ...(who ? { 'x-test-user': who } : {}) },
+      headers: {
+        origin: ALLOWED_ORIGIN,
+        // `token:<secret>` is a visitor: no session, the attempt secret in its header.
+        ...(who?.startsWith('token:')
+          ? { 'x-practice-token': who.slice('token:'.length) }
+          : who
+            ? { 'x-test-user': who }
+            : {}),
+      },
       payload,
     });
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- test readability
@@ -139,6 +151,9 @@ describe.skipIf(!url)('practice tests and the daily limit (PostgreSQL)', () => {
   const errorOf = (response: InjectResponse) => response.json<ErrorBody>().error;
   const start = (who: string) =>
     call(who, 'POST', '/attempts', { testType: 'PRACTICE', categoryId: null, sectionId: null });
+  /** A visitor starts a practice test: no session, a category is required. */
+  const startVisitor = () =>
+    call(null, 'POST', '/attempts', { testType: 'PRACTICE', categoryId, sectionId: null });
 
   /** Answers every question correctly, skipping the last, in order. */
   async function play(who: string, created: Created, skipLast = true) {
@@ -264,13 +279,15 @@ describe.skipIf(!url)('practice tests and the daily limit (PostgreSQL)', () => {
     ).id;
 
     principals.set('portal', await createUser(ROLES.PORTAL_ADMIN));
-    for (const name of ['ann', 'bob', 'cy', 'dee', 'eve']) {
+    for (const name of ['ann', 'bob', 'cy', 'dee', 'eve', 'zed', 'amy', 'unpaid']) {
       principals.set(name, await createUser(ROLES.STUDENT, categoryId));
     }
     principals.set('nocat', await createUser(ROLES.STUDENT));
 
     const built = await buildTestApp({
       env,
+      // The daily limits are system settings: read them from the database like production.
+      dbSettings: true,
       sessionResolver: {
         resolve: (request: RequestLike) => {
           const who = request.headers['x-test-user'];
@@ -291,13 +308,22 @@ describe.skipIf(!url)('practice tests and the daily limit (PostgreSQL)', () => {
     const visitor = data<Info>(await call(null, 'GET', `/practice?categoryId=${categoryId}`));
     expect(visitor).toMatchObject({
       audience: 'VISITOR',
-      canStart: false,
-      startBlockedReason: 'SIGN_IN_REQUIRED',
+      // A visitor can start once a category is chosen; nothing about limits is revealed.
+      canStart: true,
+      startBlockedReason: null,
       totalQuestions: 3,
       proctoringEnabled: false,
       dailyLimit: null,
       remainingAttempts: null,
     });
+    expect(data<Info>(await call(null, 'GET', '/practice'))).toMatchObject({
+      audience: 'VISITOR',
+      canStart: false,
+      startBlockedReason: 'NO_CATEGORY',
+    });
+    expect((await call('portal', 'GET', `/practice?categoryId=${categoryId}`)).statusCode).toBe(
+      200,
+    );
     const student = data<Info>(await call('ann', 'GET', '/practice'));
     expect(student).toMatchObject({
       audience: 'STUDENT',
@@ -315,15 +341,168 @@ describe.skipIf(!url)('practice tests and the daily limit (PostgreSQL)', () => {
     expect((await call('ann', 'GET', `/practice?categoryId=${randomUUID()}`)).statusCode).toBe(403);
   });
 
-  it('refuses visitors, staff and bad bodies', async () => {
+  it('does not offer a practice test to a student whose account is not active yet', async () => {
+    // E.g. the registration fee is unpaid: the account is PENDING_PAYMENT.
+    await database.db
+      .updateTable('users')
+      .set({ status: 'PENDING_PAYMENT' })
+      .where('id', '=', principals.get('unpaid')?.userId ?? '')
+      .execute();
+    expect(data<Info>(await call('unpaid', 'GET', '/practice'))).toMatchObject({
+      canStart: false,
+      startBlockedReason: 'ACCOUNT_NOT_ACTIVE',
+    });
+    // The server refuses it too, whatever the button says, and nothing is reserved.
+    const refused = await start('unpaid');
+    expect(refused.statusCode).toBe(403);
+    const reserved = await database.db
+      .selectFrom('practice_attempts')
+      .select('id')
+      .where('student_id', '=', principals.get('unpaid')?.userId ?? '')
+      .execute();
+    expect(reserved).toHaveLength(0);
+  });
+
+  it('refuses staff and bad bodies; a visitor must choose a category', async () => {
     expect((await start('portal')).statusCode).toBe(403);
-    expect((await call(null, 'POST', '/attempts', { testType: 'PRACTICE' })).statusCode).toBe(401);
+    expect((await call(null, 'POST', '/attempts', { testType: 'PRACTICE' })).statusCode).toBe(400);
+    expect(
+      (await call(null, 'POST', '/attempts', { testType: 'PRACTICE', categoryId: randomUUID() }))
+        .statusCode,
+    ).toBe(404);
     expect((await call('ann', 'POST', '/attempts', { testType: 'EXAM' })).statusCode).toBe(400);
     expect((await start('nocat')).statusCode).toBe(400);
     expect(
       (await call('ann', 'POST', '/attempts', { testType: 'PRACTICE', categoryId: randomUUID() }))
         .statusCode,
     ).toBe(403);
+  });
+
+  it('lets a visitor take a practice test with the secret they were given', async () => {
+    const created = data<CreatedForVisitor>(await startVisitor(), 201);
+    expect(created.accessToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(created).toMatchObject({ status: 'CREATED', resumed: false, durationSeconds: 60 });
+    expect(created.questions).toHaveLength(3);
+    // The secret is stored only as a hash, and no answer leaves the server during the test.
+    expect(JSON.stringify({ ...created, accessToken: null })).not.toMatch(
+      /isCorrect|answer_key|answerKey|explanation|correct/i,
+    );
+    const stored = await database.db
+      .selectFrom('practice_attempts')
+      .select(['student_id', 'visitor_token_hash', 'visitor_key_hash', 'proctoring_enabled'])
+      .where('id', '=', created.attemptId)
+      .executeTakeFirstOrThrow();
+    expect(stored.student_id).toBeNull();
+    expect(stored.visitor_token_hash).toBe(sha256Hex(created.accessToken ?? ''));
+    expect(stored.visitor_token_hash).not.toBe(created.accessToken);
+    expect(stored.visitor_key_hash).toHaveLength(64);
+    expect(stored.proctoring_enabled).toBe(false);
+
+    // Ownership: the secret, and only the secret, opens the attempt.
+    const mine = `token:${created.accessToken ?? ''}`;
+    const path = `/attempts/${created.attemptId}`;
+    expect((await call(null, 'GET', path)).statusCode).toBe(401);
+    expect((await call('token:not-a-secret', 'GET', path)).statusCode).toBe(401);
+    expect((await call(`token:${'A'.repeat(43)}`, 'GET', path)).statusCode).toBe(404);
+    expect((await call('bob', 'GET', path)).statusCode).toBe(404);
+    expect((await call('portal', 'GET', path)).statusCode).toBe(403);
+    expect(data<{ status: string }>(await call(mine, 'GET', path)).status).toBe('CREATED');
+    // A visitor's secret never opens a student's attempt.
+    const studentAttempt = data<Created>(await start('zed'), 201);
+    expect((await call(mine, 'GET', `/attempts/${studentAttempt.attemptId}`)).statusCode).toBe(404);
+
+    // The same rules as a student's test: begin, strictly in order, no result until submitted.
+    const [, second] = created.questions;
+    expect(
+      (
+        await call(mine, 'POST', `${path}/answers`, {
+          questionId: second?.questionId,
+          action: 'SKIP',
+        })
+      ).statusCode,
+    ).toBe(409);
+    expect((await call(mine, 'GET', `${path}/result`)).statusCode).toBe(409);
+    expect((await call(mine, 'GET', `${path}/review`)).statusCode).toBe(409);
+    expect(await play(mine, created)).toMatchObject({ finished: true });
+
+    const result = data<{ totalQuestions: number; correctCount: number; scorePercentage: number }>(
+      await call(mine, 'GET', `${path}/result`),
+    );
+    expect(result).toMatchObject({ totalQuestions: 3, correctCount: 2, scorePercentage: 66.67 });
+    expect(data<{ status: string }>(await call(mine, 'POST', `${path}/submit`)).status).toBe(
+      'COMPLETED',
+    );
+    const review = data<{ items: { outcome: string; correctAnswer: string | null }[] }>(
+      await call(mine, 'GET', `${path}/review`),
+    );
+    expect(review.items.map((item) => item.outcome).sort()).toEqual([
+      'CORRECT',
+      'CORRECT',
+      'SKIPPED',
+    ]);
+    expect(review.items.every((item) => item.correctAnswer)).toBe(true);
+
+    // Practice never reaches exam rankings, for visitors or students.
+    const examAttempts = await database.db
+      .selectFrom('exam_attempts')
+      .select('id')
+      .where('organization_id', '=', org)
+      .execute();
+    expect(examAttempts).toHaveLength(0);
+  });
+
+  it('does not limit visitors unless a limit is configured, whatever the student override says', async () => {
+    // The students of this category may start 2 a day; visitors are a different audience.
+    const first = data<CreatedForVisitor>(await startVisitor(), 201);
+    const second = data<CreatedForVisitor>(await startVisitor(), 201);
+    expect(first.attemptId).not.toBe(second.attemptId);
+    for (const created of [first, second]) {
+      expect(created).toMatchObject({
+        dailyLimit: null,
+        attemptsUsedToday: null,
+        remainingAttempts: null,
+      });
+    }
+    const info = data<Info>(await call(null, 'GET', `/practice?categoryId=${categoryId}`));
+    expect(info).toMatchObject({ audience: 'VISITOR', canStart: true, dailyLimit: null });
+  });
+
+  it('limits visitors per network address, also for parallel requests', async () => {
+    const used = Number(
+      (
+        await database.db
+          .selectFrom('practice_attempts')
+          .select((eb) => eb.fn.countAll<string>().as('total'))
+          .where('organization_id', '=', org)
+          .where('student_id', 'is', null)
+          .executeTakeFirstOrThrow()
+      ).total,
+    );
+    // The allowance is a system setting: allow exactly one more (saved through the Settings API,
+    // which also refreshes the settings cache).
+    data(
+      await call('portal', 'PUT', '/admin/settings', {
+        settings: [{ key: 'practice.visitor-daily-limit', value: used + 1 }],
+        acknowledgeSensitive: true,
+      }),
+    );
+    const burst = await Promise.all([1, 2, 3].map(() => startVisitor()));
+    expect(burst.filter((response) => response.statusCode === 201)).toHaveLength(1);
+    const blocked = burst.find((response) => response.statusCode === 429);
+    expect(blocked).toBeDefined();
+    if (blocked) {
+      expect(errorOf(blocked).code).toBe('DAILY_PRACTICE_LIMIT_REACHED');
+      const details = Object.fromEntries(
+        (errorOf(blocked).details ?? []).map((item): [string, string] => [
+          item.field ?? '',
+          item.issue,
+        ]),
+      );
+      expect(details).toMatchObject({ dailyLimit: String(used + 1) });
+      expect(details.resetAt).toMatch(/\+05:30$/);
+    }
+    // A signed-in student has their own allowance and is not affected.
+    expect(data<Info>(await call('zed', 'GET', '/practice')).attemptsUsedToday).toBe(1);
   });
 
   it('runs a whole practice test: questions without keys, sequential answers, score, review', async () => {
@@ -559,16 +738,13 @@ describe.skipIf(!url)('practice tests and the daily limit (PostgreSQL)', () => {
     expect(data<Info>(await call('eve', 'GET', '/practice')).limitReached).toBe(true);
     expect(auditEvents.some((event) => event.action === 'practice.limit.updated')).toBe(true);
 
-    // The default itself is the system setting.
-    await database.db
-      .insertInto('system_settings' as never)
-      .values({
-        scope: 'ORGANIZATION',
-        organization_id: org,
-        key: 'practice.daily-limit',
-        value: JSON.stringify({ limit: 7 }),
-      })
-      .execute();
+    // The default itself is the system setting (saved through the Settings API).
+    data(
+      await call('portal', 'PUT', '/admin/settings', {
+        settings: [{ key: 'practice.daily-limit', value: 7 }],
+        acknowledgeSensitive: true,
+      }),
+    );
     data(await call('portal', 'PUT', `/admin/exams/${examId}`, { practiceLimitEnabled: false }));
     expect(data<Info>(await call('eve', 'GET', '/practice')).defaultDailyLimit).toBe(7);
   });
@@ -585,5 +761,478 @@ describe.skipIf(!url)('practice tests and the daily limit (PostgreSQL)', () => {
         database.db,
       ),
     ).rejects.toThrow(/not approved/);
+  });
+
+  describe('scorecard, review and previous results', () => {
+    interface Scorecard {
+      status: string;
+      categoryName: string | null;
+      totalQuestions: number;
+      answeredCount: number;
+      skippedCount: number;
+      unansweredCount: number;
+      correctCount: number;
+      incorrectCount: number;
+      score: number;
+      totalMarks: number;
+      scorePercentage: number;
+      timeTakenSeconds: number;
+      durationSeconds: number;
+      submittedAt: string;
+      sectionPerformance: unknown[];
+    }
+    interface ReviewItem {
+      order: number;
+      questionNumber: number;
+      type: string;
+      outcome: string;
+      isAnswered: boolean;
+      isCorrect: boolean | null;
+      marksAwarded: number;
+      maxMarks: number;
+      selectedAnswer: string | null;
+      correctAnswer: string | null;
+      correctOptionId: string | null;
+      options: { optionId: string; text: string; isCorrect: boolean }[];
+      selectedOptionId: string | null;
+      studyMaterials: unknown[];
+    }
+    interface HistoryItem {
+      attemptId: string;
+      testType: string;
+      status: string;
+      categoryName: string | null;
+      score: number;
+      totalMarks: number;
+      percentage: number;
+      totalQuestions: number;
+      correctCount: number;
+      incorrectCount: number;
+      unansweredCount: number;
+      timeTakenSeconds: number;
+      submittedAt: string;
+    }
+    const history = (who: string | null, query = '') =>
+      call(who, 'GET', `/student/results${query}`);
+    let amyAttempt = '';
+
+    it('scores by marks and reads the finalized scorecard back', async () => {
+      // Every question is worth 2 marks, so marks (not counts) decide the score.
+      await database.db
+        .updateTable('questions')
+        .set({ default_marks: 2 })
+        .where('organization_id', '=', org)
+        .where('category_id', '=', categoryId)
+        .execute();
+      const created = data<Created>(await start('amy'), 201);
+      amyAttempt = created.attemptId;
+      // Two right, the last one skipped.
+      await play('amy', created);
+
+      // Nothing is final before the attempt is submitted... except it was just finished by play.
+      const card = data<Scorecard>(
+        await call('amy', 'GET', `/attempts/${created.attemptId}/result`),
+      );
+      expect(card).toMatchObject({
+        status: 'COMPLETED',
+        totalQuestions: 3,
+        answeredCount: 2,
+        skippedCount: 1,
+        unansweredCount: 1,
+        correctCount: 2,
+        incorrectCount: 0,
+        score: 4,
+        totalMarks: 6,
+        scorePercentage: 66.67,
+        durationSeconds: 60,
+        sectionPerformance: [],
+      });
+      expect(card.categoryName).toBe(`Practice ${run}`);
+      expect(card.submittedAt).toMatch(/\+05:30$/);
+      const stored = await database.db
+        .selectFrom('practice_attempts')
+        .select(['score', 'total_marks', 'score_percentage'])
+        .where('id', '=', created.attemptId)
+        .executeTakeFirstOrThrow();
+      expect([Number(stored.score), Number(stored.total_marks)]).toEqual([4, 6]);
+      // Re-reading returns the stored result: changing the question marks afterwards does not
+      // move a finalized score.
+      await database.db
+        .updateTable('questions')
+        .set({ default_marks: 5 })
+        .where('organization_id', '=', org)
+        .where('category_id', '=', categoryId)
+        .execute();
+      expect(
+        data<Scorecard>(await call('amy', 'GET', `/attempts/${created.attemptId}/result`)),
+      ).toMatchObject({ score: 4, totalMarks: 6 });
+    });
+
+    it('reviews every question with marks, answers, explanations and study materials', async () => {
+      await database.db
+        .insertInto('study_materials')
+        .values([
+          {
+            organization_id: org,
+            category_id: categoryId,
+            title: `Fractions primer ${run}`,
+            description: 'A short guide',
+            material_type: 'LINK',
+            external_url: 'https://materials.example.com/fractions',
+            is_published: true,
+            published_at: new Date(),
+          },
+          {
+            organization_id: org,
+            category_id: categoryId,
+            title: `Draft material ${run}`,
+            material_type: 'LINK',
+            external_url: 'https://materials.example.com/draft',
+            is_published: false,
+          },
+        ] as never)
+        .execute();
+      const review = data<{
+        status: string;
+        categoryName: string | null;
+        score: number;
+        totalMarks: number;
+        totalQuestions: number;
+        studyMaterials: { title: string; url: string; description: string | null }[];
+        items: ReviewItem[];
+      }>(await call('amy', 'GET', `/attempts/${amyAttempt}/review`));
+      expect(review).toMatchObject({
+        status: 'COMPLETED',
+        score: 4,
+        totalMarks: 6,
+        totalQuestions: 3,
+      });
+      expect(review.items.map((item) => item.questionNumber)).toEqual([1, 2, 3]);
+      expect(review.items.map((item) => item.order)).toEqual([1, 2, 3]);
+      const [first, second, third] = review.items;
+      expect(first && second && third).toBeTruthy();
+      for (const item of review.items.slice(0, 2)) {
+        expect(item).toMatchObject({
+          outcome: 'CORRECT',
+          isAnswered: true,
+          isCorrect: true,
+          marksAwarded: 2,
+          maxMarks: 2,
+        });
+        expect(item.selectedAnswer).not.toBeNull();
+        // A typed numeric answer may be written differently (2/4) from the stored one (1/2).
+        if (item.type !== 'NUMERIC') expect(item.selectedAnswer).toBe(item.correctAnswer);
+      }
+      expect(third).toMatchObject({
+        outcome: 'SKIPPED',
+        isAnswered: false,
+        isCorrect: null,
+        marksAwarded: 0,
+        maxMarks: 2,
+        selectedAnswer: null,
+      });
+      expect(review.items.every((item) => item.studyMaterials.length === 0)).toBe(true);
+      for (const item of review.items.filter((entry) => entry.type !== 'NUMERIC')) {
+        expect(item.correctOptionId).toBe(
+          item.options.find((option) => option.isCorrect)?.optionId,
+        );
+      }
+      // Study materials: published, https, related to the category; nothing unpublished.
+      const titles = review.studyMaterials.map((material) => material.title);
+      expect(titles).toContain(`Fractions primer ${run}`);
+      expect(titles).not.toContain(`Draft material ${run}`);
+      expect(review.studyMaterials.every((material) => material.url.startsWith('https://'))).toBe(
+        true,
+      );
+    });
+
+    it('keeps the scorecard and review closed until submission, and to other people', async () => {
+      const open = data<Created>(await start('amy'), 201);
+      expect((await call('amy', 'GET', `/attempts/${open.attemptId}/result`)).statusCode).toBe(409);
+      expect((await call('amy', 'GET', `/attempts/${open.attemptId}/review`)).statusCode).toBe(409);
+      expect((await call('bob', 'GET', `/attempts/${amyAttempt}/result`)).statusCode).toBe(404);
+      expect((await call('bob', 'GET', `/attempts/${amyAttempt}/review`)).statusCode).toBe(404);
+      expect((await call('amy', 'GET', `/attempts/${randomUUID()}/result`)).statusCode).toBe(404);
+      expect((await call(null, 'GET', `/attempts/${amyAttempt}/review`)).statusCode).toBe(401);
+    });
+
+    it('lists only the student’s own completed practice tests, with filters and pages', async () => {
+      const mine = await history('amy');
+      expect(mine.statusCode).toBe(200);
+      expect(mine.headers['cache-control']).toMatch(/no-store/);
+      const body = mine.json<{
+        data: HistoryItem[];
+        meta: {
+          pagination: { page: number; pageSize: number; totalItems: number; totalPages: number };
+        };
+      }>();
+      // The unfinished attempt of the previous test is not listed.
+      expect(body.data).toHaveLength(1);
+      expect(body.data[0]).toMatchObject({
+        attemptId: amyAttempt,
+        testType: 'PRACTICE',
+        status: 'COMPLETED',
+        categoryName: `Practice ${run}`,
+        score: 4,
+        totalMarks: 6,
+        percentage: 66.67,
+        totalQuestions: 3,
+        correctCount: 2,
+        incorrectCount: 0,
+        unansweredCount: 1,
+      });
+      expect(body.data[0]?.submittedAt).toMatch(/\+05:30$/);
+      expect(body.meta.pagination).toMatchObject({
+        page: 1,
+        pageSize: 10,
+        totalItems: 1,
+        totalPages: 1,
+      });
+
+      // Nobody else's attempts appear in it, and it never lists someone else's.
+      const bob = (await history('bob')).json<{ data: HistoryItem[] }>().data;
+      expect(bob.some((item) => item.attemptId === amyAttempt)).toBe(false);
+
+      // Date filters use the completion day in the organization time zone.
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+      const yesterday = new Date(Date.now() - 86_400_000).toLocaleDateString('en-CA', {
+        timeZone: 'Asia/Kolkata',
+      });
+      expect(
+        (await history('amy', `?fromDate=${today}&toDate=${today}`)).json<{ data: unknown[] }>()
+          .data,
+      ).toHaveLength(1);
+      expect(
+        (await history('amy', `?toDate=${yesterday}`)).json<{ data: unknown[] }>().data,
+      ).toHaveLength(0);
+      expect(
+        (await history('amy', `?fromDate=${today}`)).json<{ data: unknown[] }>().data,
+      ).toHaveLength(1);
+
+      // Pages.
+      const paged = (await history('bob', '?pageSize=1&page=1')).json<{
+        data: unknown[];
+        meta: { pagination: { pageSize: number; totalItems: number } };
+      }>();
+      expect(paged.data).toHaveLength(1);
+      expect(paged.meta.pagination.pageSize).toBe(1);
+      expect(paged.meta.pagination.totalItems).toBeGreaterThan(1);
+    });
+
+    it('summarizes the whole history, sorts it and filters it by category', async () => {
+      const everything = await history('bob', '?pageSize=50');
+      const all = everything.json<{
+        data: HistoryItem[];
+        meta: {
+          summary: {
+            totalAttempts: number;
+            averagePercentage: number | null;
+            bestPercentage: number | null;
+            latestPercentage: number | null;
+            averageTimeTakenSeconds: number | null;
+          };
+        };
+      }>();
+      const percentages = all.data.map((item) => item.percentage);
+      expect(all.meta.summary.totalAttempts).toBe(all.data.length);
+      expect(all.meta.summary.bestPercentage).toBe(Math.max(...percentages));
+      expect(all.meta.summary.averagePercentage).toBeCloseTo(
+        percentages.reduce((sum, value) => sum + value, 0) / percentages.length,
+        1,
+      );
+      // The latest is the most recently submitted, whatever the page or the sort.
+      const newest = [...all.data].sort((a, b) => b.submittedAt.localeCompare(a.submittedAt))[0];
+      expect(all.meta.summary.latestPercentage).toBe(newest?.percentage);
+      expect(all.meta.summary.averageTimeTakenSeconds).not.toBeNull();
+
+      // The summary covers all matching attempts even when only one is on the page.
+      const paged = (await history('bob', '?pageSize=1&sortBy=score&sortOrder=asc')).json<{
+        data: HistoryItem[];
+        meta: { summary: { totalAttempts: number } };
+      }>();
+      expect(paged.data).toHaveLength(1);
+      expect(paged.meta.summary.totalAttempts).toBe(all.data.length);
+
+      // Sorting by percentage, either way, and by submission date.
+      for (const order of ['asc', 'desc'] as const) {
+        const sorted = (await history('bob', `?pageSize=50&sortBy=percentage&sortOrder=${order}`))
+          .json<{ data: HistoryItem[] }>()
+          .data.map((item) => item.percentage);
+        expect(sorted).toEqual([...sorted].sort((a, b) => (order === 'asc' ? a - b : b - a)));
+      }
+      const byDate = (await history('bob', '?pageSize=50&sortBy=submittedAt&sortOrder=asc'))
+        .json<{ data: HistoryItem[] }>()
+        .data.map((item) => item.submittedAt);
+      expect(byDate).toEqual([...byDate].sort());
+
+      // Category filter: this category lists them, another one lists nothing and no numbers.
+      const same = (await history('bob', `?categoryId=${categoryId}&pageSize=50`)).json<{
+        data: unknown[];
+      }>();
+      expect(same.data).toHaveLength(all.data.length);
+      const other = (await history('bob', `?categoryId=${randomUUID()}`)).json<{
+        data: unknown[];
+        meta: {
+          summary: {
+            totalAttempts: number;
+            averagePercentage: number | null;
+            latestPercentage: number | null;
+          };
+        };
+      }>();
+      expect(other.data).toEqual([]);
+      expect(other.meta.summary).toMatchObject({
+        totalAttempts: 0,
+        averagePercentage: null,
+        latestPercentage: null,
+      });
+    });
+
+    it('returns the score trend in chronological order, and only the student’s own', async () => {
+      const analytics = async (who: string | null, query = '') =>
+        call(who, 'GET', `/student/results/analytics${query}`);
+      const mine = await analytics('amy');
+      expect(mine.statusCode).toBe(200);
+      expect(mine.headers['cache-control']).toMatch(/no-store/);
+      const body = mine.json<{
+        data: {
+          trend: {
+            attemptId: string;
+            submittedAt: string;
+            percentage: number;
+            score: number;
+            totalMarks: number;
+          }[];
+          trendLimit: number;
+          sectionsAvailable: boolean;
+          sections: unknown[];
+          topicsAvailable: boolean;
+          topics: unknown[];
+          thresholds: {
+            minQuestionsPerTopic: number;
+            strongAccuracy: number;
+            weakAccuracy: number;
+          };
+          studyMaterials: { title: string; url: string }[];
+        };
+      }>().data;
+      expect(body.trend).toHaveLength(1);
+      expect(body.trend[0]).toMatchObject({
+        attemptId: amyAttempt,
+        percentage: 66.67,
+        score: 4,
+        totalMarks: 6,
+      });
+      expect(body).toMatchObject({
+        trendLimit: 50,
+        sectionsAvailable: false,
+        sections: [],
+        topicsAvailable: false,
+        topics: [],
+        thresholds: { minQuestionsPerTopic: 5, strongAccuracy: 80, weakAccuracy: 60 },
+      });
+      expect(body.studyMaterials.every((material) => material.url.startsWith('https://'))).toBe(
+        true,
+      );
+
+      const bob = (await analytics('bob')).json<{
+        data: { trend: { submittedAt: string; attemptId: string }[] };
+      }>().data.trend;
+      expect(bob.length).toBeGreaterThan(1);
+      expect(bob.map((point) => point.submittedAt)).toEqual(
+        [...bob.map((point) => point.submittedAt)].sort(),
+      );
+      expect(bob.some((point) => point.attemptId === amyAttempt)).toBe(false);
+      // An empty filter has an empty trend; bad input and other audiences are refused.
+      expect(
+        (await analytics('amy', `?categoryId=${randomUUID()}`)).json<{
+          data: { trend: unknown[] };
+        }>().data.trend,
+      ).toEqual([]);
+      expect((await analytics('amy', '?fromDate=2026-12-31&toDate=2026-01-01')).statusCode).toBe(
+        400,
+      );
+      expect((await analytics('amy', '?categoryId=nope')).statusCode).toBe(400);
+      expect((await analytics(null)).statusCode).toBe(401);
+      expect((await analytics('portal')).statusCode).toBe(403);
+    });
+
+    it('rates topics only with enough questions, and the threshold is a setting', async () => {
+      const analytics = async () =>
+        (await call('amy', 'GET', '/student/results/analytics')).json<{
+          data: {
+            topicsAvailable: boolean;
+            thresholds: { minQuestionsPerTopic: number };
+            topics: {
+              topic: string;
+              totalQuestions: number;
+              correctCount: number;
+              incorrectCount: number;
+              unansweredCount: number;
+              accuracyPercentage: number;
+              attempts: number;
+              level: string;
+            }[];
+          };
+        }>().data;
+      // The same topic written three ways is one topic.
+      const pool = await database.db
+        .selectFrom('questions')
+        .select('id')
+        .where('organization_id', '=', org)
+        .where('category_id', '=', categoryId)
+        .orderBy('id')
+        .execute();
+      const spellings = ['Fractions', 'fractions', '  FRACTIONS '];
+      for (const [index, question] of pool.entries()) {
+        await database.db
+          .updateTable('questions')
+          .set({ topic: spellings[index % spellings.length] ?? 'Fractions' })
+          .where('id', '=', question.id)
+          .execute();
+      }
+      const first = await analytics();
+      expect(first.topicsAvailable).toBe(true);
+      expect(first.topics).toHaveLength(1);
+      // 3 questions are fewer than the default minimum of 5: not rated, however it went.
+      expect(first.topics[0]).toMatchObject({
+        totalQuestions: 3,
+        correctCount: 2,
+        incorrectCount: 0,
+        unansweredCount: 1,
+        accuracyPercentage: 66.67,
+        attempts: 1,
+        level: 'INSUFFICIENT_DATA',
+      });
+      expect(first.topics[0]?.topic.toLowerCase().trim()).toBe('fractions');
+
+      data(
+        await call('portal', 'PUT', '/admin/settings', {
+          settings: [{ key: 'practice.analytics-min-questions', value: 3 }],
+          acknowledgeSensitive: true,
+        }),
+      );
+      const rated = await analytics();
+      expect(rated.thresholds.minQuestionsPerTopic).toBe(3);
+      expect(rated.topics[0]).toMatchObject({ level: 'AVERAGE', accuracyPercentage: 66.67 });
+    });
+
+    it('rejects bad history queries and other audiences', async () => {
+      for (const query of [
+        '?testType=EXAM',
+        '?pageSize=51',
+        '?page=0',
+        '?fromDate=2026-13-45',
+        '?fromDate=2026-12-31&toDate=2026-01-01',
+        '?sortBy=name',
+        '?sortOrder=sideways',
+        '?categoryId=not-a-uuid',
+      ]) {
+        expect((await history('amy', query)).statusCode, query).toBe(400);
+      }
+      expect((await history(null)).statusCode).toBe(401);
+      expect((await history('token:' + 'A'.repeat(43))).statusCode).toBe(401);
+      expect((await history('portal')).statusCode).toBe(403);
+    });
   });
 });

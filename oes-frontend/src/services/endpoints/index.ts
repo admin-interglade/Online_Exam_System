@@ -19,6 +19,10 @@ export {
 export { EXAM_TEMPLATE_ENDPOINTS } from './exam-template-endpoints';
 // export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
 export { EMAIL_NOTIFICATION_ENDPOINTS, EMAIL_TEMPLATE_ENDPOINTS } from './email-endpoints';
+export {
+  EXAM_SCHEDULING_ENDPOINTS,
+  STUDENT_EXAM_EVENT_ENDPOINTS,
+} from './exam-scheduling-endpoints';
 export { FEE_CONFIGURATION_ENDPOINTS } from './fee-configuration-endpoints';
 export { FINANCIAL_REPORT_ENDPOINTS } from './financial-report-endpoints';
 export {
@@ -45,3 +49,4 @@ export { SCHOOL_RESULTS_ENDPOINTS } from './school-results-endpoints';
 export { GUARDIAN_CONSENT_ENDPOINTS, SCHOOL_STUDENT_ENDPOINTS } from './school-students-endpoints';
 export { STUDENT_ADMIN_ENDPOINTS } from './student-admin-endpoints';
 export { STUDENT_ENDPOINTS } from './student-endpoints';
+export { STUDENT_RESULTS_ENDPOINTS } from './student-results-endpoints';

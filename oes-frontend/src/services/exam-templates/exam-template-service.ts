@@ -28,6 +28,7 @@ import {
   type TemplateRef,
   type TemplateType,
   type TemplateValidation,
+  type UsableTemplateVersion,
 } from '@/types/exam-templates';
 
 /*
@@ -44,6 +45,8 @@ const DIFFICULTIES: readonly Difficulty[] = ['EASY', 'MEDIUM', 'HARD'];
 export const EXAM_TEMPLATE_QUERY_KEYS = {
   all: ['exam-templates'] as const,
   options: () => [...EXAM_TEMPLATE_QUERY_KEYS.all, 'options'] as const,
+  usable: (categoryId: string, examLevelId: string) =>
+    [...EXAM_TEMPLATE_QUERY_KEYS.all, 'usable', categoryId, examLevelId] as const,
   lists: () => [...EXAM_TEMPLATE_QUERY_KEYS.all, 'list'] as const,
   list: (query: ExamTemplateListQuery) => [...EXAM_TEMPLATE_QUERY_KEYS.lists(), query] as const,
   details: (id: string) => [...EXAM_TEMPLATE_QUERY_KEYS.all, 'detail', id] as const,
@@ -122,6 +125,7 @@ function readTemplate(data: unknown): ExamTemplate {
   const progression = record(raw.progression);
   return {
     id: text(raw.id),
+    versionId: text(raw.versionId),
     version: count(raw.version),
     status: text(raw.status),
     latestVersion: count(raw.latestVersion),
@@ -171,15 +175,37 @@ function readTemplate(data: unknown): ExamTemplate {
     versions: list(raw.versions).map((item) => {
       const version = record(item);
       return {
+        versionId: text(version.versionId),
         version: count(version.version),
         status: text(version.status),
         publishedAt: nullableText(version.publishedAt),
         createdAt: text(version.createdAt),
         updatedAt: text(version.updatedAt),
+        examCount: count(version.examCount),
       };
     }),
     allowedActions: allowedActions(raw.allowedActions),
   };
+}
+
+/** The published versions an exam may follow; a malformed entry makes the whole list broken. */
+export function parseUsableVersions(payload: unknown): UsableTemplateVersion[] {
+  return parseEnvelope(payload, 'usable template versions', (data) =>
+    list(data).map((item) => {
+      const raw = record(item);
+      return {
+        versionId: text(raw.versionId),
+        templateId: text(raw.templateId),
+        version: count(raw.version),
+        name: text(raw.name),
+        durationMinutes: count(raw.durationMinutes),
+        sectionCount: count(raw.sectionCount),
+        totalQuestions: count(raw.totalQuestions),
+        publishedAt: nullableText(raw.publishedAt),
+        examCount: count(raw.examCount),
+      };
+    }),
+  );
 }
 
 export function parseTemplate(payload: unknown): ExamTemplate {
@@ -286,6 +312,20 @@ export const examTemplateService = {
   async fetchOptions(signal?: AbortSignal): Promise<ExamTemplateOptions> {
     return parseTemplateOptions(
       await http.get<unknown>(agreed(EXAM_TEMPLATE_ENDPOINTS.options), { signal }),
+    );
+  },
+
+  /** Published actual versions of one category and level that an exam may follow. */
+  async fetchUsableVersions(
+    categoryId: string,
+    examLevelId: string,
+    signal?: AbortSignal,
+  ): Promise<UsableTemplateVersion[]> {
+    return parseUsableVersions(
+      await http.get<unknown>(agreed(EXAM_TEMPLATE_ENDPOINTS.usableVersions), {
+        params: { categoryId, examLevelId },
+        signal,
+      }),
     );
   },
 
