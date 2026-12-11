@@ -10,7 +10,7 @@ file is the map and the rules you must not break. The READMEs cover the details.
 OES is a single platform for a central organization, its schools, and every user role (Student,
 School Admin, Portal Admin, Organization Admin).
 
-**Current state (foundations as of 2026-12-02; later modules listed below, last updated 2026-12-07):** the repository holds two **foundations** and no business
+**Current state (foundations as of 2026-12-02; later modules listed below, last updated 2026-12-11):** the repository holds two **foundations** and no business
 modules (no exams, question banks, results, and so on).
 
 - **Frontend (`oes-frontend/`):** project setup, design system, component library, layouts,
@@ -508,3 +508,18 @@ Portal Admins manage email templates at `/app/email-templates` (`oes-frontend/sr
 ## Broadcast announcements and exam reminders
 
 Portal Admins send announcements at `/app/broadcasts` (`oes-frontend/src/features/broadcasts/`: list, create/edit, details with delivery statistics and failed deliveries), served by `oes-backend/src/modules/broadcasts` (`/api/v1/admin/broadcasts/*`, `broadcasts:read|manage`). The audience (ALL, SCHOOL, CATEGORY, LEVEL, COMBINATION) is resolved by the backend only; the preview returns counts, never students, and the form requires a fresh preview whenever the audience or channels change. A broadcast is sent now or scheduled with `scheduledDate` + `scheduledTime` in the organization time zone; a scheduled one can be edited or cancelled until the processor picks it up (`allowedActions`), and a repeated `clientRequestId` never creates a second broadcast. The processor job creates one recipient row per student and channel and hands email and SMS to the existing queues, so preferences, templates and retries apply. Automatic exam reminders (`/app/broadcasts/exam-reminders`, `/api/v1/admin/exam-reminders/settings`) are sent once per registration and interval by the `exam-reminders` job. Contract and rules to confirm: `oes-backend/docs/broadcasts-api.md`.
+
+## Practice tests, payments, exam scheduling and student exam start (2026-12-07 to 2026-12-11)
+
+These modules were added after the sections above. Each has a backend module under `oes-backend/src/modules/` and, where noted, a frontend feature under `oes-frontend/src/features/`; rules to confirm are in the linked docs.
+
+- **Practice tests** (`practice-tests`, frontend `practice-test`): a student starts a practice test from the dashboard. The daily limit is a system setting (default 10 per student). Visitor attempts and practice scoring marks have their own migrations (`202612090003`, `202612090004`).
+- **Payments, fees and reconciliation** (`payments`; frontend `fee-configuration`, `payment-management`, `payment-reconciliation`, `payments`): migrations `202612090001_payments_fees_and_reconciliation` and `202612090002_payments_reconcile_permission`.
+- **Exam scheduling** (`exam-scheduling`; frontend `exam-scheduling`, `student-exam-events`): ADR 0021, migration `202612090002_exam_scheduling`. Exams link to an exam template version (`202612090001_exam_template_version_link`).
+- **Student exam start and eligibility (OES-64/65)** (`exam-attempts`, `connectivity`; frontend `student-exam-start`): the student reads the instructions, signs the declaration, passes a browser system check (internet, devices, fullscreen, resolution), and then starts the attempt. Consents and system checks are stored (migrations `202612110001_exam_consents`, `202612110002_exam_system_checks`). ADR 0022; `oes-backend/docs/exam-eligibility-api.md`, `exam-instructions-api.md`; frontend contract `oes-frontend/docs/api-contracts/exam-eligibility.md`. The student events pages link into it. Exam taking itself (questions, answers, submission) is not built.
+- **Other frontend features now present:** `student-results`, `student-profile`, `guardian-consent`, `account`, `notifications`.
+
+**Date of birth and phone numbers (2026-12-11).** Registration checks the date of birth against a configurable age basis: `modules/auth/age-basis.ts` reads the age cut-off date (a new system setting in `setting-catalog.ts`, with a control on the Settings page), and school-student, bulk-upload, student-management and public-site code use it. The frontend has a shared `PhoneInput` with a country code (`components/inputs/PhoneInput.tsx`, `phone-number.ts`) used on all contact fields, and the `Calendar` input enforces the date limits.
+
+**Demo seeds.** `npm run db:seed` (local/development only) now also runs `030_demo_schools.ts` (schools with differing boards, states and status, for list filters, search and export) and `031_demo_students.ts` (100 students across the age groups and statuses; password `Student@123`, emails `studentNNN@demo-students.example.com`). Both are new and not yet committed. They belong to the demo organization of seed 010.
+
