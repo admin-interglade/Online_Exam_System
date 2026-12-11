@@ -26,4 +26,5 @@ editing an accepted one; mark the old one "Superseded by NNNN".
 | [0019](0019-school-performance-comparison.md)                | School performance comparison: shared figures, guarded ranking, snapshot sharing      | Proposed                  |
 | [0020](0020-exam-templates.md)                               | Exam templates: versioned snapshots, server-side question bank check, locked versions | Proposed                  |
 | [0021](0021-exam-scheduling.md)                              | Exam scheduling: events on `exams`, counted slot capacity, strict deadline            | Proposed                  |
+| [0022](0022-exam-start-eligibility.md)                       | Exam start eligibility: server-side checks repeated on start, consent, advisory system check | Proposed           |
 | [0007](0007-access-and-refresh-tokens.md)                    | Opaque access + refresh tokens on the server-side session                             | Proposed                  |

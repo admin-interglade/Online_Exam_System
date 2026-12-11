@@ -34,6 +34,7 @@ import { schoolsModule } from '@/features/schools/routes';
 import { smsTemplatesModule } from '@/features/sms-templates/routes';
 import { studentCategoriesModule } from '@/features/student-categories/routes';
 import { studentExamEventsModule } from '@/features/student-exam-events/routes';
+import { studentExamStartModule } from '@/features/student-exam-start/routes';
 import { studentProfileModule } from '@/features/student-profile/routes';
 import { studentResultsModule } from '@/features/student-results/routes';
 import { studentsModule } from '@/features/students/routes';
@@ -73,6 +74,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   studentResultsModule,
   examSchedulingModule,
   studentExamEventsModule,
+  studentExamStartModule,
   guardianConsentModule,
   notificationsModule,
   competitionRegistrationModule,

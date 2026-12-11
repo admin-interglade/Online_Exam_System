@@ -101,10 +101,55 @@ export const SESSION_POLICY_SETTING = {
 
 export type SessionPolicySetting = z.infer<typeof SESSION_POLICY_SETTING.schema>;
 
+/**
+ * What the browser checks before an exam (ADR 0022, docs/exam-instructions-api.md): supported
+ * browsers, the smallest screen, webcam / microphone / fullscreen and the internet thresholds.
+ * Every field is optional and merged over the built-in defaults, so an organization overrides
+ * only what it wants to change. Saved through the settings API; the server sends the merged
+ * result to the browser, which never carries its own constants.
+ */
+const REQUIREMENT_LEVEL = z.enum(['REQUIRED', 'OPTIONAL', 'NOT_REQUIRED']);
+export const EXAM_SYSTEM_REQUIREMENTS_SETTING = {
+  key: 'exams.system-requirements',
+  schema: z.strictObject({
+    supportedBrowsers: z
+      .array(
+        z.strictObject({
+          name: z.string().trim().min(1).max(40),
+          minVersion: z.number().int().min(1).max(1000),
+        }),
+      )
+      .min(1)
+      .max(10)
+      .optional(),
+    minimumScreen: z
+      .strictObject({
+        width: z.number().int().min(320).max(10_000),
+        height: z.number().int().min(240).max(10_000),
+      })
+      .optional(),
+    webcam: REQUIREMENT_LEVEL.optional(),
+    microphone: REQUIREMENT_LEVEL.optional(),
+    fullscreen: REQUIREMENT_LEVEL.optional(),
+    internet: z
+      .strictObject({
+        maxLatencyMs: z.number().int().min(50).max(10_000).optional(),
+        warnLatencyMs: z.number().int().min(10).max(10_000).optional(),
+        minDownloadMbps: z.number().min(0).max(1000).nullable().optional(),
+        speedTest: z.boolean().optional(),
+        speedTestBytes: z.number().int().min(1024).max(131_072).optional(),
+      })
+      .optional(),
+  }),
+} as const;
+
+export type SystemRequirementsOverride = z.infer<typeof EXAM_SYSTEM_REQUIREMENTS_SETTING.schema>;
+
 export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodType>([
   [REGISTRATION_FEE_SETTING.key, REGISTRATION_FEE_SETTING.schema],
   [PRACTICE_DAILY_LIMIT_SETTING.key, PRACTICE_DAILY_LIMIT_SETTING.schema],
   [PRACTICE_VISITOR_DAILY_LIMIT_SETTING.key, PRACTICE_VISITOR_DAILY_LIMIT_SETTING.schema],
   [PRACTICE_ANALYTICS_MIN_QUESTIONS_SETTING.key, PRACTICE_ANALYTICS_MIN_QUESTIONS_SETTING.schema],
   [SESSION_POLICY_SETTING.key, SESSION_POLICY_SETTING.schema],
+  [EXAM_SYSTEM_REQUIREMENTS_SETTING.key, EXAM_SYSTEM_REQUIREMENTS_SETTING.schema],
 ]);

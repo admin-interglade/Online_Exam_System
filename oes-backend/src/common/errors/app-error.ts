@@ -100,6 +100,8 @@ export const ERROR_CODES = {
   ALLOCATION_MODE_MISMATCH: 'ALLOCATION_MODE_MISMATCH',
   ASSIGNMENT_REJECTED: 'ASSIGNMENT_REJECTED',
   NOT_ELIGIBLE: 'NOT_ELIGIBLE',
+  // Exam start eligibility (docs/exam-eligibility-api.md)
+  EXAM_NOT_ELIGIBLE: 'EXAM_NOT_ELIGIBLE',
   EVENT_NOT_SCHEDULABLE: 'EVENT_NOT_SCHEDULABLE',
   SLOT_HAS_ASSIGNMENTS: 'SLOT_HAS_ASSIGNMENTS',
   SLOT_CAPACITY_BELOW_ASSIGNED: 'SLOT_CAPACITY_BELOW_ASSIGNED',
@@ -190,6 +192,7 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   ALLOCATION_MODE_MISMATCH: 409,
   ASSIGNMENT_REJECTED: 422,
   NOT_ELIGIBLE: 403,
+  EXAM_NOT_ELIGIBLE: 403,
   EVENT_NOT_SCHEDULABLE: 422,
   SLOT_HAS_ASSIGNMENTS: 409,
   SLOT_CAPACITY_BELOW_ASSIGNED: 409,
@@ -295,6 +298,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   ALLOCATION_MODE_MISMATCH: 'This exam event does not allow slots to be allocated this way.',
   ASSIGNMENT_REJECTED: 'Some students cannot be assigned. Nothing was saved.',
   NOT_ELIGIBLE: 'You are not eligible for this exam event.',
+  EXAM_NOT_ELIGIBLE: 'Student is not eligible to start this exam.',
   EVENT_NOT_SCHEDULABLE: 'This exam event cannot be scheduled until its problems are fixed.',
   SLOT_HAS_ASSIGNMENTS: 'Students are assigned to this slot. Move them first.',
   SLOT_CAPACITY_BELOW_ASSIGNED:

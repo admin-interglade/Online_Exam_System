@@ -49,4 +49,8 @@ export { SCHOOL_RESULTS_ENDPOINTS } from './school-results-endpoints';
 export { GUARDIAN_CONSENT_ENDPOINTS, SCHOOL_STUDENT_ENDPOINTS } from './school-students-endpoints';
 export { STUDENT_ADMIN_ENDPOINTS } from './student-admin-endpoints';
 export { STUDENT_ENDPOINTS } from './student-endpoints';
+export {
+  STUDENT_EXAM_START_ENDPOINTS,
+  SYSTEM_HEALTH_ENDPOINTS,
+} from './student-exam-start-endpoints';
 export { STUDENT_RESULTS_ENDPOINTS } from './student-results-endpoints';

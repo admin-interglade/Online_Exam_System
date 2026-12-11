@@ -608,6 +608,16 @@ export class ExamSchedulingRepository {
   }
 
   /** One student; `examId` null leaves the registration columns empty. */
+  /** The organization a student belongs to (a student session carries no tenant scope). */
+  async studentOrganization(userId: string): Promise<string | undefined> {
+    const row = await this.db
+      .selectFrom('student_profiles')
+      .select('organization_id')
+      .where('user_id', '=', userId)
+      .executeTakeFirst();
+    return row?.organization_id;
+  }
+
   async studentById(
     organizationId: string,
     examId: string | null,

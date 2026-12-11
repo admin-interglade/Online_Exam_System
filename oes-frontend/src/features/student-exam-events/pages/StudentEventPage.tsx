@@ -16,6 +16,7 @@ import {
   type SchedulingFailure,
   SLOT_STATUS_TEXT,
 } from '@/features/exam-scheduling/scheduling-model';
+import { STUDENT_EXAM_START_PATHS } from '@/features/student-exam-start/paths';
 import { useAccess } from '@/hooks/use-access';
 import { useRegisterForSlot, useStudentExamEvent } from '@/hooks/use-student-exam-events';
 import {
@@ -182,6 +183,14 @@ function EventView({ event, back }: { event: StudentExamEventDetail; back: React
           )}
         </dl>
       </Card>
+
+      {mine !== null && mine.status !== 'CANCELLED' && event.phase !== 'CANCELLED' && (
+        <p>
+          <Link to={STUDENT_EXAM_START_PATHS.detail(event.id)}>
+            Open the exam page to check your eligibility and start
+          </Link>
+        </p>
+      )}
 
       {event.slots.length > 0 && event.allocationMode === 'SELF_SELECT' && (
         <Card

@@ -1,7 +1,6 @@
 import { AppError } from '../../common/errors/app-error.js';
 import { buildPageMeta, toLimitOffset } from '../../common/http/pagination.js';
 import type { Principal } from '../../common/security/principal.js';
-import { requireTenant } from '../../common/security/tenant.js';
 import { uniqueViolationConstraint } from '../../database/errors.js';
 import { withTransaction } from '../../database/transaction.js';
 
@@ -78,12 +77,25 @@ export class StudentExamEventsService {
     };
   }
 
+  /**
+   * A student's organization comes from their own profile: student sessions deliberately carry no
+   * tenant scope (see `tenantFor`), so `requireTenant` would refuse every student.
+   */
+  private async organizationOf(
+    repository: ExamSchedulingRepository,
+    principal: Principal,
+  ): Promise<string> {
+    const organizationId = await repository.studentOrganization(principal.userId);
+    if (!organizationId) throw AppError.forbidden();
+    return organizationId;
+  }
+
   async list(principal: Principal, query: StudentEventsQuery) {
-    const tenant = requireTenant(principal);
     const repository = new ExamSchedulingRepository(this.deps.db);
-    const profile = await repository.studentById(tenant.organizationId, null, principal.userId);
+    const organizationId = await this.organizationOf(repository, principal);
+    const profile = await repository.studentById(organizationId, null, principal.userId);
     const { rows, total } = await repository.listStudentEvents(
-      tenant.organizationId,
+      organizationId,
       { id: principal.userId, categoryId: profile?.category_id ?? null },
       this.now(),
       toLimitOffset(query),
@@ -102,11 +114,11 @@ export class StudentExamEventsService {
   }
 
   async get(principal: Principal, eventId: string): Promise<StudentEventDetailDto> {
-    const tenant = requireTenant(principal);
     const repository = new ExamSchedulingRepository(this.deps.db);
-    const profile = await repository.studentById(tenant.organizationId, null, principal.userId);
+    const organizationId = await this.organizationOf(repository, principal);
+    const profile = await repository.studentById(organizationId, null, principal.userId);
     const { rows } = await repository.listStudentEvents(
-      tenant.organizationId,
+      organizationId,
       { id: principal.userId, categoryId: profile?.category_id ?? null },
       this.now(),
       { limit: 1, offset: 0 },
@@ -126,8 +138,10 @@ export class StudentExamEventsService {
     eventId: string,
     body: SelectSlotBody,
   ): Promise<SelectionResultDto> {
-    const tenant = requireTenant(principal);
-    const organizationId = tenant.organizationId;
+    const organizationId = await this.organizationOf(
+      new ExamSchedulingRepository(this.deps.db),
+      principal,
+    );
     const now = this.now();
     let result: {
       registrationId: string;

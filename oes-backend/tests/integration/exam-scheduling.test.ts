@@ -159,7 +159,8 @@ describe.skipIf(!url)('exam scheduling API (PostgreSQL)', () => {
       sessionId: randomUUID(),
       roles: [role],
       permissions: permissionsForRole(role),
-      tenant: { organizationId, schoolId },
+      // Like a real session: a student carries no tenant scope.
+      tenant: role === ROLES.STUDENT ? null : { organizationId, schoolId },
       expiresAt: new Date(Date.now() + 3_600_000),
     });
     return userId;
@@ -204,7 +205,8 @@ describe.skipIf(!url)('exam scheduling API (PostgreSQL)', () => {
       sessionId: randomUUID(),
       roles: [ROLES.STUDENT],
       permissions: permissionsForRole(ROLES.STUDENT),
-      tenant: { organizationId: orgA, schoolId },
+      // Like a real session: a student carries no tenant scope.
+      tenant: null,
       expiresAt: new Date(Date.now() + 3_600_000),
     });
     return userId;

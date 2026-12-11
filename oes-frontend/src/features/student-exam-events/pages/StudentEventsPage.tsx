@@ -9,6 +9,7 @@ import { Pagination } from '@/components/common/Pagination';
 import { EmptyState } from '@/components/feedback/EmptyState';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
+import { STUDENT_EXAM_START_PATHS } from '@/features/student-exam-start/paths';
 import { STUDENT_EVENTS_PAGE_SIZE, useStudentExamEvents } from '@/hooks/use-student-exam-events';
 
 import { STUDENT_EXAM_EVENT_PATHS } from '../access';
@@ -78,6 +79,13 @@ export function StudentEventsPage() {
                       </span>
                     )}
                     <span className={styles.muted}>{state.detail}</span>
+                    {event.myRegistration !== null &&
+                      event.myRegistration.status !== 'CANCELLED' &&
+                      event.phase !== 'CANCELLED' && (
+                        <Link to={STUDENT_EXAM_START_PATHS.detail(event.id)}>
+                          Exam page: eligibility and start
+                        </Link>
+                      )}
                   </div>
                 </Card>
               </li>

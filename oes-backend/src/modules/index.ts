@@ -2,6 +2,7 @@ import { adminDashboardModule } from './admin-dashboard/index.js';
 import { adminUserManagementModule } from './admin-user-management/index.js';
 import { authModule } from './auth/index.js';
 import { broadcastsModule, examRemindersModule } from './broadcasts/index.js';
+import { connectivityModule } from './connectivity/index.js';
 import { contactRequestsAdminModule, contactRequestsModule } from './contact-requests/index.js';
 import {
   emailNotificationsModule,
@@ -9,6 +10,7 @@ import {
   studentEmailHistoryModule,
 } from './email-notifications/index.js';
 import { emailTemplatesModule } from './email-templates/index.js';
+import { examAttemptsModule } from './exam-attempts/index.js';
 import { examEventsModule, studentExamEventsModule } from './exam-scheduling/index.js';
 import { examTemplatesModule } from './exam-templates/index.js';
 import { adminExamsModule } from './exams/index.js';
@@ -106,6 +108,8 @@ export const appModules: readonly AppModule[] = [
   examTemplatesModule,
   examEventsModule,
   studentExamEventsModule,
+  examAttemptsModule,
+  connectivityModule,
   emailTemplatesModule,
   emailNotificationsModule,
   studentEmailHistoryModule,
