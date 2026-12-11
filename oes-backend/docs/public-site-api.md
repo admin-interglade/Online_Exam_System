@@ -26,10 +26,11 @@ canRegister }` with `status` one of `upcoming`, `registration-open`, `registrati
 `completed`, computed on the server from the exam dates (an admin-`CLOSED` exam shows
 `registration-closed`). Drafts and unscheduled exams are never returned.
 
-Eligibility: age is computed from the date of birth on today's date in `PUBLIC_SITE_TIME_ZONE`
+Eligibility: age is computed from the date of birth on the age cut-off date (System Settings
+`registration.age-cutoff-date`), or on today's date in `PUBLIC_SITE_TIME_ZONE` when none is set,
 and matched with the same rules registration uses (`student_categories`, lowest `priority` wins).
 `no-category` when nothing matches or several categories tie (never guessed); `not-eligible`
-when the age is outside 4–25 or the chosen exam is for another category. Future dates, invalid
+when the age is outside 4–18 or the chosen exam is for another category. Future dates, invalid
 dates, unsupported grades and non-public exams are 400 `VALIDATION_FAILED`.
 
 ## Wiring the built frontend

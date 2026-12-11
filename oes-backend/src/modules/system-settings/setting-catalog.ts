@@ -14,6 +14,7 @@ import {
  */
 
 export const SETTING_CATEGORIES = [
+  'REGISTRATION',
   'PRACTICE',
   'AUTHENTICATION',
   'REATTEMPT',
@@ -23,7 +24,8 @@ export const SETTING_CATEGORIES = [
 ] as const;
 export type SettingCategory = (typeof SETTING_CATEGORIES)[number];
 
-export const SETTING_DATA_TYPES = ['NUMBER', 'BOOLEAN', 'ENUM', 'TEXT'] as const;
+/** DATE values are ISO calendar dates ("YYYY-MM-DD"); an empty string means "not set". */
+export const SETTING_DATA_TYPES = ['NUMBER', 'BOOLEAN', 'ENUM', 'TEXT', 'DATE'] as const;
 export type SettingDataType = (typeof SETTING_DATA_TYPES)[number];
 
 export type SettingValue = number | boolean | string;
@@ -59,6 +61,7 @@ const NOT_BUILT = (feature: string) => `Saved now; it takes effect when ${featur
 
 /** Setting keys read by other modules. */
 export const SETTING_KEYS = {
+  ageCutoffDate: 'registration.age-cutoff-date',
   dailyPracticeLimit: 'practice.daily-limit',
   visitorPracticeLimit: 'practice.visitor-daily-limit',
   analyticsMinQuestions: 'practice.analytics-min-questions',
@@ -116,6 +119,21 @@ export const BANNER_MAX_LENGTH = 300;
 export function settingCatalog(config: Pick<AppConfig, 'auth'>): readonly SettingDefinition[] {
   const { otp, login } = config.auth;
   return [
+    {
+      key: SETTING_KEYS.ageCutoffDate,
+      category: 'REGISTRATION',
+      label: 'Age cut-off date',
+      description:
+        'Student ages are counted on this date for registration, category assignment and the eligibility checker. Leave it empty to count ages on the day of registration.',
+      dataType: 'DATE',
+      defaultValue: '',
+      sensitive: true,
+      restricted: false,
+      editable: true,
+      inEffect: true,
+      effectNote:
+        'Applies to new registrations and to category re-evaluation when an admin changes a grade or date of birth. Existing categories are not recalculated when this date changes.',
+    },
     {
       key: SETTING_KEYS.dailyPracticeLimit,
       category: 'PRACTICE',
@@ -390,6 +408,17 @@ export function sanitizeText(value: string): string {
     .trim();
 }
 
+/** True for a real ISO calendar date such as "2027-06-01" (not "2027-02-30"). */
+export function isCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
 /** Checks one value against its definition; returns the normalized value or an issue. */
 export function checkValue(
   definition: SettingDefinition,
@@ -415,6 +444,10 @@ export function checkValue(
         definition.options?.some((option) => option.value === value)
         ? { ok: true, value }
         : { ok: false, issue: 'Choose one of the listed options.' };
+    case 'DATE':
+      return typeof value === 'string' && (value === '' || isCalendarDate(value))
+        ? { ok: true, value }
+        : { ok: false, issue: 'Enter a date in the format YYYY-MM-DD, or leave it empty.' };
     case 'TEXT': {
       if (typeof value !== 'string') return { ok: false, issue: 'Must be text.' };
       const clean = sanitizeText(value);

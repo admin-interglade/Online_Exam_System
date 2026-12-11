@@ -24,7 +24,8 @@ are 404). Responses use the standard `{ data }` / `{ error }` envelopes (camelCa
   with `details[0] = { field: 'minAge', issue: 'Overlaps “<name>” …' }`. Existing data is not
   re-validated by the migration.
 - **Cut-off date:** stored and returned as `YYYY-MM-DD`; validated as a real calendar date only.
-  No age calculation uses it yet and no past/future rule is applied (rule not agreed).
+  Not used for ages: ages are counted on one organization-wide date, the System Settings key
+  `registration.age-cutoff-date` (see `configuration-api.md`), so every category sees the same age.
 - **No delete.** Categories are deactivated; students and exams keep their category. An inactive
   category cannot be assigned to a new exam or when an exam's category changes (`409`, field
   `categoryId`). Re-activating re-runs the overlap check.

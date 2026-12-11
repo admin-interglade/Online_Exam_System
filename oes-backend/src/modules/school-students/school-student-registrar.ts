@@ -143,13 +143,18 @@ export type CheckedStudent =
 
 /**
  * Validates one student's details exactly like self-registration: field formats and lengths,
- * then the date of birth against `today` and the allowed age range. Mobile numbers come back
- * normalized (the stored, unique form).
+ * then the date of birth against `today` and the allowed age range, the age counted on `asOf`
+ * (the age cut-off date; today when none is set). Mobile numbers come back normalized (the
+ * stored, unique form).
  */
-export function checkStudentFields(input: Record<string, unknown>, today: string): CheckedStudent {
+export function checkStudentFields(
+  input: Record<string, unknown>,
+  today: string,
+  asOf: string = today,
+): CheckedStudent {
   const parsed = studentFieldsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, issues: toFieldIssues(parsed.error, input) };
-  const dob = checkDateOfBirth(parsed.data.dateOfBirth, today);
+  const dob = checkDateOfBirth(parsed.data.dateOfBirth, today, asOf);
   if (!dob.ok) {
     return {
       ok: false,

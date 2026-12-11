@@ -220,6 +220,43 @@ describe.skipIf(!url)('student registration (PostgreSQL)', () => {
     });
   });
 
+  it('counts the age on the configured cut-off date, in the options and the category', async () => {
+    // 14 today (MIDDLE is 10–13), but 13 on 31 December of the year they turned 13.
+    const dateOfBirth = bornYearsAgo(14);
+    const cutoff = `${String(Number(dateOfBirth.slice(0, 4)) + 13)}-12-31`;
+    const setting = await database.db
+      .insertInto('system_settings')
+      .values({
+        scope: 'ORGANIZATION',
+        organization_id: organizationId,
+        school_id: null,
+        key: 'registration.age-cutoff-date',
+        value: JSON.stringify(cutoff),
+        description: null,
+        created_by: null,
+        updated_by: null,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    try {
+      const options = await app.inject({ method: 'GET', url: OPTIONS });
+      expect(options.json<{ data: { ageAsOf: string } }>().data.ageAsOf).toBe(cutoff);
+
+      const response = await register(body({ dateOfBirth }));
+      expect(response.statusCode).toBe(201);
+      const { data } = response.json<RegistrationResponse>();
+      expect(data.category).toEqual({ status: 'ASSIGNED', id: middleCategoryId, name: 'Middle' });
+      const profile = await database.db
+        .selectFrom('student_profiles')
+        .select('age_at_registration')
+        .where('user_id', '=', data.accountId)
+        .executeTakeFirstOrThrow();
+      expect(profile.age_at_registration).toBe(13);
+    } finally {
+      await database.db.deleteFrom('system_settings').where('id', '=', setting.id).execute();
+    }
+  });
+
   it('flags the student for review when several categories match', async () => {
     const response = await register(body({ grade: 8, dateOfBirth: bornYearsAgo(13) }));
     expect(response.statusCode).toBe(201);

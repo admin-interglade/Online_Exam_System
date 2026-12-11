@@ -92,6 +92,8 @@ export const registrationOptionsSchema = z
     genders: z.array(labelledOption(z.enum(GENDERS))),
     /** Inclusive age bounds checked against the date of birth. */
     ageRange: z.object({ min: z.int(), max: z.int() }),
+    /** The date ages are counted on: the age cut-off date, or today when none is set. */
+    ageAsOf: z.iso.date(),
     passwordPolicy: z.object({ minLength: z.int(), maxLength: z.int() }),
   })
   .meta({ id: 'StudentRegistrationOptions' });

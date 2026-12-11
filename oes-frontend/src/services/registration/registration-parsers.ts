@@ -6,6 +6,7 @@ import {
   type RegistrationResult,
   type RegistrationSchool,
 } from '@/types/registration';
+import { parseIsoDate, todayIso } from '@/utils/date';
 
 /*
  * Narrowing parsers for the registration payloads. Responses use the backend's success
@@ -58,6 +59,11 @@ function readOptions<T>(value: unknown, readValue: (raw: unknown) => T | null) {
 
 const isGender = (value: unknown): value is Gender => GENDERS.includes(value as Gender);
 
+/** The published age date; today when it is missing (an older backend counts ages on today). */
+export function readAgeAsOf(value: unknown): string {
+  return typeof value === 'string' && parseIsoDate(value) ? value : todayIso();
+}
+
 export function parseRegistrationOptions(payload: unknown): RegistrationOptions {
   const data = unwrap(payload, 'registration options');
   const { ageRange, passwordPolicy } = data;
@@ -80,6 +86,7 @@ export function parseRegistrationOptions(payload: unknown): RegistrationOptions 
     grades,
     genders,
     ageRange: { min: minAge, max: maxAge },
+    ageAsOf: readAgeAsOf(data.ageAsOf),
     passwordPolicy: { minLength, maxLength },
   };
 }

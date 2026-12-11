@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { Mail, Phone, Save } from 'lucide-react';
+import { Mail, Save } from 'lucide-react';
 
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
@@ -8,6 +8,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Fieldset } from '@/components/forms/Fieldset';
 import { UnsavedChangesDialog } from '@/components/forms/UnsavedChangesDialog';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { Textarea } from '@/components/inputs/Textarea';
 import { TextInput } from '@/components/inputs/TextInput';
 import { Skeleton } from '@/components/loaders/Skeleton';
@@ -143,17 +144,20 @@ function EditForm({
   const [reasonError, setReasonError] = useState<string | undefined>();
   const [nothingChanged, setNothingChanged] = useState(false);
 
-  const syncDateIssue = useCallback((text: string) => {
-    const issue = getDateTextIssue(text);
-    dateIssueRef.current = issue;
-    setDateIssue(issue);
-  }, []);
+  const syncDateIssue = useCallback(
+    (text: string) => {
+      const issue = getDateTextIssue(text, options);
+      dateIssueRef.current = issue;
+      setDateIssue(issue);
+    },
+    [options],
+  );
 
   const form = useForm<RegistrationFormValues>({
     initialValues: valuesOf(student),
     validate,
     validateForm: () => {
-      const message = dateTextIssueMessage(dateIssueRef.current);
+      const message = dateTextIssueMessage(dateIssueRef.current, options.ageRange);
       setContactErrors(guardianContactErrors(contacts));
       const short = reason.trim().length < MIN_REASON;
       setReasonError(short ? 'Explain why the details are being corrected.' : undefined);
@@ -254,10 +258,8 @@ function EditForm({
               }
               {...form.getInputProps('email')}
             />
-            <TextInput
+            <PhoneInput
               label="Mobile number"
-              type="tel"
-              prefix={<Phone aria-hidden="true" />}
               maxLength={REGISTRATION_LIMITS.mobile}
               required
               disabled={locked}
@@ -278,9 +280,8 @@ function EditForm({
               maxLength={REGISTRATION_LIMITS.email}
               {...contactField('guardianEmail')}
             />
-            <TextInput
+            <PhoneInput
               label="Guardian mobile number (optional)"
-              type="tel"
               maxLength={REGISTRATION_LIMITS.mobile}
               {...contactField('guardianMobile')}
             />

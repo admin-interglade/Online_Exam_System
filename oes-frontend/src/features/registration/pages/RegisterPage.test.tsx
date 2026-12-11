@@ -16,6 +16,7 @@ import { store } from '@/store';
 import { sessionCleared } from '@/store/slices/auth-slice';
 import { type VerificationStatus } from '@/types/contact-verification';
 import { type RegistrationOptions } from '@/types/registration';
+import { todayIso } from '@/utils/date';
 
 import { REGISTRATION_MESSAGES } from '../registration-form-model';
 
@@ -29,7 +30,8 @@ const OPTIONS: RegistrationOptions = {
     { value: 'FEMALE', label: 'Female' },
     { value: 'MALE', label: 'Male' },
   ],
-  ageRange: { min: 4, max: 25 },
+  ageRange: { min: 4, max: 18 },
+  ageAsOf: todayIso(),
   passwordPolicy: { minLength: 12, maxLength: 128 },
 };
 

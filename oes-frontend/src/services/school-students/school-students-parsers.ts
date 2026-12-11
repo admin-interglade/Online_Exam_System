@@ -10,6 +10,7 @@ import {
   ShapeError,
   text,
 } from '@/services/api/response-narrowing';
+import { readAgeAsOf } from '@/services/registration/registration-parsers';
 import { type Gender } from '@/types/registration';
 import {
   ACTIVATION_STATUSES,
@@ -149,6 +150,7 @@ export function parseSchoolStudentOptions(payload: unknown): SchoolStudentOption
         return { value: oneOf(gender.value, GENDERS), label: text(gender.label) };
       }),
       ageRange: { min: count(ageRange.min), max: count(ageRange.max) },
+      ageAsOf: readAgeAsOf(raw.ageAsOf),
       categories: list(raw.categories).map((item) => {
         const entry = record(item);
         return { id: text(entry.id), name: text(entry.name) };

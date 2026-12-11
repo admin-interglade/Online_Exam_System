@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { AtSign, Phone, Save, UserRound } from 'lucide-react';
+import { AtSign, Save, UserRound } from 'lucide-react';
 
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
@@ -8,6 +8,7 @@ import { Card } from '@/components/common/Card';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { UnsavedChangesDialog } from '@/components/forms/UnsavedChangesDialog';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { Select } from '@/components/inputs/Select';
 import { TextInput } from '@/components/inputs/TextInput';
 import { Skeleton } from '@/components/loaders/Skeleton';
@@ -208,14 +209,11 @@ function AccountForm({
               }
               {...form.getInputProps('email')}
             />
-            <TextInput
+            <PhoneInput
               label="Contact number"
-              type="tel"
-              inputMode="tel"
               required
               maxLength={20}
               autoComplete="off"
-              prefix={<Phone aria-hidden="true" />}
               {...form.getInputProps('mobile')}
             />
             <TextInput

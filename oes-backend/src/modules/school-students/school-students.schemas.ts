@@ -236,6 +236,8 @@ export const registrationOptionsSchema = z
     grades: z.array(z.object({ value: z.number().int(), label: z.string() })),
     genders: z.array(z.object({ value: z.enum(GENDERS), label: z.string() })),
     ageRange: z.object({ min: z.number().int(), max: z.number().int() }),
+    /** The date ages are counted on: the age cut-off date, or today when none is set. */
+    ageAsOf: z.iso.date(),
     categories: z.array(z.object({ id: z.uuid(), name: z.string() })),
     statuses: z.array(z.enum(SCHOOL_STUDENT_STATUSES)),
     consent: z.object({

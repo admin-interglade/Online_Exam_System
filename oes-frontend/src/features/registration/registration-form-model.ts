@@ -6,7 +6,7 @@ import {
   type RegistrationOptions,
 } from '@/types/registration';
 import { type Option } from '@/types/ui';
-import { parseDisplayDate, todayIso } from '@/utils/date';
+import { addDays, parseDisplayDate, todayIso, toIsoDate } from '@/utils/date';
 import { email, maxLength, minLength, required, type Validator } from '@/utils/validators';
 
 /** Select value for "my school is not listed". Not a valid UUID, so it can't clash with an id. */
@@ -87,7 +87,10 @@ export const REGISTRATION_MESSAGES = {
   fieldRejected: 'Check this entry.',
 } as const;
 
-/** Whole years from an ISO date of birth to `today`. For display only; the server decides. */
+/**
+ * Whole years from an ISO date of birth to `today` (pass the published `ageAsOf`, the age cut-off
+ * date, to match the server). For display only; the server decides.
+ */
 export function ageOn(dateOfBirth: string, today: string = todayIso()): number {
   const [birthYear = 0, birthMonth = 0, birthDay = 0] = dateOfBirth.split('-').map(Number);
   const [year = 0, month = 0, day = 0] = today.split('-').map(Number);
@@ -95,20 +98,58 @@ export function ageOn(dateOfBirth: string, today: string = todayIso()): number {
   return year - birthYear - (hadBirthday ? 0 : 1);
 }
 
-/** Problem with the text typed in the date field, which the picker does not commit. */
-export type DateTextIssue = 'invalid' | 'future' | null;
+/** The date `years` before `isoDate`; 29 February becomes 28 February in a non-leap year. */
+function yearsBefore(isoDate: string, years: number): Date {
+  const [year = 0, month = 1, day = 1] = isoDate.split('-').map(Number);
+  const lastDay = new Date(year - years, month, 0).getDate();
+  return new Date(year - years, month - 1, Math.min(day, lastDay));
+}
 
-export function getDateTextIssue(text: string): DateTextIssue {
+/** The age rules the backend publishes: the allowed range and the date ages are counted on. */
+export type AgeRules = Pick<RegistrationOptions, 'ageRange' | 'ageAsOf'>;
+
+/**
+ * Earliest and latest dates of birth that give an age inside `ageRange` on `ageAsOf` (the age
+ * cut-off date), matching `ageOn`, and never after `today`. Used to limit the date picker; the
+ * validator and the server still check the age.
+ */
+export function dateOfBirthBounds(
+  { ageRange, ageAsOf }: AgeRules,
+  today: string = todayIso(),
+): { min: string; max: string } {
+  // Born on the (max + 1)th-birthday cut-off is one year too old; the next day is not.
+  const youngest = toIsoDate(yearsBefore(ageAsOf, ageRange.min));
+  return {
+    min: toIsoDate(addDays(yearsBefore(ageAsOf, ageRange.max + 1), 1)),
+    max: youngest < today ? youngest : today,
+  };
+}
+
+/** Problem with the text typed in the date field, which the picker does not commit. */
+export type DateTextIssue = 'invalid' | 'future' | 'age' | null;
+
+export function getDateTextIssue(text: string, rules?: AgeRules): DateTextIssue {
   const trimmed = text.trim();
   if (trimmed === '') return null;
   const iso = parseDisplayDate(trimmed);
   if (!iso) return 'invalid';
-  return iso > todayIso() ? 'future' : null;
+  if (iso > todayIso()) return 'future';
+  if (rules) {
+    const age = ageOn(iso, rules.ageAsOf);
+    if (age < rules.ageRange.min || age > rules.ageRange.max) return 'age';
+  }
+  return null;
 }
 
-export function dateTextIssueMessage(issue: DateTextIssue): string | undefined {
+export function dateTextIssueMessage(
+  issue: DateTextIssue,
+  ageRange?: RegistrationOptions['ageRange'],
+): string | undefined {
   if (issue === 'invalid') return REGISTRATION_MESSAGES.dobInvalid;
   if (issue === 'future') return REGISTRATION_MESSAGES.dobInFuture;
+  if (issue === 'age' && ageRange) {
+    return REGISTRATION_MESSAGES.ageOutOfRange(ageRange.min, ageRange.max);
+  }
   return undefined;
 }
 
@@ -118,6 +159,16 @@ const MOBILE_SEPARATORS = /[\s().-]/g;
 /** "+91 98765-43210" → "+919876543210", the form the backend stores. */
 export function normalizeMobile(value: string): string {
   return value.trim().replace(MOBILE_SEPARATORS, '');
+}
+
+/**
+ * Drops characters a mobile number can't contain as they are typed or pasted: keeps digits,
+ * spaces, ( ) . - and a "+" only as the first visible character.
+ */
+export function sanitizeMobileInput(value: string): string {
+  const cleaned = value.replace(/[^\d\s().+-]/g, '');
+  const firstVisible = cleaned.search(/\S/);
+  return cleaned.replace(/\+/g, (plus, offset: number) => (offset === firstVisible ? plus : ''));
 }
 
 const mobile: Validator<string> = (value) => {
@@ -139,13 +190,13 @@ const trimmed =
 
 /** Builds client-side validation from the limits the backend publishes. */
 export function buildRegistrationValidation(
-  options: Pick<RegistrationOptions, 'ageRange' | 'passwordPolicy'>,
+  options: Pick<RegistrationOptions, 'ageRange' | 'ageAsOf' | 'passwordPolicy'>,
 ): ValidationSchema<RegistrationFormValues> {
-  const { ageRange, passwordPolicy } = options;
+  const { ageRange, ageAsOf, passwordPolicy } = options;
   const dateOfBirth: Validator<string | null> = (value) => {
     if (!value) return undefined;
     if (value > todayIso()) return REGISTRATION_MESSAGES.dobInFuture;
-    const age = ageOn(value);
+    const age = ageOn(value, ageAsOf);
     return age < ageRange.min || age > ageRange.max
       ? REGISTRATION_MESSAGES.ageOutOfRange(ageRange.min, ageRange.max)
       : undefined;
@@ -212,7 +263,7 @@ export function toSchoolOptions(options: RegistrationOptions): Option[] {
 /** Converts validated values into the trimmed request; `null` if they are incomplete. */
 export function toRegisterRequest(
   values: RegistrationFormValues,
-  options: Pick<RegistrationOptions, 'genders'>,
+  options: Pick<RegistrationOptions, 'genders' | 'ageAsOf'>,
 ): RegisterStudentRequest | null {
   const gender = options.genders.find((option) => option.value === values.gender)?.value;
   const grade = Number(values.grade);
@@ -223,7 +274,7 @@ export function toRegisterRequest(
   return {
     name: values.name.trim(),
     dateOfBirth: values.dateOfBirth,
-    age: ageOn(values.dateOfBirth),
+    age: ageOn(values.dateOfBirth, options.ageAsOf),
     grade,
     gender: gender satisfies Gender,
     schoolId: isOther ? null : values.schoolChoice,

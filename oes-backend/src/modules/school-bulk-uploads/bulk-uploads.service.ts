@@ -13,7 +13,7 @@ import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { Integrations } from '../../integrations/index.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
-import { todayInTimeZone } from '../auth/index.js';
+import { resolveAgeAsOf, todayInTimeZone } from '../auth/index.js';
 import {
   type SchoolScope,
   SchoolStudentsRepository,
@@ -204,12 +204,14 @@ export class BulkUploadsService {
 
     const today = todayInTimeZone(this.now());
     const identifiers = identifiersOf(parsed.rows, today);
-    const [taken, resolveCategory] = await Promise.all([
+    const [taken, resolveCategory, asOf] = await Promise.all([
       new SchoolStudentsRepository(this.deps.db).findTaken(identifiers.emails, identifiers.mobiles),
       new StudentCategoriesService().matcher(this.deps.db, context.organizationId),
+      resolveAgeAsOf(this.deps.db, context.organizationId, today),
     ]);
     const validated = validateRows(parsed.rows, {
       today,
+      asOf,
       takenEmails: taken.emails,
       takenMobiles: taken.mobiles,
       resolveCategory,

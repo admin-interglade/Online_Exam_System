@@ -8,7 +8,6 @@ import {
   Mail,
   Map as MapIcon,
   MapPin,
-  Phone,
   UserRound,
 } from 'lucide-react';
 
@@ -16,6 +15,7 @@ import { ROUTES } from '@/app/routes/paths';
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
 import { Fieldset } from '@/components/forms/Fieldset';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { TextInput } from '@/components/inputs/TextInput';
 import { REGISTRATION_LIMITS } from '@/features/registration/registration-form-model';
 import { STUDENT_PROFILE_PATH } from '@/features/student-profile/routes';
@@ -192,13 +192,10 @@ export function EnrollmentForm({ profile, onRegister, paymentPath }: EnrollmentF
               required
               {...form.getInputProps('email')}
             />
-            <TextInput
+            <PhoneInput
               label="Mobile number"
-              type="tel"
-              inputMode="tel"
-              placeholder="+91 98765 43210"
-              autoComplete="tel"
-              prefix={<Phone aria-hidden="true" />}
+              placeholder="98765 43210"
+              autoComplete="tel-national"
               maxLength={REGISTRATION_LIMITS.mobile}
               required
               {...form.getInputProps('mobile')}

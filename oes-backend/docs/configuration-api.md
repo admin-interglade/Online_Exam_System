@@ -22,6 +22,7 @@ The `{ data }` envelope applies; the epic's `{ success, … }` samples were illu
 
 | Key                                     | Type    | Default                           | Range / options                              | In effect |
 | --------------------------------------- | ------- | --------------------------------- | -------------------------------------------- | --------- |
+| `registration.age-cutoff-date`          | DATE    | "" (not set: ages on the day)     | a real `YYYY-MM-DD` date, or ""              | yes       |
 | `practice.daily-limit`                  | NUMBER  | 5                                 | 1–50 attempts per day                        | not yet   |
 | `auth.otp-validity-seconds`             | NUMBER  | AUTH_OTP_TTL_SECONDS              | 60–3600 seconds                              | yes       |
 | `auth.lockout.max-attempts`             | NUMBER  | AUTH_LOCKOUT_MAX_ATTEMPTS         | 3–20                                         | yes       |
@@ -40,6 +41,11 @@ The `{ data }` envelope applies; the epic's `{ success, … }` samples were illu
 
 Every key except the banner message and the template switches is sensitive: a change needs
 `acknowledgeSensitive: true`.
+
+`registration.age-cutoff-date` is the date student ages are counted on by self-registration,
+School Admin registration (single and bulk), the public eligibility checker and admin
+corrections of grade or date of birth. Changing it does not recalculate existing students'
+categories; a student is re-evaluated when an admin next changes their grade or date of birth.
 
 ## Errors
 

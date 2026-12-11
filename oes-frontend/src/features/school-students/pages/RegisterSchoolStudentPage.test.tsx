@@ -12,6 +12,7 @@ import { schoolStudentsService } from '@/services/school-students/school-student
 import { createAppStore } from '@/store';
 import { sessionEstablished } from '@/store/slices/auth-slice';
 import { type SchoolStudentDetail, type SchoolStudentOptions } from '@/types/school-students';
+import { todayIso } from '@/utils/date';
 
 import { RegisterSchoolStudentPage } from './RegisterSchoolStudentPage';
 
@@ -27,7 +28,8 @@ const OPTIONS: SchoolStudentOptions = {
     { value: 'FEMALE', label: 'Female' },
     { value: 'MALE', label: 'Male' },
   ],
-  ageRange: { min: 4, max: 25 },
+  ageRange: { min: 4, max: 18 },
+  ageAsOf: todayIso(),
   categories: [{ id: 'cat-1', name: 'Junior' }],
   statuses: ['ACTIVE', 'PENDING_PAYMENT', 'DEACTIVATED', 'MERGED'],
   consent: { requiredBelowAge: 18, capturedAt: 'FIRST_LOGIN' },

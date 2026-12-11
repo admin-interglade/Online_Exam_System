@@ -1,8 +1,9 @@
 import { useMemo } from 'react';
-import { AtSign, Phone } from 'lucide-react';
+import { AtSign } from 'lucide-react';
 
 import { Fieldset } from '@/components/forms/Fieldset';
 import { MultiSelect } from '@/components/inputs/MultiSelect';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { Select } from '@/components/inputs/Select';
 import { Textarea } from '@/components/inputs/Textarea';
 import { TextInput } from '@/components/inputs/TextInput';
@@ -123,14 +124,11 @@ export function SchoolDetailsFields({
             prefix={<AtSign aria-hidden="true" />}
             {...form.getInputProps('email')}
           />
-          <TextInput
+          <PhoneInput
             label="Phone"
-            type="tel"
             required
             maxLength={SCHOOL_LIMITS.phone}
-            autoComplete="tel"
-            inputMode="tel"
-            prefix={<Phone aria-hidden="true" />}
+            autoComplete="tel-national"
             helperText="7–15 digits; spaces, hyphens and a leading + are fine."
             {...form.getInputProps('phone')}
           />

@@ -1,5 +1,6 @@
 import { Button } from '@/components/buttons/Button';
 import { Badge } from '@/components/common/Badge';
+import { DatePicker } from '@/components/inputs/DatePicker';
 import { Select } from '@/components/inputs/Select';
 import { Textarea } from '@/components/inputs/Textarea';
 import { TextInput } from '@/components/inputs/TextInput';
@@ -76,6 +77,21 @@ export function SettingControl({ setting, draft, error, disabled, onChange }: Se
           error={error}
           onChange={(next) => {
             onChange(next ?? draftOf(setting));
+          }}
+        />
+      );
+      break;
+    case 'DATE':
+      control = (
+        <DatePicker
+          label={setting.label}
+          hideLabel
+          value={typeof shown === 'string' && shown !== '' ? shown : null}
+          disabled={locked}
+          helperText={helper}
+          error={error}
+          onChange={(next) => {
+            onChange(next ?? '');
           }}
         />
       );

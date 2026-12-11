@@ -1,12 +1,13 @@
 import { useRef } from 'react';
 import { Link } from 'react-router';
-import { Mail, Phone, School, Send, User } from 'lucide-react';
+import { Mail, School, Send, User } from 'lucide-react';
 
 import { type CaptchaConfig } from '@/app/configuration/env';
 import { ROUTES } from '@/app/routes/paths';
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
 import { Captcha, type CaptchaHandle } from '@/components/captcha';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { Textarea } from '@/components/inputs/Textarea';
 import { TextInput } from '@/components/inputs/TextInput';
 import { useTheme } from '@/context/theme-context';
@@ -94,13 +95,10 @@ export function EnquiryForm({ captcha, onSubmit }: EnquiryFormProps) {
           required
           {...form.getInputProps('email')}
         />
-        <TextInput
+        <PhoneInput
           label="Phone number"
-          type="tel"
-          inputMode="tel"
-          placeholder="+91 98765 43210"
-          autoComplete="tel"
-          prefix={<Phone aria-hidden="true" />}
+          placeholder="98765 43210"
+          autoComplete="tel-national"
           maxLength={ENQUIRY_LIMITS.phone}
           required
           {...form.getInputProps('phone')}

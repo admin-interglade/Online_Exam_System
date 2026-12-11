@@ -95,6 +95,7 @@ export const requireVerifiedContacts: RequestHandler = async (request, _response
 };
 export { activateStudentAfterFeePayment } from './account-activation.js';
 export { AccountInvitationsRepository } from './account-invitations.repository.js';
+export { readAgeCutoffDate, resolveAgeAsOf } from './age-basis.js';
 export type { InvitationStoredStatus } from './auth.tables.js';
 export {
   generateResetToken as generateInvitationToken,

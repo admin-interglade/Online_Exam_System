@@ -48,8 +48,10 @@ export interface ValidationSummary {
 }
 
 export interface ValidationContext {
-  /** Today in the program's time zone (YYYY-MM-DD), for ages. */
+  /** Today in the program's time zone (YYYY-MM-DD), for future dates of birth. */
   readonly today: string;
+  /** The date ages are counted on: the age cut-off date, or `today` when none is set. */
+  readonly asOf: string;
   readonly takenEmails: ReadonlySet<string>;
   readonly takenMobiles: ReadonlySet<string>;
   readonly resolveCategory: (age: number, grade: number) => CategoryResolution;
@@ -100,7 +102,7 @@ export function validateRows(
         categoryName: null,
       };
     }
-    const checked = checkStudentFields(toFieldInput(row.values), context.today);
+    const checked = checkStudentFields(toFieldInput(row.values), context.today, context.asOf);
     const issues: RowIssue[] = [];
     let categoryName: string | null = null;
     let email: string | null = null;

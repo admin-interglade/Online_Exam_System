@@ -41,6 +41,16 @@ describe('setting catalog (ADR 0011)', () => {
     });
   });
 
+  it('accepts a real calendar date, or empty, for the age cut-off date', () => {
+    const cutoff = definition(SETTING_KEYS.ageCutoffDate);
+    expect(cutoff).toMatchObject({ dataType: 'DATE', category: 'REGISTRATION', defaultValue: '' });
+    expect(checkValue(cutoff, '2027-06-01')).toEqual({ ok: true, value: '2027-06-01' });
+    expect(checkValue(cutoff, '')).toEqual({ ok: true, value: '' });
+    expect(checkValue(cutoff, '2027-02-29')).toMatchObject({ ok: false });
+    expect(checkValue(cutoff, '01/06/2027')).toMatchObject({ ok: false });
+    expect(checkValue(cutoff, 20270601)).toMatchObject({ ok: false });
+  });
+
   it('sanitizes banner text', () => {
     expect(sanitizeText(' a\u0000b \r\n c ')).toBe('ab c');
   });

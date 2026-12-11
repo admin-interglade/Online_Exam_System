@@ -1,6 +1,7 @@
-import { AtSign, Phone, ShieldCheck, UserRound } from 'lucide-react';
+import { AtSign, ShieldCheck, UserRound } from 'lucide-react';
 
 import { Fieldset } from '@/components/forms/Fieldset';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { TextInput } from '@/components/inputs/TextInput';
 import { type InputBinding } from '@/hooks/use-form';
 
@@ -54,14 +55,11 @@ export function SchoolAdminFields({ getInputProps, schoolName, disabled }: Schoo
           helperText="The invitation is sent here."
           {...getInputProps('adminEmail')}
         />
-        <TextInput
+        <PhoneInput
           label="Mobile number"
-          type="tel"
           required
-          inputMode="tel"
           maxLength={SCHOOL_LIMITS.phone}
           autoComplete="off"
-          prefix={<Phone aria-hidden="true" />}
           {...getInputProps('adminMobile')}
         />
         <TextInput

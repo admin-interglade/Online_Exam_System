@@ -43,4 +43,5 @@ export {
 } from './known-settings.js';
 export { NOTIFICATION_TEMPLATES, SETTING_KEYS, templateKey } from './setting-catalog.js';
 export { SystemSettingsPermissions } from './system-settings.permissions.js';
+export { SystemSettingsRepository } from './system-settings.repository.js';
 export { DbTenantSettingsProvider, effectiveValue } from './system-settings.service.js';

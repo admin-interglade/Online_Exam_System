@@ -32,6 +32,7 @@ export function toRegistrationOptions(options: SchoolStudentOptions): Registrati
     grades: options.grades,
     genders: options.genders,
     ageRange: options.ageRange,
+    ageAsOf: options.ageAsOf,
     // No password here: the student chooses one when activating the account.
     passwordPolicy: { minLength: 0, maxLength: 0 },
   };
@@ -131,7 +132,9 @@ export function toSchoolRegisterRequest(
 
 /** Whether the student will need guardian consent, from the date of birth (display only). */
 export function needsConsent(dateOfBirth: string | null, options: SchoolStudentOptions): boolean {
-  return dateOfBirth !== null && ageOn(dateOfBirth) < options.consent.requiredBelowAge;
+  return (
+    dateOfBirth !== null && ageOn(dateOfBirth, options.ageAsOf) < options.consent.requiredBelowAge
+  );
 }
 
 /** Field errors for a failed submission, in the shared wording. */

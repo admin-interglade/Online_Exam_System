@@ -294,7 +294,7 @@ describe.skipIf(!url)('School bulk student uploads (PostgreSQL)', () => {
           priority,
         })
         .execute();
-    await category('JUNIOR', 4, 13, 1);
+    await category('JUNIOR', 5, 13, 1);
     await category('SENIOR', 14, 20, 2);
 
     principals.set('adminA1', await createUser(ROLES.SCHOOL_ADMIN, orgA, id('a1')));
@@ -446,7 +446,7 @@ describe.skipIf(!url)('School bulk student uploads (PostgreSQL)', () => {
       line({ name: 'Existing Account', email: existingEmail }), // row 5
       line({ name: 'First Claim', email: sharedEmail }), // row 6
       line({ name: 'Second Claim', email: sharedEmail }), // row 7
-      line({ name: 'Too Old For Categories', dateOfBirth: bornYearsAgo(22), grade: '12' }), // row 8
+      line({ name: 'Too Young For Categories', dateOfBirth: bornYearsAgo(4), grade: '1' }), // row 8
       line({ name: 'Raced Later', email: raceEmail }), // row 9
       line({ gender: 'UNKNOWN', grade: '13' }), // row 10
       // The template's sample row, left in by mistake: row 11.

@@ -183,6 +183,7 @@ describe.skipIf(!url)('Configuration API (PostgreSQL)', () => {
   it('lists every setting with metadata, defaults from the environment, grouped by category', async () => {
     const configuration = data<Configuration>(await call('portal', 'GET', '/'));
     expect(configuration.categories.map((item) => item.category)).toEqual([
+      'REGISTRATION',
       'PRACTICE',
       'AUTHENTICATION',
       'REATTEMPT',

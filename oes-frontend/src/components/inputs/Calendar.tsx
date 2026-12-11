@@ -48,9 +48,12 @@ export function Calendar({
   weekStartsOn = 0,
   focusOnMount = false,
 }: CalendarProps) {
-  const [focused, setFocused] = useState<Date>(
-    () => parseIsoDate(value ?? todayIso()) ?? new Date(),
-  );
+  // With no value, open on today, or on the nearest allowed date when today is out of range.
+  const [focused, setFocused] = useState<Date>(() => {
+    const today = todayIso();
+    const start = value ?? (max && today > max ? max : min && today < min ? min : today);
+    return parseIsoDate(start) ?? new Date();
+  });
   const gridRef = useRef<HTMLTableElement>(null);
   const shouldFocusRef = useRef(focusOnMount);
   const focusedIso = toIsoDate(focused);

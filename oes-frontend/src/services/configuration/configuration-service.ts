@@ -25,6 +25,7 @@ import {
 } from '@/types/configuration';
 
 const CATEGORIES: readonly SettingCategory[] = [
+  'REGISTRATION',
   'PRACTICE',
   'AUTHENTICATION',
   'REATTEMPT',
@@ -52,7 +53,7 @@ function setting(raw: unknown): ConfigurationSetting {
     category: oneOf(item.category, CATEGORIES),
     label: text(item.label),
     description: text(item.description),
-    dataType: oneOf(item.dataType, ['NUMBER', 'BOOLEAN', 'ENUM', 'TEXT'] as const),
+    dataType: oneOf(item.dataType, ['NUMBER', 'BOOLEAN', 'ENUM', 'TEXT', 'DATE'] as const),
     // A missing value is an error, never a silent default: the section shows its error state.
     value: value(item.value),
     isDefault: bool(item.isDefault),

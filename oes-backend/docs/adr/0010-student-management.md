@@ -26,8 +26,9 @@ requests or merge history existed.
 3. **Data access.** The module owns `student_profile_changes`, `profile_change_requests` and
    `student_merges` (migration `202612030002`) and reads/writes the other modules' tables with
    bound `sql` templates, as ADR 0007 does; the PostgreSQL test runs every query.
-4. **Corrections.** DOB, grade and school, with a required reason. Age is measured on the
-   registration date (the basis the category was assigned on) and must be 4–25; the category
+4. **Corrections.** DOB, grade and school, with a required reason. Age is counted on the
+   organization's age cut-off date (System Settings `registration.age-cutoff-date`), or on the
+   registration date (the basis the category was assigned on) when none is set, and must be 4–18; the category
    is re-resolved with the same rules as registration whenever DOB or grade changes (an
    ambiguous or missing match becomes PENDING_REVIEW, never a guess). Old and new values,
    categories before/after, actor and reason go to `student_profile_changes`; the audit event

@@ -4,7 +4,7 @@ import { AppError } from '../../common/errors/app-error.js';
 import { buildPageMeta, toLimitOffset } from '../../common/http/pagination.js';
 import type { Principal } from '../../common/security/principal.js';
 import { withTransaction } from '../../database/transaction.js';
-import { checkDateOfBirth, DATE_OF_BIRTH_MESSAGES } from '../auth/index.js';
+import { checkDateOfBirth, DATE_OF_BIRTH_MESSAGES, resolveAgeAsOf } from '../auth/index.js';
 import { SchoolsService } from '../schools/index.js';
 
 import type {
@@ -172,7 +172,11 @@ export class ChangeRequestsService {
     if (studentStatus(student) === 'MERGED') throw new AppError('STUDENT_MERGED');
 
     if (body.dateOfBirth !== undefined) {
-      const dob = checkDateOfBirth(body.dateOfBirth, student.registration_date);
+      const dob = checkDateOfBirth(
+        body.dateOfBirth,
+        student.registration_date,
+        await resolveAgeAsOf(this.deps.db, organizationId, student.registration_date),
+      );
       if (!dob.ok) {
         throw AppError.validation([
           { field: 'body.dateOfBirth', issue: DATE_OF_BIRTH_MESSAGES[dob.issue] },

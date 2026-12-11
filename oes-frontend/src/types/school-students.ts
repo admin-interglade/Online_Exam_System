@@ -130,6 +130,8 @@ export interface SchoolStudentOptions {
   grades: Array<{ value: number; label: string }>;
   genders: Array<{ value: Gender; label: string }>;
   ageRange: { min: number; max: number };
+  /** ISO date ages are counted on: the organization's age cut-off date, or today when unset. */
+  ageAsOf: string;
   categories: Array<{ id: string; name: string }>;
   statuses: SchoolStudentStatus[];
   consent: { requiredBelowAge: number; capturedAt: 'FIRST_LOGIN' };
