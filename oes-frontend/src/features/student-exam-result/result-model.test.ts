@@ -6,7 +6,6 @@ import { type SectionAnalysis } from '@/types/exam-evaluation';
 import {
   barWidth,
   comparisonBars,
-  downloadErrorText,
   formatMarks,
   formatNumber,
   formatPercent,
@@ -16,6 +15,7 @@ import {
   rankOfText,
   rankText,
   resultFailure,
+  scorecardErrorText,
 } from './result-model';
 
 const SECTION: SectionAnalysis = {
@@ -92,6 +92,6 @@ describe('result model', () => {
     expect(resultFailure(new ApiError('unauthorized', { status: 401 }))).toBe('SIGNED_OUT');
     expect(resultFailure(new ApiError('forbidden', { status: 403 }))).toBe('FORBIDDEN');
     expect(resultFailure(new ApiError('server', { status: 500 }))).toBe('OTHER');
-    expect(downloadErrorText(new ApiError('network'))).toMatch(/connection/);
+    expect(scorecardErrorText(new ApiError('network'))).toMatch(/connection/);
   });
 });

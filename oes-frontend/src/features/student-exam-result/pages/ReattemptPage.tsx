@@ -107,7 +107,11 @@ export function ReattemptPage() {
   const query = useReattemptEligibility();
   if (query.isPending) {
     return (
-      <div className={styles.page} aria-busy="true" aria-label="Checking your re-attempt eligibility">
+      <div
+        className={styles.page}
+        aria-busy="true"
+        aria-label="Checking your re-attempt eligibility"
+      >
         <Skeleton variant="block" height="var(--space-24)" />
       </div>
     );

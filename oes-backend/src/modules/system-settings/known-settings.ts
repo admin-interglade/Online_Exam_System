@@ -366,6 +366,37 @@ export const IMPROVEMENT_PLAN_CONFIG_SETTING = {
     }),
 } as const;
 
+/**
+ * Certificate eligibility rules (docs/certificates-api.md). Read when a published result is
+ * evaluated for certificates; a change applies to results evaluated afterwards, never to
+ * certificates already issued. Winner/merit are Level 3 (the final level) only.
+ */
+export const certificateRulesSchema = z
+  .object({
+    /** Levels (`LEVEL_1`…) whose published results earn a participation certificate. */
+    participationLevels: z.array(z.string().regex(/^[A-Z0-9_]{1,40}$/)).max(10),
+    /** Overall rank up to which a Level 3 result is a winner. */
+    winnerMaxRank: z.number().int().min(1).max(1_000),
+    /** Overall rank up to which a (non-winner) Level 3 result earns merit... */
+    meritMaxRank: z.number().int().min(1).max(100_000),
+    /** ...or the percentile from which it does (null: rank only). */
+    meritMinPercentile: z.number().min(0).max(100).nullable(),
+  })
+  .strict();
+export type CertificateRules = z.infer<typeof certificateRulesSchema>;
+
+export const CERTIFICATE_RULES_SETTING = {
+  key: 'certificates.rules',
+  schema: certificateRulesSchema,
+} as const;
+
+export const DEFAULT_CERTIFICATE_RULES: CertificateRules = {
+  participationLevels: ['LEVEL_1', 'LEVEL_2', 'LEVEL_3'],
+  winnerMaxRank: 3,
+  meritMaxRank: 10,
+  meritMinPercentile: 90,
+};
+
 export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodType>([
   [REGISTRATION_FEE_SETTING.key, REGISTRATION_FEE_SETTING.schema],
   [PRACTICE_DAILY_LIMIT_SETTING.key, PRACTICE_DAILY_LIMIT_SETTING.schema],
@@ -378,4 +409,5 @@ export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodT
   [RESULT_DOWNLOAD_SETTING.key, RESULT_DOWNLOAD_SETTING.schema],
   [EXAM_CONCURRENT_SESSION_POLICY_SETTING.key, EXAM_CONCURRENT_SESSION_POLICY_SETTING.schema],
   [IMPROVEMENT_PLAN_CONFIG_SETTING.key, IMPROVEMENT_PLAN_CONFIG_SETTING.schema],
+  [CERTIFICATE_RULES_SETTING.key, CERTIFICATE_RULES_SETTING.schema],
 ]);

@@ -83,6 +83,9 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `broadcasts:manage`                 | Send, schedule, change and cancel broadcasts; configure exam reminders     |           | ✓            |              |         |         |
 | `study-materials:view`              | Browse, open and download published study materials                        |           |              |              | ✓       |         |
 | `improvement-plan:view`             | View own improvement plan, recommendations and progress                    |           |              |              | ✓       |         |
+| `certificates:read`                 | View issued certificates, their history and templates                      | ✓         | ✓            |              |         |         |
+| `certificates:manage`               | Regenerate and revoke certificates; retry failed generation                | ✓         | ✓            |              |         |         |
+| `certificate-templates:manage`      | Create, version, activate and deactivate certificate templates             | ✓         | ✓            |              |         |         |
 | `reports:read`                      | View reports                                                               | ✓         | ✓            | ✓            |         |         |
 | `audit-logs:read`                   | View the audit trail                                                       | ✓         |              |              |         |         |
 | `configuration:read`                | View system configuration and its change history                           | ✓         | ✓            |              |         |         |

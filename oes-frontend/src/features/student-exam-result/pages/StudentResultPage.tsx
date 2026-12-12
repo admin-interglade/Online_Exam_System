@@ -7,9 +7,9 @@ import { normalizeApiError } from '@/services/api/api-error';
 import { type StudentResult } from '@/types/exam-evaluation';
 
 import { QualificationStatus } from '../components/QualificationStatus';
-import { ResultDownload } from '../components/ResultDownload';
 import { ResultNotPublished } from '../components/ResultNotPublished';
 import { ResultSummary } from '../components/ResultSummary';
+import { ScorecardDownload } from '../components/ScorecardDownload';
 import { SectionAnalysis } from '../components/SectionAnalysis';
 import { STUDENT_EXAM_RESULT_PATHS, STUDENT_EXAM_RUNNER_PATHS } from '../paths';
 import { type ResultFailure, resultFailure } from '../result-model';
@@ -49,7 +49,7 @@ function PublishedResult({ attemptId, result }: { attemptId: string; result: Stu
     <>
       <ResultSummary
         result={result}
-        actions={<ResultDownload attemptId={attemptId} available={result.download.available} />}
+        actions={<ScorecardDownload attemptId={attemptId} available={result.download.available} />}
       />
       <SectionAnalysis
         sections={sections}

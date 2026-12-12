@@ -32,6 +32,7 @@ registered student cannot sign in. Everything else the frontend calls is still u
 - Bulk question import (epic 55): `/api/v1/admin/question-imports`; see `oes-backend/docs/question-import-api.md`.
 - Exam templates (Portal Admin): `/api/v1/admin/exam-templates`; see `oes-backend/docs/exam-templates-api.md` and ADR 0020.
 - Student result view (2026-12-12): published result with section comparison, qualification and next steps, PDF download and Level 1 re-attempt eligibility; unpublished results are 409 `RESULT_NOT_PUBLISHED`. See `oes-backend/docs/student-result-api.md`; frontend `features/student-exam-result/`.
+- Certificates and scorecards (2026-12-12): scorecard PDF per attempt (`/student/exam-attempts/:id/scorecard`), automatic certificates from published results (participation, Level 1/2 qualified, Level 3 winner/merit), public verification at `/verify/:certificateNumber` (QR on the PDF), versioned admin templates and admin list/detail/regenerate/revoke. PDFs are served only through short-lived HMAC-signed links (`/api/v1/certificates/files/:token`); 410 means ask for a new link. Migration `202612180001_certificates`; see `oes-backend/docs/certificates-api.md` (thresholds and exam cycle "to confirm"); frontend `features/certificates/` (`/app/student/certificates`, `/app/certificates`).
 
 **Login (OES-35).** `POST /api/v1/auth/login` (email, mobile or username + password, optional
 "Remember me"), `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`. The session is an opaque token

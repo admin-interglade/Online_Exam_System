@@ -87,7 +87,9 @@ export function ResultSummary({
             </div>
             <div className={styles.fact}>
               <dt>Percentile</dt>
-              <dd>{result.percentile === null ? 'Not available' : formatNumber(result.percentile)}</dd>
+              <dd>
+                {result.percentile === null ? 'Not available' : formatNumber(result.percentile)}
+              </dd>
             </div>
             <div className={styles.fact}>
               <dt>Published on</dt>

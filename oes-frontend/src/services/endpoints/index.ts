@@ -10,6 +10,11 @@ export { ADMIN_PAYMENT_ENDPOINTS } from './admin-payment-endpoints';
 export { ADMIN_USER_ENDPOINTS } from './admin-user-endpoints';
 export { AUTH_ENDPOINTS } from './auth-endpoints';
 export { BROADCAST_ENDPOINTS } from './broadcast-endpoints';
+export {
+  ADMIN_CERTIFICATE_ENDPOINTS,
+  PUBLIC_CERTIFICATE_ENDPOINTS,
+  STUDENT_CERTIFICATE_ENDPOINTS,
+} from './certificate-endpoints';
 export { COMPETITION_REGISTRATION_ENDPOINTS } from './competition-registration-endpoints';
 export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
 export {

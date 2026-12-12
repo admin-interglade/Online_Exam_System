@@ -14,6 +14,8 @@ const PRODUCTION_ENV = {
   CAPTCHA_SECRET_KEY: 'test-captcha-secret',
   AUTH_PASSWORD_RESET_URL: 'https://exams.example-school.in/reset-password',
   AUTH_INVITATION_URL: 'https://exams.example-school.in/accept-invitation',
+  CERTIFICATES_PUBLIC_API_URL: 'https://exams.example-school.in/api/v1',
+  CERTIFICATES_VERIFY_URL: 'https://exams.example-school.in/verify',
 };
 
 function issuesOf(env: Record<string, string>): string[] {

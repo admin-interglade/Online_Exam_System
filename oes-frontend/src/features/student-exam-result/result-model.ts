@@ -136,12 +136,7 @@ export function comparisonBars(section: SectionAnalysis): ComparisonBar[] {
 
 /** How the result request failed, in the student's words. */
 export type ResultFailure =
-  | 'NOT_PUBLISHED'
-  | 'IN_PROGRESS'
-  | 'NOT_FOUND'
-  | 'SIGNED_OUT'
-  | 'FORBIDDEN'
-  | 'OTHER';
+  'NOT_PUBLISHED' | 'IN_PROGRESS' | 'NOT_FOUND' | 'SIGNED_OUT' | 'FORBIDDEN' | 'OTHER';
 
 export function resultFailure(error: ApiError): ResultFailure {
   if (error.code === 'RESULT_NOT_PUBLISHED') return 'NOT_PUBLISHED';
@@ -153,9 +148,14 @@ export function resultFailure(error: ApiError): ResultFailure {
 }
 
 /** The download failed: why, without technical detail. */
-export function downloadErrorText(error: ApiError): string {
+/** Readable text for a failed scorecard download (the backend's code decides the case). */
+export function scorecardErrorText(error: ApiError): string {
+  if (error.code === 'RESULT_NOT_PUBLISHED') return 'Your result has not been published yet.';
+  if (error.code === 'RESULT_DOWNLOAD_UNAVAILABLE') {
+    return 'Scorecard download is not available for this exam.';
+  }
   if (error.kind === 'conflict') {
-    return 'Your result cannot be downloaded right now. Please try again later.';
+    return 'Your scorecard cannot be downloaded right now. Please try again later.';
   }
   if (error.kind === 'notFound') return 'This result could not be found.';
   if (error.kind === 'network' || error.kind === 'timeout') {

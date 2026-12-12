@@ -454,6 +454,17 @@ export const envSchema = z
     ADMIT_CARD_SIGNING_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     PUBLIC_APP_URL: z.url().optional(),
 
+    // Certificates and scorecards (docs/certificates-api.md). CERTIFICATES_PUBLIC_API_URL is the
+    // browser-reachable base of this API (…/api/v1): short-lived signed download links point at
+    // it. CERTIFICATES_VERIFY_URL is the public verification page the QR code opens
+    // (`${CERTIFICATES_VERIFY_URL}/<certificate number>`). Links live CERTIFICATES_LINK_TTL_SECONDS.
+    CERTIFICATES_PUBLIC_API_URL: z.url().default('http://localhost:8080/api/v1'),
+    CERTIFICATES_VERIFY_URL: z.url().default('http://localhost:5173/verify'),
+    CERTIFICATES_LINK_TTL_SECONDS: int(300, 30, 3_600),
+    CERTIFICATES_WORKER_ENABLED: flag(true),
+    CERTIFICATES_VERIFY_RATE_LIMIT_MAX: int(60, 1, 10_000),
+    CERTIFICATES_VERIFY_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
+
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   })
@@ -552,6 +563,10 @@ export const envSchema = z
     }
     if (env.QUEUE_URL !== undefined && !env.QUEUE_URL.startsWith('https://')) {
       fail('QUEUE_URL', 'must use https:// in staging and production');
+    }
+    for (const key of ['CERTIFICATES_PUBLIC_API_URL', 'CERTIFICATES_VERIFY_URL'] as const) {
+      if (!env[key].startsWith('https://'))
+        fail(key, 'must use https:// in staging and production');
     }
     if (/change[-_]?me|placeholder|example/i.test(env.COOKIE_SECRET)) {
       fail('COOKIE_SECRET', 'must be a generated secret, not the .env.example placeholder');

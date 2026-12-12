@@ -268,6 +268,17 @@ export interface AppConfig {
     readonly outbox: { readonly relayEnabled: boolean; readonly batchSize: number };
     readonly monitorIntervalMs: number;
   };
+  readonly certificates: {
+    /** Browser-reachable base of this API (`…/api/v1`); signed download links point at it. */
+    readonly publicApiUrl: string;
+    /** Public verification page; the QR code opens `${verifyUrl}/<certificate number>`. */
+    readonly verifyUrl: string;
+    /** Lifetime of a signed download link, in seconds. */
+    readonly linkTtlSeconds: number;
+    /** Whether this process issues certificates in the background (needs jobs.enabled too). */
+    readonly workerEnabled: boolean;
+    readonly verifyRateLimit: { readonly max: number; readonly windowMs: number };
+  };
 }
 
 /** Thrown when the environment is invalid. Lists variable names only, never their values. */
@@ -516,6 +527,16 @@ export function loadConfig(
       workerEnabled: env.EVALUATION_WORKER_ENABLED,
       concurrency: env.EVALUATION_WORKER_CONCURRENCY,
       batchSize: env.EVALUATION_WORKER_BATCH_SIZE,
+    },
+    certificates: {
+      publicApiUrl: env.CERTIFICATES_PUBLIC_API_URL.replace(/\/+$/, ''),
+      verifyUrl: env.CERTIFICATES_VERIFY_URL.replace(/\/+$/, ''),
+      linkTtlSeconds: env.CERTIFICATES_LINK_TTL_SECONDS,
+      workerEnabled: env.CERTIFICATES_WORKER_ENABLED,
+      verifyRateLimit: {
+        max: env.CERTIFICATES_VERIFY_RATE_LIMIT_MAX,
+        windowMs: env.CERTIFICATES_VERIFY_RATE_LIMIT_WINDOW_MS,
+      },
     },
     studyMaterials: {
       signedUrlTtlSeconds: env.STUDY_MATERIALS_SIGNED_URL_TTL_SECONDS,

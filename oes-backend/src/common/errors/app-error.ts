@@ -183,6 +183,13 @@ export const ERROR_CODES = {
   PRACTICE_TEST_NOT_AVAILABLE: 'PRACTICE_TEST_NOT_AVAILABLE',
   PLAN_NOT_ACTIVE: 'PLAN_NOT_ACTIVE',
   ACTIVITY_NOT_ELIGIBLE: 'ACTIVITY_NOT_ELIGIBLE',
+  // Certificates and scorecards (docs/certificates-api.md)
+  CERTIFICATE_NOT_FOUND: 'CERTIFICATE_NOT_FOUND',
+  CERTIFICATE_NOT_ISSUED: 'CERTIFICATE_NOT_ISSUED',
+  CERTIFICATE_REVOKED: 'CERTIFICATE_REVOKED',
+  CERTIFICATE_STATUS_CONFLICT: 'CERTIFICATE_STATUS_CONFLICT',
+  TEMPLATE_VERSION_CONFLICT: 'TEMPLATE_VERSION_CONFLICT',
+  DOWNLOAD_LINK_EXPIRED: 'DOWNLOAD_LINK_EXPIRED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -340,6 +347,12 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   PRACTICE_TEST_NOT_AVAILABLE: 409,
   PLAN_NOT_ACTIVE: 409,
   ACTIVITY_NOT_ELIGIBLE: 422,
+  CERTIFICATE_NOT_FOUND: 404,
+  CERTIFICATE_NOT_ISSUED: 409,
+  CERTIFICATE_REVOKED: 409,
+  CERTIFICATE_STATUS_CONFLICT: 409,
+  TEMPLATE_VERSION_CONFLICT: 409,
+  DOWNLOAD_LINK_EXPIRED: 410,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -521,6 +534,13 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PLAN_NOT_ACTIVE: 'This plan is no longer active. Open your latest plan to keep going.',
   ACTIVITY_NOT_ELIGIBLE:
     'This activity cannot be counted yet. Spend a little more time with the material first.',
+  CERTIFICATE_NOT_FOUND: 'No certificate was found with this number.',
+  CERTIFICATE_NOT_ISSUED: 'This certificate is not ready for download yet.',
+  CERTIFICATE_REVOKED: 'This certificate has been revoked.',
+  CERTIFICATE_STATUS_CONFLICT: "This change is not allowed in the certificate's current status.",
+  TEMPLATE_VERSION_CONFLICT:
+    'This template was changed by someone else. Reload it and apply your changes again.',
+  DOWNLOAD_LINK_EXPIRED: 'This download link has expired. Request the download again.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

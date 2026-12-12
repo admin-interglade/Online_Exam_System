@@ -376,6 +376,8 @@ describe('OpenAPI', () => {
         CAPTCHA_SECRET_KEY: 'test-captcha-secret',
         AUTH_PASSWORD_RESET_URL: 'https://exams.test/reset-password',
         AUTH_INVITATION_URL: 'https://exams.test/accept-invitation',
+        CERTIFICATES_PUBLIC_API_URL: 'https://exams.test/api/v1',
+        CERTIFICATES_VERIFY_URL: 'https://exams.test/verify',
       },
     });
     const response = await app.inject({

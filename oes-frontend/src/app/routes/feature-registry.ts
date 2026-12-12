@@ -5,6 +5,7 @@ import { adminUsersModule } from '@/features/admin-users/routes';
 import { admitCardVerificationModule } from '@/features/admit-card-verification/routes';
 import { authenticationModule } from '@/features/authentication/routes';
 import { broadcastsModule } from '@/features/broadcasts/routes';
+import { certificatesModule } from '@/features/certificates/routes';
 import { competitionRegistrationModule } from '@/features/competition-registration/routes';
 import { dashboardsModule } from '@/features/dashboards/routes';
 import { emailNotificationsModule } from '@/features/email-notifications/routes';
@@ -96,6 +97,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   admitCardVerificationModule,
   studentExamRunnerModule,
   studentExamResultModule,
+  certificatesModule,
   guardianConsentModule,
   notificationsModule,
   competitionRegistrationModule,

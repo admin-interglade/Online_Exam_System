@@ -234,6 +234,22 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     description: 'View own improvement plan, recommendations and progress',
     roles: [STUDENT],
   },
+  // Certificates and scorecards (migration 202612180001, docs/certificates-api.md)
+  {
+    code: 'certificates:read',
+    description: 'View issued certificates, their history and templates',
+    roles: CENTRAL,
+  },
+  {
+    code: 'certificates:manage',
+    description: 'Regenerate and revoke certificates; retry failed generation',
+    roles: CENTRAL,
+  },
+  {
+    code: 'certificate-templates:manage',
+    description: 'Create, version, activate and deactivate certificate templates',
+    roles: CENTRAL,
+  },
   // Reporting, audit, configuration
   { code: 'reports:read', description: 'View reports', roles: ADMINS },
   { code: 'audit-logs:read', description: 'View the audit trail', roles: [ORGANIZATION_ADMIN] },

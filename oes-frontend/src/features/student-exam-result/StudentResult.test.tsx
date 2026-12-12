@@ -9,6 +9,7 @@ import { router } from '@/app/routes/router';
 import { STUDENT_EXAM_START_PATHS } from '@/features/student-exam-start/paths';
 import { STUDENT_LEVEL_PATHS } from '@/features/student-level-2/access';
 import { ApiError } from '@/services/api/api-error';
+import { certificateService } from '@/services/certificates/certificate-service';
 import { examEvaluationService } from '@/services/exam-evaluation/exam-evaluation-service';
 import { store } from '@/store';
 import { sessionCleared, sessionEstablished } from '@/store/slices/auth-slice';
@@ -103,8 +104,7 @@ const NOT_QUALIFIED: StudentResult = {
   },
 };
 
-const notPublished = () =>
-  new ApiError('conflict', { status: 409, code: 'RESULT_NOT_PUBLISHED' });
+const notPublished = () => new ApiError('conflict', { status: 409, code: 'RESULT_NOT_PUBLISHED' });
 
 let resultSpy: MockInstance<typeof examEvaluationService.fetchResult>;
 
@@ -166,14 +166,18 @@ describe('student result page: published', () => {
   it('shows each section with the anonymous average, topper score and signed differences', async () => {
     resultSpy.mockResolvedValue(PUBLISHED);
     await open();
-    const sections = within(await screen.findByRole('region', { name: 'Section-wise performance' }));
+    const sections = within(
+      await screen.findByRole('region', { name: 'Section-wise performance' }),
+    );
     const maths = within(sections.getByRole('listitem', { name: 'Mathematical Ability' }));
     expect(maths.getAllByText('42 / 50').length).toBeGreaterThan(0);
     expect(maths.getByText('84%')).toBeInTheDocument();
-    expect(maths.getByText('Section average', { selector: 'dt' }).nextElementSibling).toHaveTextContent('31.5');
-    expect(maths.getByText('Topper score', { selector: 'dt' }).nextElementSibling).toHaveTextContent(
-      '50',
-    );
+    expect(
+      maths.getByText('Section average', { selector: 'dt' }).nextElementSibling,
+    ).toHaveTextContent('31.5');
+    expect(
+      maths.getByText('Topper score', { selector: 'dt' }).nextElementSibling,
+    ).toHaveTextContent('50');
     expect(maths.getByText('+10.5')).toBeInTheDocument();
     expect(maths.getByText('-8')).toBeInTheDocument();
     // The visual comparison: you, average, topper.
@@ -267,42 +271,68 @@ describe('student result page: published', () => {
   });
 });
 
-describe('student result page: download', () => {
-  it('downloads the official PDF once, ignoring clicks while it runs', async () => {
+describe('student result page: scorecard download', () => {
+  const LINK = {
+    attemptId: ATTEMPT_ID,
+    scorecardId: 'SC-2026-0123456789',
+    level: 'LEVEL_1',
+    downloadUrl: 'https://api.example.test/api/v1/certificates/files/signed-token',
+    expiresIn: 300,
+  };
+
+  it('asks for a signed link once, ignoring clicks while it runs, and opens it', async () => {
     const user = userEvent.setup();
     resultSpy.mockResolvedValue(PUBLISHED);
-    const save = vi.spyOn(download, 'saveBlob').mockImplementation(() => undefined);
-    let finish: (value: { blob: Blob; fileName: string }) => void = () => undefined;
-    const downloadSpy = vi.spyOn(examEvaluationService, 'downloadResult').mockImplementation(
+    const opened = vi.spyOn(download, 'openDownloadLink').mockImplementation(() => undefined);
+    let finish: (value: typeof LINK) => void = () => undefined;
+    const scorecardSpy = vi.spyOn(certificateService, 'scorecard').mockImplementation(
       () =>
         new Promise((resolve) => {
           finish = resolve;
         }),
     );
     await open();
-    const button = await screen.findByRole('button', { name: 'Download result' });
+    const button = await screen.findByRole('button', { name: 'Download Scorecard' });
     await user.click(button);
     await user.click(button);
-    expect(downloadSpy).toHaveBeenCalledTimes(1);
+    expect(scorecardSpy).toHaveBeenCalledTimes(1);
+    expect(scorecardSpy).toHaveBeenCalledWith(ATTEMPT_ID);
     expect(button).toBeDisabled();
 
-    const blob = new Blob(['%PDF-'], { type: 'application/pdf' });
     await act(async () => {
-      finish({ blob, fileName: `result-${ATTEMPT_ID}.pdf` });
+      finish(LINK);
       await Promise.resolve();
     });
     await waitFor(() => {
-      expect(save).toHaveBeenCalledWith(blob, `result-${ATTEMPT_ID}.pdf`);
+      expect(opened).toHaveBeenCalledWith(LINK.downloadUrl);
     });
-    expect(screen.getByRole('button', { name: 'Download result' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Download Scorecard' })).toBeEnabled();
+    expect(screen.getByText('Scorecard reference SC-2026-0123456789')).toBeInTheDocument();
+  });
+
+  it('asks for a new link on every download', async () => {
+    const user = userEvent.setup();
+    resultSpy.mockResolvedValue(PUBLISHED);
+    vi.spyOn(download, 'openDownloadLink').mockImplementation(() => undefined);
+    const scorecardSpy = vi.spyOn(certificateService, 'scorecard').mockResolvedValue(LINK);
+    await open();
+    const button = await screen.findByRole('button', { name: 'Download Scorecard' });
+    await user.click(button);
+    await waitFor(() => {
+      expect(button).toBeEnabled();
+    });
+    await user.click(button);
+    await waitFor(() => {
+      expect(scorecardSpy).toHaveBeenCalledTimes(2);
+    });
   });
 
   it('says so when the download fails', async () => {
     const user = userEvent.setup();
     resultSpy.mockResolvedValue(PUBLISHED);
-    vi.spyOn(examEvaluationService, 'downloadResult').mockRejectedValue(new ApiError('network'));
+    vi.spyOn(certificateService, 'scorecard').mockRejectedValue(new ApiError('network'));
     await open();
-    await user.click(await screen.findByRole('button', { name: 'Download result' }));
+    await user.click(await screen.findByRole('button', { name: 'Download Scorecard' }));
     expect(await screen.findByText('Download failed')).toBeInTheDocument();
     expect(screen.getByText(/Check your connection/)).toBeInTheDocument();
   });
@@ -311,7 +341,7 @@ describe('student result page: download', () => {
     resultSpy.mockResolvedValue({ ...PUBLISHED, download: { available: false } });
     await open();
     expect(await heading()).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Download result' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download Scorecard' })).not.toBeInTheDocument();
   });
 });
 

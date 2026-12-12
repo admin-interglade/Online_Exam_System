@@ -2,6 +2,13 @@ import { adminDashboardModule } from './admin-dashboard/index.js';
 import { adminUserManagementModule } from './admin-user-management/index.js';
 import { authModule } from './auth/index.js';
 import { broadcastsModule, examRemindersModule } from './broadcasts/index.js';
+import {
+  certificatesAdminModule,
+  certificateTemplatesModule,
+  publicCertificatesModule,
+  studentCertificatesModule,
+  studentScorecardModule,
+} from './certificates/index.js';
 import { connectivityModule } from './connectivity/index.js';
 import { contactRequestsAdminModule, contactRequestsModule } from './contact-requests/index.js';
 import {
@@ -138,6 +145,11 @@ export const appModules: readonly AppModule[] = [
   levelEligibilityModule,
   improvementPlanModule,
   studentExamResultModule,
+  studentScorecardModule,
+  studentCertificatesModule,
+  publicCertificatesModule,
+  certificateTemplatesModule,
+  certificatesAdminModule,
   connectivityModule,
   emailTemplatesModule,
   emailNotificationsModule,

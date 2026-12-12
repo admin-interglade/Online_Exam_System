@@ -26,9 +26,13 @@ export const maintenanceModule: AppModule = {
 
 export { ConfigurationService } from './configuration.service.js';
 export {
+  CERTIFICATE_RULES_SETTING,
+  type CertificateRules,
+  certificateRulesSchema,
   CONCURRENT_SESSION_POLICIES,
   type ConcurrentSessionPolicy,
   concurrentSessionPolicySchema,
+  DEFAULT_CERTIFICATE_RULES,
   DEFAULT_CONCURRENT_SESSION_POLICY,
   DEFAULT_IMPROVEMENT_PLAN_CONFIG,
   DEFAULT_PRACTICE_ANALYTICS_MIN_QUESTIONS,
