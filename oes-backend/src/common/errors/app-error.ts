@@ -146,7 +146,6 @@ export const ERROR_CODES = {
   STUDY_MATERIAL_FILE_REJECTED: 'STUDY_MATERIAL_FILE_REJECTED',
   STUDY_MATERIAL_VIDEO_URL_INVALID: 'STUDY_MATERIAL_VIDEO_URL_INVALID',
   STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 'STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED',
-<<<<<<< Updated upstream
   // Message queue (docs/message-queue.md)
   DEAD_LETTER_ALREADY_HANDLED: 'DEAD_LETTER_ALREADY_HANDLED',
   DEAD_LETTER_NOT_REPLAYABLE: 'DEAD_LETTER_NOT_REPLAYABLE',
@@ -178,14 +177,12 @@ export const ERROR_CODES = {
   RESULTS_NOT_FINALIZED: 'RESULTS_NOT_FINALIZED',
   RANKING_NOT_READY: 'RANKING_NOT_READY',
   LEADERBOARD_HIDDEN: 'LEADERBOARD_HIDDEN',
-=======
   // Personalised improvement plan (docs/improvement-plan-api.md)
   IMPROVEMENT_PLAN_NOT_FOUND: 'IMPROVEMENT_PLAN_NOT_FOUND',
   IMPROVEMENT_PLAN_NOT_AVAILABLE: 'IMPROVEMENT_PLAN_NOT_AVAILABLE',
   PRACTICE_TEST_NOT_AVAILABLE: 'PRACTICE_TEST_NOT_AVAILABLE',
   PLAN_NOT_ACTIVE: 'PLAN_NOT_ACTIVE',
   ACTIVITY_NOT_ELIGIBLE: 'ACTIVITY_NOT_ELIGIBLE',
->>>>>>> Stashed changes
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -310,7 +307,6 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   STUDY_MATERIAL_FILE_REJECTED: 422,
   STUDY_MATERIAL_VIDEO_URL_INVALID: 422,
   STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 403,
-<<<<<<< Updated upstream
   DEAD_LETTER_ALREADY_HANDLED: 409,
   DEAD_LETTER_NOT_REPLAYABLE: 422,
   LEVEL2_NOT_PUBLISHED: 409,
@@ -339,13 +335,11 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   RESULTS_NOT_FINALIZED: 409,
   RANKING_NOT_READY: 409,
   LEADERBOARD_HIDDEN: 403,
-=======
   IMPROVEMENT_PLAN_NOT_FOUND: 404,
   IMPROVEMENT_PLAN_NOT_AVAILABLE: 404,
   PRACTICE_TEST_NOT_AVAILABLE: 409,
   PLAN_NOT_ACTIVE: 409,
   ACTIVITY_NOT_ELIGIBLE: 422,
->>>>>>> Stashed changes
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -491,7 +485,6 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   STUDY_MATERIAL_FILE_REJECTED: 'This file cannot be accepted for this study material.',
   STUDY_MATERIAL_VIDEO_URL_INVALID: 'This video link is not allowed.',
   STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 'Downloading is not allowed for this study material.',
-<<<<<<< Updated upstream
   DEAD_LETTER_ALREADY_HANDLED: 'This message has already been replayed or resolved.',
   DEAD_LETTER_NOT_REPLAYABLE:
     'This message cannot be replayed: it is not a valid message of a supported type and version.',
@@ -522,14 +515,12 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   RESULTS_NOT_FINALIZED: 'Finalize the results first.',
   RANKING_NOT_READY: 'Calculate the ranking from the finalized results first.',
   LEADERBOARD_HIDDEN: 'The leaderboard is not available.',
-=======
   IMPROVEMENT_PLAN_NOT_FOUND: 'This improvement plan item was not found.',
   IMPROVEMENT_PLAN_NOT_AVAILABLE: 'An improvement plan is not available for you right now.',
   PRACTICE_TEST_NOT_AVAILABLE: 'This practice test is not available right now.',
   PLAN_NOT_ACTIVE: 'This plan is no longer active. Open your latest plan to keep going.',
   ACTIVITY_NOT_ELIGIBLE:
     'This activity cannot be counted yet. Spend a little more time with the material first.',
->>>>>>> Stashed changes
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

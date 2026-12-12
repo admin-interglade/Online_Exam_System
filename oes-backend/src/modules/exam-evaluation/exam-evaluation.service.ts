@@ -285,15 +285,12 @@ export class ExamEvaluationService {
           { err: error, attemptId: job.attempt_id },
           'level eligibility failed',
         );
-<<<<<<< Updated upstream
-=======
       });
       await this.deps.improvementPlans?.reconcileAttempt(job.attempt_id).catch((error: unknown) => {
         this.deps.logger?.error(
           { err: error, attemptId: job.attempt_id },
           'improvement plan failed',
         );
->>>>>>> Stashed changes
       });
     }
     return outcome;
