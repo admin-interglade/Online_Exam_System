@@ -325,7 +325,8 @@ export class PracticeTestsRepository {
   /**
    * Published study materials related to a practice test: of the organization, not narrowed to
    * another school, for the attempt's category (or no category), with no exam or level
-   * restriction. Only materials with an https link are useful to the student.
+   * restriction. Only materials with an https link are useful to the student. Materials the
+   * library restricts to some students (visibility other than ALL_STUDENTS) are left out.
    */
   relatedMaterials(
     organizationId: string,
@@ -338,6 +339,17 @@ export class PracticeTestsRepository {
       .select(['m.id', 'm.title', 'm.description', 'm.material_type', 'm.external_url'])
       .where('m.organization_id', '=', organizationId)
       .where('m.is_published', '=', true)
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('study_material_visibility as sv')
+              .select('sv.material_id')
+              .whereRef('sv.material_id', '=', 'm.id')
+              .where('sv.visibility_type', '<>', 'ALL_STUDENTS'),
+          ),
+        ),
+      )
       .where('m.external_url', 'is not', null)
       .where('m.exam_id', 'is', null)
       .where('m.exam_level_id', 'is', null)

@@ -135,6 +135,16 @@ export const ERROR_CODES = {
   // Next-level eligibility (docs/level-eligibility-api.md)
   ALREADY_ELIGIBLE: 'ALREADY_ELIGIBLE',
   ELIGIBILITY_LOCKED: 'ELIGIBILITY_LOCKED',
+  // Study material library (docs/study-materials-api.md)
+  STUDY_MATERIAL_NOT_FOUND: 'STUDY_MATERIAL_NOT_FOUND',
+  STUDY_MATERIAL_CONFLICT: 'STUDY_MATERIAL_CONFLICT',
+  STUDY_MATERIAL_ARCHIVED: 'STUDY_MATERIAL_ARCHIVED',
+  STUDY_MATERIAL_TYPE_LOCKED: 'STUDY_MATERIAL_TYPE_LOCKED',
+  STUDY_MATERIAL_CLASSIFICATION_INVALID: 'STUDY_MATERIAL_CLASSIFICATION_INVALID',
+  STUDY_MATERIAL_NOT_PUBLISHABLE: 'STUDY_MATERIAL_NOT_PUBLISHABLE',
+  STUDY_MATERIAL_FILE_REJECTED: 'STUDY_MATERIAL_FILE_REJECTED',
+  STUDY_MATERIAL_VIDEO_URL_INVALID: 'STUDY_MATERIAL_VIDEO_URL_INVALID',
+  STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 'STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -249,6 +259,15 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   EVALUATION_IN_PROGRESS: 409,
   ALREADY_ELIGIBLE: 409,
   ELIGIBILITY_LOCKED: 409,
+  STUDY_MATERIAL_NOT_FOUND: 404,
+  STUDY_MATERIAL_CONFLICT: 409,
+  STUDY_MATERIAL_ARCHIVED: 409,
+  STUDY_MATERIAL_TYPE_LOCKED: 409,
+  STUDY_MATERIAL_CLASSIFICATION_INVALID: 422,
+  STUDY_MATERIAL_NOT_PUBLISHABLE: 422,
+  STUDY_MATERIAL_FILE_REJECTED: 422,
+  STUDY_MATERIAL_VIDEO_URL_INVALID: 422,
+  STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 403,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -380,6 +399,18 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   EVALUATION_IN_PROGRESS: 'Evaluations of this exam are still in progress.',
   ALREADY_ELIGIBLE: 'This student is already eligible for this exam.',
   ELIGIBILITY_LOCKED: 'This eligibility has already been used and cannot be changed.',
+  STUDY_MATERIAL_NOT_FOUND: 'This study material was not found.',
+  STUDY_MATERIAL_CONFLICT:
+    'This study material was changed by someone else. Reload it and try again.',
+  STUDY_MATERIAL_ARCHIVED: 'This study material is archived. Restore it first.',
+  STUDY_MATERIAL_TYPE_LOCKED:
+    'The type cannot be changed once the material has a file, link or content.',
+  STUDY_MATERIAL_CLASSIFICATION_INVALID: 'The level, category, section or topic is not valid.',
+  STUDY_MATERIAL_NOT_PUBLISHABLE:
+    'This study material cannot be published until its problems are fixed.',
+  STUDY_MATERIAL_FILE_REJECTED: 'This file cannot be accepted for this study material.',
+  STUDY_MATERIAL_VIDEO_URL_INVALID: 'This video link is not allowed.',
+  STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 'Downloading is not allowed for this study material.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

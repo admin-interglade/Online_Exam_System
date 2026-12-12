@@ -47,6 +47,7 @@
     "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
+    "sanitize-html": "^2.18.2",
     "swagger-ui-express": "^5.0.1",
     "zod": "^4.6.7"
   },
@@ -58,6 +59,7 @@
     "@types/node": "^22.20.7",
     "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
+    "@types/sanitize-html": "^2.16.2",
     "@types/swagger-ui-express": "^4.1.8",
     "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^9.39.5",

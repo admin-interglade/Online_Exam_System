@@ -196,6 +196,16 @@ export interface AppConfig {
     /** Jobs claimed per worker tick. */
     readonly batchSize: number;
   };
+  readonly studyMaterials: {
+    /** Lifetime of a signed view or download URL. */
+    readonly signedUrlTtlSeconds: number;
+    /** Largest document upload (PDF, Office, image). */
+    readonly maxFileBytes: number;
+    /** Largest video upload. */
+    readonly maxVideoBytes: number;
+    /** Allowed video link host suffixes, lower case. */
+    readonly videoProviders: readonly string[];
+  };
 }
 
 /** Thrown when the environment is invalid. Lists variable names only, never their values. */
@@ -434,6 +444,12 @@ export function loadConfig(
       workerEnabled: env.EVALUATION_WORKER_ENABLED,
       concurrency: env.EVALUATION_WORKER_CONCURRENCY,
       batchSize: env.EVALUATION_WORKER_BATCH_SIZE,
+    },
+    studyMaterials: {
+      signedUrlTtlSeconds: env.STUDY_MATERIALS_SIGNED_URL_TTL_SECONDS,
+      maxFileBytes: env.STUDY_MATERIALS_MAX_FILE_BYTES,
+      maxVideoBytes: env.STUDY_MATERIALS_MAX_VIDEO_BYTES,
+      videoProviders: env.STUDY_MATERIALS_VIDEO_PROVIDERS,
     },
   };
 }

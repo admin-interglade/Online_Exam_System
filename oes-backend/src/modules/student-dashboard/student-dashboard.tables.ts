@@ -2,6 +2,8 @@ import type { ColumnType, Generated } from 'kysely';
 
 // Side-effect import: brings the payments module's table declarations into scope.
 import type {} from '../payments/payments.tables.js';
+// `study_materials` is declared by the study-materials module, which owns the table.
+import type {} from '../study-materials/study-materials.tables.js';
 
 /**
  * Kysely types for the tables the dashboard READS. They are declared here, with the module that
@@ -19,21 +21,6 @@ export interface ResultsTable {
   rank: number | null;
   outcome: 'PASS' | 'FAIL' | 'DISQUALIFIED';
   status: 'PROVISIONAL' | 'PUBLISHED' | 'WITHHELD';
-  published_at: Date | null;
-}
-
-export interface StudyMaterialsTable {
-  id: Generated<string>;
-  organization_id: string;
-  school_id: string | null;
-  category_id: string | null;
-  exam_level_id: string | null;
-  exam_id: string | null;
-  title: string;
-  description: string | null;
-  material_type: 'PDF' | 'DOCUMENT' | 'VIDEO' | 'IMAGE' | 'LINK';
-  external_url: string | null;
-  is_published: boolean;
   published_at: Date | null;
 }
 
@@ -97,7 +84,6 @@ export interface AnnouncementsTable {
 declare module '../../database/schema.js' {
   interface Database {
     results: ResultsTable;
-    study_materials: StudyMaterialsTable;
     practice_attempts: PracticeAttemptsTable;
     announcements: AnnouncementsTable;
   }

@@ -215,7 +215,8 @@ export class StudentDashboardRepository {
 
   /**
    * Published materials this student may see: organization-wide, or narrowed to their school,
-   * category, level or the upcoming exam. Exam- and level-specific items rank first.
+   * category, level or the upcoming exam. Exam- and level-specific items rank first. Materials
+   * the library restricts to some students (visibility other than ALL_STUDENTS) are left out.
    */
   async listStudyMaterials(
     student: { organizationId: string; schoolId: string | null; categoryId: string | null },
@@ -238,6 +239,17 @@ export class StudentDashboardRepository {
       ])
       .where('m.organization_id', '=', student.organizationId)
       .where('m.is_published', '=', true)
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom('study_material_visibility as sv')
+              .select('sv.material_id')
+              .whereRef('sv.material_id', '=', 'm.id')
+              .where('sv.visibility_type', '<>', 'ALL_STUDENTS'),
+          ),
+        ),
+      )
       .where((eb) =>
         student.schoolId
           ? eb.or([eb('m.school_id', 'is', null), eb('m.school_id', '=', student.schoolId)])

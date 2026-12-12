@@ -14,7 +14,8 @@ import { randomUUID } from 'node:crypto';
  * 6. Record uploader, tenant, checksum (SHA-256) and size for audit.
  */
 
-export type DetectedFileType = 'pdf' | 'png' | 'jpeg' | 'gif' | 'webp' | 'zip';
+export type DetectedFileType =
+  'pdf' | 'png' | 'jpeg' | 'gif' | 'webp' | 'zip' | 'docx' | 'xlsx' | 'pptx' | 'mp4' | 'webm';
 
 export const UPLOAD_LIMITS = {
   /** Default per-file ceiling. Modules may set lower limits, never higher without review. */
@@ -30,6 +31,11 @@ export const MIME_BY_TYPE: Readonly<Record<DetectedFileType, string>> = {
   gif: 'image/gif',
   webp: 'image/webp',
   zip: 'application/zip',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
 };
 
 const startsWith = (buffer: Uint8Array, signature: readonly number[], offset = 0) =>
@@ -45,6 +51,24 @@ export function detectFileType(head: Uint8Array): DetectedFileType | null {
     return 'webp';
   }
   if (startsWith(head, [0x50, 0x4b, 0x03, 0x04])) return 'zip';
+  // MP4: an "ftyp" box at offset 4. WebM / Matroska: the EBML header.
+  if (startsWith(head, [0x66, 0x74, 0x79, 0x70], 4)) return 'mp4';
+  if (startsWith(head, [0x1a, 0x45, 0xdf, 0xa3])) return 'webm';
+  return null;
+}
+
+/**
+ * Tells an Office Open XML file from a plain ZIP by the part names stored in the archive
+ * (`word/`, `xl/`, `ppt/` next to `[Content_Types].xml`). `bytes` is the whole file or at least
+ * its first megabyte; returns `null` for a ZIP that is not an Office file.
+ */
+export function detectOfficeType(bytes: Uint8Array): 'docx' | 'xlsx' | 'pptx' | null {
+  if (detectFileType(bytes) !== 'zip') return null;
+  const buffer = Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  if (!buffer.includes('[Content_Types].xml')) return null;
+  if (buffer.includes('word/')) return 'docx';
+  if (buffer.includes('xl/')) return 'xlsx';
+  if (buffer.includes('ppt/')) return 'pptx';
   return null;
 }
 

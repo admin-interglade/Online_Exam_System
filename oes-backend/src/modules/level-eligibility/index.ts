@@ -36,6 +36,7 @@ export const levelEligibilityModule: AppModule = {
   },
 };
 
+export { qualifiedLevelIds } from './level-eligibility.qualification.js';
 export {
   derivedStatus,
   grantsAccess,

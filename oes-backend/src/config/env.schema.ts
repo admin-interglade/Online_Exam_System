@@ -320,6 +320,22 @@ export const envSchema = z
     EVALUATION_WORKER_CONCURRENCY: int(4, 1, 64),
     EVALUATION_WORKER_BATCH_SIZE: int(25, 1, 500),
 
+    // Study material library (docs/study-materials-api.md). Signed URL lifetime in seconds (60 to
+    // 900), the largest document and video upload in bytes (the body is buffered in memory), and
+    // the comma list of host suffixes a video link may point to.
+    STUDY_MATERIALS_SIGNED_URL_TTL_SECONDS: int(600, 60, 900),
+    STUDY_MATERIALS_MAX_FILE_BYTES: int(25 * 1024 * 1024, 1024, 100 * 1024 * 1024),
+    STUDY_MATERIALS_MAX_VIDEO_BYTES: int(100 * 1024 * 1024, 1024, 500 * 1024 * 1024),
+    STUDY_MATERIALS_VIDEO_PROVIDERS: z
+      .string()
+      .default('youtube.com,youtu.be,vimeo.com')
+      .transform((value) =>
+        value
+          .split(',')
+          .map((item) => item.trim().toLowerCase())
+          .filter((item) => item !== ''),
+      ),
+
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   })

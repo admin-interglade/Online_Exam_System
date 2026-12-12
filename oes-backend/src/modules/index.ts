@@ -63,6 +63,7 @@ import { studentDashboardModule } from './student-dashboard/index.js';
 import { ownChangeRequestsModule, studentManagementModule } from './student-management/index.js';
 import { studentNotificationsModule } from './student-notifications/index.js';
 import { studentProfileModule } from './student-profile/index.js';
+import { studyMaterialsAdminModule, studyMaterialsStudentModule } from './study-materials/index.js';
 import {
   configurationModule,
   maintenanceModule,
@@ -140,6 +141,8 @@ export const appModules: readonly AppModule[] = [
   studentPaymentsModule,
   paymentWebhookModule,
   examRegistrationsModule,
+  studyMaterialsAdminModule,
+  studyMaterialsStudentModule,
 ];
 
 export type { AppModule } from './module.types.js';

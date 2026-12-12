@@ -63,3 +63,7 @@ export {
   SYSTEM_HEALTH_ENDPOINTS,
 } from './student-exam-start-endpoints';
 export { STUDENT_RESULTS_ENDPOINTS } from './student-results-endpoints';
+export {
+  STUDENT_STUDY_MATERIAL_ENDPOINTS,
+  STUDY_MATERIAL_ENDPOINTS,
+} from './study-material-endpoints';

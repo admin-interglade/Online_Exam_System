@@ -215,6 +215,14 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
       'Create, schedule, change and cancel broadcast announcements; configure exam reminders',
     roles: [PORTAL_ADMIN],
   },
+  // Study material library (migration 202612170001)
+  // `study-materials:read` and `:manage` come from the OES-1 matrix above (the library routes also
+  // require the PORTAL_ADMIN role). Students get their own permission.
+  {
+    code: 'study-materials:view',
+    description: 'Browse, open and download published study materials',
+    roles: [STUDENT],
+  },
   // Reporting, audit, configuration
   { code: 'reports:read', description: 'View reports', roles: ADMINS },
   { code: 'audit-logs:read', description: 'View the audit trail', roles: [ORGANIZATION_ADMIN] },

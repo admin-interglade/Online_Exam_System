@@ -80,6 +80,7 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `notification-history:read`         | View own notification history                                              |           |              |              | ✓       |         |
 | `broadcasts:read`                   | View broadcast announcements, statistics and failed deliveries             |           | ✓            |              |         |         |
 | `broadcasts:manage`                 | Send, schedule, change and cancel broadcasts; configure exam reminders     |           | ✓            |              |         |         |
+| `study-materials:view`              | Browse, open and download published study materials                        |           |              |              | ✓       |         |
 | `reports:read`                      | View reports                                                               | ✓         | ✓            | ✓            |         |         |
 | `audit-logs:read`                   | View the audit trail                                                       | ✓         |              |              |         |         |
 | `configuration:read`                | View system configuration and its change history                           | ✓         | ✓            |              |         |         |

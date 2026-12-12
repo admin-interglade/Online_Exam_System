@@ -42,7 +42,9 @@ import { studentExamStartModule } from '@/features/student-exam-start/routes';
 import { studentLevel2Module } from '@/features/student-level-2/routes';
 import { studentProfileModule } from '@/features/student-profile/routes';
 import { studentResultsModule } from '@/features/student-results/routes';
+import { studentStudyMaterialsModule } from '@/features/student-study-materials/routes';
 import { studentsModule } from '@/features/students/routes';
+import { studyMaterialsModule } from '@/features/study-materials/routes';
 import { systemSettingsModule } from '@/features/system-settings/routes';
 import { whatsappTemplatesModule } from '@/features/whatsapp-templates/routes';
 
@@ -101,6 +103,8 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   notificationChannelsModule,
   notificationPreferencesModule,
   broadcastsModule,
+  studyMaterialsModule,
+  studentStudyMaterialsModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */
