@@ -16,6 +16,13 @@ import {
   ExamEvaluationService,
 } from '../../src/modules/exam-evaluation/index.js';
 import type { AuditInput, Auditor } from '../../src/observability/audit/audit-service.js';
+import { NoopMetricsRecorder } from '../../src/observability/metrics.js';
+import {
+  createQueueRuntime,
+  jobWakeHandler,
+  OutboxRelay,
+  QueueConsumer,
+} from '../../src/queue/index.js';
 import { createTestOrganization } from '../helpers/database.js';
 import { createRunnerQuestion, type SeededQuestion } from '../helpers/exam-questions.js';
 import {
@@ -456,6 +463,73 @@ describe.skipIf(!url)('exam evaluation (PostgreSQL)', () => {
     expect(await evaluationsOf(f.attemptId)).toEqual([]);
     expect(await resultRow(f.attemptId)).toBeUndefined();
     expectNotPublished(await resultOf(f));
+  });
+
+  it('records a job.available outbox event with the submission and evaluates it through the queue', async () => {
+    const exam = await createExam();
+    const f = await submitted(exam, ['right', 'right', 'wrong', 'blank']);
+    const [job] = await jobsOf(f.attemptId);
+    if (!job) throw new Error('job missing');
+    const { rows: events } = await sql<{
+      id: string;
+      queue: string;
+      message_type: string;
+      status: string;
+      organization_id: string;
+      payload: unknown;
+    }>`select * from outbox_events where payload ->> 'jobId' = ${job.id}`.execute(database.db);
+    expect(events).toMatchObject([
+      {
+        queue: 'exam.evaluation',
+        message_type: 'job.available',
+        status: 'PENDING',
+        organization_id: orgA,
+        payload: { source: 'exam_evaluation_jobs', jobId: job.id },
+      },
+    ]);
+    const event = events[0];
+    if (!event) throw new Error('event missing');
+
+    const runtime = createQueueRuntime(testConfig(), database.db, new NoopMetricsRecorder());
+    const relay = new OutboxRelay(database.db, runtime.publisher, pino({ level: 'silent' }), 500);
+    while (await relay.runOnce()) {
+      /* drain */
+    }
+    const settings = runtime.settings.get('exam.evaluation');
+    if (!settings) throw new Error('settings missing');
+    const consumer = new QueueConsumer({
+      settings,
+      broker: runtime.broker,
+      deadLetters: runtime.deadLetters,
+      handler: jobWakeHandler([
+        {
+          name: 'exam-evaluation-worker',
+          queue: { name: 'exam.evaluation', source: 'exam_evaluation_jobs' },
+          runOnce: async () =>
+            (await service().processEvaluationBatch({ batchSize: 25 })).claimed >= 25,
+        },
+      ]),
+      logger: pino({ level: 'silent' }),
+      metrics: new NoopMetricsRecorder(),
+      pollIntervalMs: 20,
+    });
+    let delivery;
+    for (let round = 0; round < 50 && !delivery; round += 1) {
+      for (const received of await runtime.broker.receive('exam.evaluation', 10, 30_000)) {
+        if (received.brokerMessageId === event.id) delivery = received;
+        else await runtime.broker.retry(received, 0, 'not this test');
+      }
+    }
+    if (!delivery) throw new Error('message never arrived');
+    expect(await consumer.handle(delivery)).toBe('acked');
+    expect((await jobsOf(f.attemptId))[0]?.status).toBe('COMPLETED');
+    expect(await evaluationsOf(f.attemptId)).toMatchObject([
+      { status: 'COMPLETED', score: '2.00' },
+    ]);
+    const after = await sql<{ status: string }>`
+      select status from outbox_events where id = ${event.id}
+    `.execute(database.db);
+    expect(after.rows[0]?.status).toBe('PUBLISHED');
   });
 
   it('keeps one job per attempt and answer key version, however often it is queued', async () => {

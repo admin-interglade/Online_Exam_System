@@ -14,6 +14,8 @@ export function studentDashboardController(api: ApiRouter, deps: AppDependencies
     deps.db,
     deps.tenantSettings,
     deps.config.publicSite.timeZone,
+    undefined,
+    { cache: deps.cache, ttlSeconds: deps.config.cache.ttlSeconds.leaderboard },
   );
 
   api.get(

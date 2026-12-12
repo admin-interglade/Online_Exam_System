@@ -1,6 +1,7 @@
 import type { Request } from 'express';
 
 import type { AppDependencies } from '../../app.js';
+import { cacheTtlPolicy } from '../../common/cache/index.js';
 import { ROLES } from '../../common/constants/roles.js';
 import { AppError } from '../../common/errors/app-error.js';
 import type { ApiRouter } from '../../common/http/api-router.js';
@@ -49,7 +50,10 @@ function sessionOf(request: Request): string | null {
   const parsed = sessionIdSchema.safeParse(Array.isArray(raw) ? raw[0] : raw);
   if (!parsed.success) {
     throw AppError.validation([
-      { field: 'headers.x-exam-session-id', issue: 'Use 8 to 64 letters, digits, hyphens or underscores.' },
+      {
+        field: 'headers.x-exam-session-id',
+        issue: 'Use 8 to 64 letters, digits, hyphens or underscores.',
+      },
     ]);
   }
   return parsed.data;
@@ -66,6 +70,8 @@ export function examRunnerService(deps: AppDependencies): ExamRunnerService {
     audit: deps.audit,
     settings: deps.tenantSettings,
     timeZone: deps.config.publicSite.timeZone,
+    cache: deps.cache,
+    cacheTtl: cacheTtlPolicy(deps.config),
   });
 }
 
@@ -104,7 +110,13 @@ export function examRunnerController(api: ApiRouter, deps: AppDependencies): voi
     },
     async (request, response) => {
       response.setHeader('Cache-Control', 'private, no-store');
-      return ok(await service.questions(await authenticate(request), request.params.attemptId, sessionOf(request)));
+      return ok(
+        await service.questions(
+          await authenticate(request),
+          request.params.attemptId,
+          sessionOf(request),
+        ),
+      );
     },
   );
 
@@ -122,7 +134,13 @@ export function examRunnerController(api: ApiRouter, deps: AppDependencies): voi
     },
     async (request, response) => {
       response.setHeader('Cache-Control', 'private, no-store');
-      return ok(await service.status(await authenticate(request), request.params.attemptId, sessionOf(request)));
+      return ok(
+        await service.status(
+          await authenticate(request),
+          request.params.attemptId,
+          sessionOf(request),
+        ),
+      );
     },
   );
 

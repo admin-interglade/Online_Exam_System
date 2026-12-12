@@ -1,4 +1,5 @@
 import type { AppDependencies } from '../../app.js';
+import { DashboardCache } from '../../common/cache/dashboard-cache.js';
 import type { ApiRouter } from '../../common/http/api-router.js';
 import { dataResponseSchema, ok, standardErrorResponses } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
@@ -27,6 +28,11 @@ export function adminDashboardController(api: ApiRouter, deps: AppDependencies):
     db: deps.db,
     timeZone: deps.config.publicSite.timeZone,
   });
+  const cached = new DashboardCache(
+    deps.cache,
+    'portal-admin',
+    deps.config.cache.ttlSeconds.dashboard,
+  );
   const guard = requireAccess({ allPermissions: [AdminDashboardPermissions.VIEW] });
   const tags = ['admin-dashboard'];
   const security = [{ sessionCookie: [] }];
@@ -57,7 +63,14 @@ export function adminDashboardController(api: ApiRouter, deps: AppDependencies):
         response: { 200: dataResponseSchema(studentsSummarySchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.students(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'students', request.query, () =>
+          dashboard.students(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -75,8 +88,14 @@ export function adminDashboardController(api: ApiRouter, deps: AppDependencies):
         },
       },
     },
-    async (request) =>
-      ok(await dashboard.registrations(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'registrations', request.query, () =>
+          dashboard.registrations(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -91,7 +110,14 @@ export function adminDashboardController(api: ApiRouter, deps: AppDependencies):
         response: { 200: dataResponseSchema(paymentsSummarySchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.payments(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'payments', request.query, () =>
+          dashboard.payments(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -106,7 +132,14 @@ export function adminDashboardController(api: ApiRouter, deps: AppDependencies):
         response: { 200: dataResponseSchema(examsSummarySchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.exams(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'exams', request.query, () =>
+          dashboard.exams(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -120,6 +153,11 @@ export function adminDashboardController(api: ApiRouter, deps: AppDependencies):
         response: { 200: dataResponseSchema(proctoringSummarySchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.proctoring(await authenticate(request))),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'proctoring', {}, () => dashboard.proctoring(principal)),
+      );
+    },
   );
 }

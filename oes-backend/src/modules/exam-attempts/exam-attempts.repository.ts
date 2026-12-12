@@ -57,6 +57,8 @@ export class ExamAttemptsRepository {
         'e.exam_level_id',
         'e.answer_key_version',
         'e.fee_required_for_first_attempt',
+        'e.config_version',
+        'e.paper_version',
         'l.code as level_code',
         'l.name as level_name',
         'l.sequence as level_sequence',
@@ -305,6 +307,8 @@ export class ExamAttemptsRepository {
     proctoringPolicy: ProctoringPolicy;
     /** The rules captured at start (docs/level-eligibility-api.md, decision 7). */
     rulesSnapshot: RulesSnapshot;
+    /** The immutable paper the attempt uses (docs/caching.md). */
+    paperSnapshotId: string;
   }): Promise<{ id: string; startedAt: Date; expiresAt: Date }> {
     const row = await this.db
       .insertInto('exam_attempts')
@@ -327,6 +331,7 @@ export class ExamAttemptsRepository {
         max_resumes: values.resumePolicy.maxResumes,
         proctoring_policy: JSON.stringify(values.proctoringPolicy),
         rules_snapshot: JSON.stringify(values.rulesSnapshot),
+        paper_snapshot_id: values.paperSnapshotId,
         submitted_at: null,
         disqualified_reason: null,
       })

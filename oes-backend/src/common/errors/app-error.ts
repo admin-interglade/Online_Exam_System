@@ -145,6 +145,9 @@ export const ERROR_CODES = {
   STUDY_MATERIAL_FILE_REJECTED: 'STUDY_MATERIAL_FILE_REJECTED',
   STUDY_MATERIAL_VIDEO_URL_INVALID: 'STUDY_MATERIAL_VIDEO_URL_INVALID',
   STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 'STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED',
+  // Message queue (docs/message-queue.md)
+  DEAD_LETTER_ALREADY_HANDLED: 'DEAD_LETTER_ALREADY_HANDLED',
+  DEAD_LETTER_NOT_REPLAYABLE: 'DEAD_LETTER_NOT_REPLAYABLE',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -268,6 +271,8 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   STUDY_MATERIAL_FILE_REJECTED: 422,
   STUDY_MATERIAL_VIDEO_URL_INVALID: 422,
   STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 403,
+  DEAD_LETTER_ALREADY_HANDLED: 409,
+  DEAD_LETTER_NOT_REPLAYABLE: 422,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -411,6 +416,9 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   STUDY_MATERIAL_FILE_REJECTED: 'This file cannot be accepted for this study material.',
   STUDY_MATERIAL_VIDEO_URL_INVALID: 'This video link is not allowed.',
   STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 'Downloading is not allowed for this study material.',
+  DEAD_LETTER_ALREADY_HANDLED: 'This message has already been replayed or resolved.',
+  DEAD_LETTER_NOT_REPLAYABLE:
+    'This message cannot be replayed: it is not a valid message of a supported type and version.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

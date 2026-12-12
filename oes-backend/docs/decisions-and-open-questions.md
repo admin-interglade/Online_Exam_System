@@ -42,7 +42,7 @@ Runtime dependencies: 13. Dev dependencies: 14.
 | --- | ---------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | 1   | Is the stack above approved (vs. e.g. NestJS, Java/Spring)?                                                      | Everything. Default: as built                             |
 | 2   | ~~Hosting platform and secret store?~~ **Decided: AWS ap-south-1, Secrets Manager (ADR 0004)**                   | Done: `docs/deployment.md`                                |
-| 3   | Session store: PostgreSQL table or Redis?                                                                        | Identity module; Redis also needed for shared rate limits |
+| 3   | Session store: PostgreSQL table or Redis? (Redis now exists as a cache, ADR 0023; sessions stay in PostgreSQL)    | Identity module; Redis also needed for shared rate limits |
 | 4   | Enable PostgreSQL Row-Level Security as a second tenant-isolation layer?                                         | Migration and connection patterns                         |
 | 5   | Is a PORTAL_ADMIN a platform-wide operator (`tenant: null`) or organization-scoped?                              | Tenant guard semantics                                    |
 | 6   | MFA requirement for admin roles; SSO providers per organization/school?                                          | Identity module, IdP adapter                              |
@@ -52,6 +52,7 @@ Runtime dependencies: 13. Dev dependencies: 14.
 | 10  | Metrics/tracing backend (Prometheus, OpenTelemetry vendor)?                                                      | `MetricsRecorder` implementation                          |
 | 11  | Argon2id (native dependency) vs. scrypt for passwords?                                                           | `PasswordHasher` implementation                           |
 | 12  | Should the API and frontend be served same-origin behind one proxy?                                              | Could tighten CORS/cookies (SameSite=Strict)              |
+| 13  | Message broker: keep the PostgreSQL provider or provision SQS (ADR 0024)? Worker concurrency per environment?    | Default: PostgreSQL; SQS adapter untested against real SQS |
 
 ## OES-33 student self-registration: assumptions to confirm
 

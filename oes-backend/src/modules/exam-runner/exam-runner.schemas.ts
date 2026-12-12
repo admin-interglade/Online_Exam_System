@@ -9,7 +9,12 @@ import {
 } from './exam-runner.rules.js';
 
 /** The statuses a student can see: running, or finished by hand, by the clock or by a proctor. */
-const ATTEMPT_STATUSES = ['IN_PROGRESS', 'SUBMITTED', 'AUTO_SUBMITTED', 'FORCED_SUBMITTED'] as const;
+const ATTEMPT_STATUSES = [
+  'IN_PROGRESS',
+  'SUBMITTED',
+  'AUTO_SUBMITTED',
+  'FORCED_SUBMITTED',
+] as const;
 
 export const attemptParamsSchema = z.object({ attemptId: z.uuid() });
 export const attemptQuestionParamsSchema = z.object({
@@ -88,10 +93,7 @@ export const proctorEventBodySchema = z
     eventType: z.enum(PROCTOR_EVENT_TYPES),
     occurredAt: z.iso.datetime(),
     metadata: z
-      .record(
-        z.string().max(50),
-        z.union([z.string().max(100), z.number(), z.boolean()]),
-      )
+      .record(z.string().max(50), z.union([z.string().max(100), z.number(), z.boolean()]))
       .refine((value) => Object.keys(value).length <= 10, 'At most 10 values')
       .refine((value) => JSON.stringify(value).length <= 1024, 'At most 1 KB')
       .optional(),

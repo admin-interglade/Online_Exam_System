@@ -33,6 +33,7 @@ export function examEvaluationService(deps: AppDependencies): ExamEvaluationServ
     logger,
     settings: deps.tenantSettings,
     timeZone: deps.config.publicSite.timeZone,
+    cache: deps.cache,
     levels: new LevelEligibilityService({
       db: deps.db,
       audit: deps.audit,

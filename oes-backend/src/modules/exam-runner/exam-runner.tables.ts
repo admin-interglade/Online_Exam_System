@@ -88,8 +88,48 @@ export interface ExamQuestionsTable {
   created_at: Generated<Date>;
 }
 
+/** One question of a paper snapshot, in order (positions are 1-based across the paper). */
+export interface PaperQuestion {
+  questionId: string;
+  position: number;
+  sectionPosition: number;
+  sectionName: string;
+  marks: number;
+  negativeMarks: number;
+}
+
+/** What a student may see of a question: never correctness, keys or explanations. */
+export interface PaperQuestionContent {
+  questionId: string;
+  type: string;
+  stem: string;
+  options: { optionId: string; text: string }[];
+}
+
+/**
+ * `exam_paper_snapshots` (migration 202612170001, docs/caching.md): the durable, immutable paper.
+ * Redis holds copies only. `content` is the student-visible part, in paper order.
+ */
+export interface ExamPaperSnapshotsTable {
+  id: Generated<string>;
+  organization_id: string;
+  exam_id: string;
+  paper_version: number;
+  scope: 'COMMON' | 'STUDENT';
+  student_id: string | null;
+  attempt_id: string | null;
+  source: 'PREWARM' | 'START';
+  questions: ColumnType<PaperQuestion[], string, never>;
+  content: ColumnType<PaperQuestionContent[], string, never>;
+  question_count: number;
+  content_bytes: number;
+  created_at: Generated<Date>;
+  consumed_at: Date | null;
+}
+
 declare module '../../database/schema.js' {
   interface Database {
+    exam_paper_snapshots: ExamPaperSnapshotsTable;
     exam_attempt_questions: ExamAttemptQuestionsTable;
     exam_attempt_sessions: ExamAttemptSessionsTable;
     exam_submissions: ExamSubmissionsTable;

@@ -27,4 +27,6 @@ editing an accepted one; mark the old one "Superseded by NNNN".
 | [0020](0020-exam-templates.md)                               | Exam templates: versioned snapshots, server-side question bank check, locked versions | Proposed                  |
 | [0021](0021-exam-scheduling.md)                              | Exam scheduling: events on `exams`, counted slot capacity, strict deadline            | Proposed                  |
 | [0022](0022-exam-start-eligibility.md)                       | Exam start eligibility: server-side checks repeated on start, consent, advisory system check | Proposed           |
+| [0023](0023-redis-distributed-cache.md)                      | Redis distributed cache; immutable exam paper snapshots and pre-warming               | Proposed                  |
+| [0024](0024-message-queue.md)                                | Message queue: transactional outbox, pluggable broker (PostgreSQL / SQS), job tables stay the record | Proposed  |
 | [0007](0007-access-and-refresh-tokens.md)                    | Opaque access + refresh tokens on the server-side session                             | Proposed                  |

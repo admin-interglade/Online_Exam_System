@@ -27,6 +27,7 @@ export const examEvaluationModule: AppModule = {
     return [
       {
         name: 'exam-evaluation-worker',
+        queue: { name: 'exam.evaluation', source: 'exam_evaluation_jobs' },
         // Drains the queue: the poller calls again right away while a full batch was claimed.
         runOnce: async () => {
           const result = await service.processEvaluationBatch({ batchSize, concurrency });

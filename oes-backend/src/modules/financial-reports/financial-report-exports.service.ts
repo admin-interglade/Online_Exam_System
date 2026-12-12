@@ -235,7 +235,11 @@ export class FinancialReportExportsService {
   // --- the background job -------------------------------------------------------------------
 
   job(): BackgroundJob {
-    return { name: 'financial-report-exports', runOnce: () => this.runOnce() };
+    return {
+      name: 'financial-report-exports',
+      runOnce: () => this.runOnce(),
+      queue: { name: 'reports', source: 'financial_report_exports' },
+    };
   }
 
   /** Builds one export; with nothing queued, deletes expired files. True when it did work. */

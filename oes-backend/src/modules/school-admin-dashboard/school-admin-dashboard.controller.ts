@@ -1,4 +1,5 @@
 import type { AppDependencies } from '../../app.js';
+import { DashboardCache } from '../../common/cache/dashboard-cache.js';
 import type { ApiRouter } from '../../common/http/api-router.js';
 import { dataResponseSchema, ok, standardErrorResponses } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
@@ -33,6 +34,11 @@ export function schoolAdminDashboardController(api: ApiRouter, deps: AppDependen
     db: deps.db,
     timeZone: deps.config.publicSite.timeZone,
   });
+  const cached = new DashboardCache(
+    deps.cache,
+    'school-admin',
+    deps.config.cache.ttlSeconds.dashboard,
+  );
   const preHandler = requireAccess({ allPermissions: [SchoolAdminDashboardPermissions.VIEW] });
   const tags = ['school-admin-dashboard'];
   const security = [{ sessionCookie: [] }];
@@ -64,7 +70,14 @@ export function schoolAdminDashboardController(api: ApiRouter, deps: AppDependen
         response: { 200: dataResponseSchema(studentsSummarySchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.students(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'students', request.query, () =>
+          dashboard.students(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -79,7 +92,14 @@ export function schoolAdminDashboardController(api: ApiRouter, deps: AppDependen
         response: { 200: dataResponseSchema(paymentsSummarySchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.payments(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'payments', request.query, () =>
+          dashboard.payments(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -94,7 +114,14 @@ export function schoolAdminDashboardController(api: ApiRouter, deps: AppDependen
         response: { 200: dataResponseSchema(examsSummarySchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.exams(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'exams', request.query, () =>
+          dashboard.exams(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -109,7 +136,14 @@ export function schoolAdminDashboardController(api: ApiRouter, deps: AppDependen
         response: { 200: dataResponseSchema(performanceSummarySchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.performance(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'performance', request.query, () =>
+          dashboard.performance(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -124,8 +158,14 @@ export function schoolAdminDashboardController(api: ApiRouter, deps: AppDependen
         response: { 200: dataResponseSchema(topPerformersSchema), ...standardErrorResponses },
       },
     },
-    async (request) =>
-      ok(await dashboard.topPerformers(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'topPerformers', request.query, () =>
+          dashboard.topPerformers(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -140,6 +180,13 @@ export function schoolAdminDashboardController(api: ApiRouter, deps: AppDependen
         response: { 200: dataResponseSchema(rankingSchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.ranking(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'ranking', request.query, () =>
+          dashboard.ranking(principal, request.query),
+        ),
+      );
+    },
   );
 }

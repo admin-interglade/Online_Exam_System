@@ -1,5 +1,6 @@
 import type { Kysely } from 'kysely';
 
+import { CacheKeys, type CacheService, type CacheTtlPolicy } from '../../common/cache/index.js';
 import { AppError } from '../../common/errors/app-error.js';
 import type { Principal } from '../../common/security/principal.js';
 import type { TenantSettingsProvider } from '../../config/settings.js';
@@ -7,7 +8,7 @@ import { uniqueViolationConstraint } from '../../database/errors.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
-import { composeAttemptQuestions } from '../exam-runner/exam-runner.composer.js';
+import { consumeSnapshot, takePaperForAttempt } from '../exam-runner/exam-paper.js';
 import { finalizeExamAttempt, recordAudit } from '../exam-runner/exam-submission.js';
 import { LevelEligibilityService, targetExamState } from '../level-eligibility/index.js';
 import {
@@ -76,6 +77,9 @@ export interface ExamAttemptsDeps {
   readonly settings: TenantSettingsProvider;
   /** The organization time zone (the receipt email of an attempt closed here shows it). */
   readonly timeZone: string;
+  /** Distributed cache for the exam configuration (docs/caching.md); optional in tests. */
+  readonly cache?: CacheService;
+  readonly cacheTtl?: CacheTtlPolicy;
   readonly now?: () => Date;
 }
 
@@ -133,6 +137,32 @@ export class ExamAttemptsService {
     return { student, exam };
   }
 
+  /**
+   * The exam's template configuration (sections, marking, navigation), cache-aside under the
+   * exam's config version: an exam edit bumps the version (database trigger), so a cached entry
+   * can never outlive the configuration it was read from. Published template versions are
+   * immutable, and the exam row itself (status, window) is always read from PostgreSQL.
+   */
+  private async templateConfig(repository: ExamAttemptsRepository, exam: Exam) {
+    const versionId = exam.template_version_id;
+    if (!versionId) return undefined;
+    const load = async () => {
+      const template = await repository.templateOf(versionId);
+      return template ? { templateVersionId: versionId, ...template } : null;
+    };
+    const { cache, cacheTtl } = this.deps;
+    const cached =
+      cache && cacheTtl
+        ? await cache.getOrSet(CacheKeys.examConfig(exam.id, exam.config_version), load, {
+            ttlSeconds: cacheTtl.examConfig,
+            lock: true,
+          })
+        : await load();
+    // The version key already pins it; this guards against a corrupted entry only.
+    if (cached && cached.templateVersionId !== versionId) return (await load()) ?? undefined;
+    return cached ?? undefined;
+  }
+
   /** Reads every fact from the database and evaluates all the checks. */
   private async gather(
     repository: ExamAttemptsRepository,
@@ -162,9 +192,8 @@ export class ExamAttemptsService {
     // A level above the first needs an eligibility record for this exam. When the student is
     // entitled to one that was not created yet (a failed hook, a late-scheduled exam), it is
     // created now, in this same transaction, so the check never depends on timing.
-    let eligibility = sequence > 1
-      ? await repository.findLevelEligibility(student.user_id, exam.id, now)
-      : null;
+    let eligibility =
+      sequence > 1 ? await repository.findLevelEligibility(student.user_id, exam.id, now) : null;
     if (sequence > 1 && eligibility === null) {
       const healed = await this.levels.ensureForStudent(
         repository.db,
@@ -175,7 +204,8 @@ export class ExamAttemptsService {
         },
         { examId: exam.id, levelCode: exam.level_code },
       );
-      if (healed) eligibility = await repository.findLevelEligibility(student.user_id, exam.id, now);
+      if (healed)
+        eligibility = await repository.findLevelEligibility(student.user_id, exam.id, now);
     }
 
     const summary = summarizeAttempts(attempts, now);
@@ -289,7 +319,7 @@ export class ExamAttemptsService {
     const now = this.now();
     const [eligibility, template, override, policies] = await Promise.all([
       this.buildEligibility(repository, student, exam, now),
-      exam.template_version_id ? repository.templateOf(exam.template_version_id) : undefined,
+      this.templateConfig(repository, exam),
       this.deps.settings.get(
         { organizationId: student.organization_id, schoolId: student.school_id },
         EXAM_SYSTEM_REQUIREMENTS_SETTING.key,
@@ -409,7 +439,11 @@ export class ExamAttemptsService {
         ],
       });
     }
-    const { id: consentId, acceptedAt, created } = await repository.recordConsent({
+    const {
+      id: consentId,
+      acceptedAt,
+      created,
+    } = await repository.recordConsent({
       organizationId: student.organization_id,
       studentId: student.user_id,
       examId: exam.id,
@@ -526,8 +560,7 @@ export class ExamAttemptsService {
       ]);
     return {
       resumePolicy: templateResume ?? organizationResume ?? DEFAULT_RESUME_POLICY,
-      proctoringPolicy:
-        templateProctoring ?? organizationProctoring ?? DEFAULT_PROCTORING_POLICY,
+      proctoringPolicy: templateProctoring ?? organizationProctoring ?? DEFAULT_PROCTORING_POLICY,
     };
   }
 
@@ -798,14 +831,18 @@ export class ExamAttemptsService {
           examEndsAt: exam.ends_at,
           slotEndsAt: facts.slotEndsAt,
         });
-        const composed = await composeAttemptQuestions(trx, {
+        // The pre-generated (or shared) paper when there is a valid one, else one composed now.
+        // Either way it is stored before the attempt exists (docs/caching.md "Exam papers").
+        const paper = await takePaperForAttempt(trx, {
           organizationId: student.organization_id,
           examId: exam.id,
           categoryId: exam.category_id,
           examLevelId: exam.exam_level_id,
           templateVersionId: exam.template_version_id,
+          studentId: student.user_id,
+          paperVersion: exam.paper_version,
         });
-        if (!composed || composed.length === 0) throw new AppError('EXAM_NOT_READY');
+        if (!paper) throw new AppError('EXAM_NOT_READY');
         const inserted = await repository.insertAttempt({
           organizationId: student.organization_id,
           schoolId: student.school_id,
@@ -829,8 +866,10 @@ export class ExamAttemptsService {
             resumePolicy,
             now,
           }),
+          paperSnapshotId: paper.snapshot.snapshotId,
         });
-        await repository.insertAttemptQuestions(inserted.id, composed);
+        await repository.insertAttemptQuestions(inserted.id, paper.snapshot.questions);
+        if (paper.consume) await consumeSnapshot(trx, paper.snapshot.snapshotId, inserted.id);
         return {
           kind: 'started' as const,
           attempt: { ...inserted, attemptNumber: facts.summary.nextNumber },

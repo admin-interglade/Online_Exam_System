@@ -60,6 +60,12 @@ export interface ExamsTable {
   cancelled_by: Generated<string | null>;
   cancel_reason: Generated<string | null>;
   max_attempts: Generated<number>;
+  /**
+   * Cache versions (migration 202612170001, docs/caching.md), maintained by database triggers:
+   * never written by the application. They are part of the exam's cache keys.
+   */
+  config_version: Generated<number>;
+  paper_version: Generated<number>;
   shuffle_questions: Generated<boolean>;
   shuffle_options: Generated<boolean>;
   proctoring_enabled: Generated<boolean>;
@@ -121,6 +127,8 @@ export interface ExamAttemptsTable {
   forced_at: Date | null;
   /** The rules captured at start (migration 202612160001, docs/level-eligibility-api.md). */
   rules_snapshot: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
+  /** The immutable paper the attempt uses (migration 202612170001); null for older attempts. */
+  paper_snapshot_id: Generated<string | null>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

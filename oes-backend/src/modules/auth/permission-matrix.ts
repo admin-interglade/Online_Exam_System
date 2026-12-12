@@ -243,6 +243,17 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     description: 'Create, change and delete system settings',
     roles: [ORGANIZATION_ADMIN],
   },
+  // Message queue operations (migration 202612180001, docs/message-queue.md)
+  {
+    code: 'queues:read',
+    description: 'View queue depth, consumers and dead-lettered messages',
+    roles: [ORGANIZATION_ADMIN],
+  },
+  {
+    code: 'queues:manage',
+    description: 'Replay or resolve dead-lettered messages',
+    roles: [ORGANIZATION_ADMIN],
+  },
 ];
 
 /** The data each role may reach, whatever the permission. Enforced by `requireScope`. */

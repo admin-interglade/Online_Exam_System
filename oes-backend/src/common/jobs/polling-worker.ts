@@ -1,5 +1,7 @@
 import type { Logger } from 'pino';
 
+import type { QueueName } from '../../queue/queue.constants.js';
+
 /**
  * A unit of background work a module offers (bulk student uploads, report exports). Jobs live in
  * the module's own table; `runOnce` claims at most one with `FOR UPDATE SKIP LOCKED`, does it, and
@@ -12,6 +14,13 @@ export interface BackgroundJob {
   readonly name: string;
   /** Processes at most one job. Resolves `true` when a job was found (done or failed). */
   runOnce(): Promise<boolean>;
+  /**
+   * The queue that wakes this job (docs/message-queue.md). `source` is the job table whose
+   * trigger writes a `job.available` outbox event whenever a row becomes ready. In a process that
+   * consumes the queue, the job runs as soon as a message arrives and is polled only for recovery
+   * (QUEUE_RECOVERY_POLL_INTERVAL_MS); a process that does not consume it leaves it alone.
+   */
+  readonly queue?: { readonly name: QueueName; readonly source: string };
 }
 
 export interface PollingWorkerOptions {

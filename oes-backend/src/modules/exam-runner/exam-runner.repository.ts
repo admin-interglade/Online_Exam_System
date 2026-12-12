@@ -38,6 +38,10 @@ export interface AttemptRow {
   level_code: string;
   level_name: string;
   student_name: string;
+  /** The attempt's paper snapshot (docs/caching.md); null for attempts started before it. */
+  paper_snapshot_id: string | null;
+  paper_version: number | null;
+  paper_scope: 'COMMON' | 'STUDENT' | null;
 }
 
 export interface SubmissionRow {
@@ -93,6 +97,7 @@ export class ExamRunnerRepository {
       .innerJoin('exams as e', 'e.id', 'a.exam_id')
       .innerJoin('exam_levels as l', 'l.id', 'e.exam_level_id')
       .innerJoin('student_profiles as sp', 'sp.user_id', 'a.student_id')
+      .leftJoin('exam_paper_snapshots as ps', 'ps.id', 'a.paper_snapshot_id')
       .select([
         'a.id',
         'a.status',
@@ -119,6 +124,9 @@ export class ExamRunnerRepository {
         'l.code as level_code',
         'l.name as level_name',
         'sp.full_name as student_name',
+        'a.paper_snapshot_id',
+        'ps.paper_version',
+        'ps.scope as paper_scope',
       ])
       .where('a.id', '=', attemptId)
       .where('a.student_id', '=', studentId);
@@ -164,6 +172,25 @@ export class ExamRunnerRepository {
         on a.attempt_id = q.attempt_id and a.question_id = q.question_id
       where q.attempt_id = ${attemptId}
         ${questionId ? sql`and q.question_id = ${questionId}` : sql``}
+      order by q.position
+    `.execute(this.db);
+    return result.rows;
+  }
+
+  /**
+   * The attempt's per-question state (order, section, visit, saved answer) without question
+   * content: with a paper snapshot the content comes from the cache or the snapshot instead.
+   */
+  async questionStates(attemptId: string): Promise<Omit<QuestionRow, 'type' | 'stem'>[]> {
+    const result = await sql<Omit<QuestionRow, 'type' | 'stem'>>`
+      select q.question_id, q.position, q.section_position, q.section_name, q.visited_at,
+             q.marks, q.negative_marks,
+             a.selected_option_ids, a.answer_text, a.numeric_answer, a.is_marked_for_review,
+             a.answered_at, a.answer_version, a.client_version
+      from exam_attempt_questions q
+      left join attempt_answers a
+        on a.attempt_id = q.attempt_id and a.question_id = q.question_id
+      where q.attempt_id = ${attemptId}
       order by q.position
     `.execute(this.db);
     return result.rows;

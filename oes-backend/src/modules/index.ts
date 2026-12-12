@@ -12,6 +12,7 @@ import {
 import { emailTemplatesModule } from './email-templates/index.js';
 import { examAttemptsModule } from './exam-attempts/index.js';
 import { examEvaluationModule, studentExamResultModule } from './exam-evaluation/index.js';
+import { examPaperCacheModule } from './exam-paper-cache/index.js';
 import { examProctorModule, examRunnerModule } from './exam-runner/index.js';
 import { examEventsModule, studentExamEventsModule } from './exam-scheduling/index.js';
 import { examTemplatesModule } from './exam-templates/index.js';
@@ -47,6 +48,7 @@ import {
 } from './practice-tests/index.js';
 import { publicSiteModule } from './public-site/index.js';
 import { questionImportModule } from './question-import/index.js';
+import { queueOperationsModule } from './queue-operations/index.js';
 import { schoolAdminDashboardModule } from './school-admin-dashboard/index.js';
 import { schoolAdminManagementModule } from './school-admin-management/index.js';
 import { bulkUploadsModule } from './school-bulk-uploads/index.js';
@@ -114,6 +116,8 @@ export const appModules: readonly AppModule[] = [
   studentExamEventsModule,
   examAttemptsModule,
   examRunnerModule,
+  examPaperCacheModule,
+  queueOperationsModule,
   examProctorModule,
   examEvaluationModule,
   levelEligibilityModule,

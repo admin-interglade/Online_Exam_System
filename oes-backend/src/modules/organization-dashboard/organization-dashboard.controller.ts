@@ -1,4 +1,5 @@
 import type { AppDependencies } from '../../app.js';
+import { DashboardCache } from '../../common/cache/dashboard-cache.js';
 import type { ApiRouter } from '../../common/http/api-router.js';
 import { dataResponseSchema, ok, standardErrorResponses } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
@@ -34,6 +35,11 @@ export function organizationDashboardController(api: ApiRouter, deps: AppDepende
     db: deps.db,
     timeZone: deps.config.publicSite.timeZone,
   });
+  const cached = new DashboardCache(
+    deps.cache,
+    'organization-admin',
+    deps.config.cache.ttlSeconds.dashboard,
+  );
   const preHandler = requireAccess(ORGANIZATION_DASHBOARD_ACCESS);
   const tags = ['organization-dashboard'];
   const security = [{ sessionCookie: [] }];
@@ -65,7 +71,14 @@ export function organizationDashboardController(api: ApiRouter, deps: AppDepende
         response: { 200: dataResponseSchema(summarySchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.summary(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'summary', request.query, () =>
+          dashboard.summary(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -80,8 +93,14 @@ export function organizationDashboardController(api: ApiRouter, deps: AppDepende
         response: { 200: dataResponseSchema(registrationsSchema), ...standardErrorResponses },
       },
     },
-    async (request) =>
-      ok(await dashboard.registrations(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'registrations', request.query, () =>
+          dashboard.registrations(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -96,8 +115,14 @@ export function organizationDashboardController(api: ApiRouter, deps: AppDepende
         response: { 200: dataResponseSchema(examPerformanceSchema), ...standardErrorResponses },
       },
     },
-    async (request) =>
-      ok(await dashboard.examPerformance(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'examPerformance', request.query, () =>
+          dashboard.examPerformance(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -112,7 +137,14 @@ export function organizationDashboardController(api: ApiRouter, deps: AppDepende
         response: { 200: dataResponseSchema(topSchoolsSchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.topSchools(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'topSchools', request.query, () =>
+          dashboard.topSchools(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -127,7 +159,14 @@ export function organizationDashboardController(api: ApiRouter, deps: AppDepende
         response: { 200: dataResponseSchema(proctoringSchema), ...standardErrorResponses },
       },
     },
-    async (request) => ok(await dashboard.proctoring(await authenticate(request), request.query)),
+    async (request) => {
+      const principal = await authenticate(request);
+      return ok(
+        await cached.widget(principal, 'proctoring', request.query, () =>
+          dashboard.proctoring(principal, request.query),
+        ),
+      );
+    },
   );
 
   api.get(
@@ -143,9 +182,14 @@ export function organizationDashboardController(api: ApiRouter, deps: AppDepende
         response: { 200: dataResponseSchema(schoolDashboardSchema), ...standardErrorResponses },
       },
     },
-    async (request) =>
-      ok(
-        await dashboard.school(await authenticate(request), request.params.schoolId, request.query),
-      ),
+    async (request) => {
+      const principal = await authenticate(request);
+      const { schoolId } = request.params;
+      return ok(
+        await cached.widget(principal, 'school', { schoolId, ...request.query }, () =>
+          dashboard.school(principal, schoolId, request.query),
+        ),
+      );
+    },
   );
 }

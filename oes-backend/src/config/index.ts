@@ -2,10 +2,13 @@ import { readFileSync } from 'node:fs';
 
 import { z } from 'zod';
 
+import { QUEUE_CATALOG, QUEUE_NAMES, type QueueName } from '../queue/queue.constants.js';
+
 import {
   type AppEnvironment,
   DEPLOYED_ENVIRONMENTS,
   envSchema,
+  type QueueOverride,
   type RawEnv,
 } from './env.schema.js';
 
@@ -205,6 +208,58 @@ export interface AppConfig {
     readonly maxVideoBytes: number;
     /** Allowed video link host suffixes, lower case. */
     readonly videoProviders: readonly string[];
+  };
+  /** Distributed cache (docs/caching.md). `redis` is null when the cache is disabled. */
+  readonly cache: {
+    readonly redis: {
+      readonly url: string;
+      readonly cluster: boolean;
+      readonly connectTimeoutMs: number;
+      readonly commandTimeoutMs: number;
+    } | null;
+    readonly keyPrefix: string;
+    readonly breaker: { readonly failureThreshold: number; readonly openMs: number };
+    readonly ttlJitterPercent: number;
+    readonly ttlSeconds: {
+      readonly examConfig: number;
+      readonly examPaperBuffer: number;
+      readonly leaderboard: number;
+      readonly dashboard: number;
+      readonly config: number;
+    };
+    readonly prewarm: {
+      readonly enabled: boolean;
+      readonly leadMinutes: number;
+      readonly maxAttempts: number;
+      readonly batchSize: number;
+    };
+    /** Shared secret for `GET /health/redis`; null = local/test only. */
+    readonly internalHealthToken: string | null;
+  };
+  /** Message queue (docs/message-queue.md, ADR 0024). Per-queue settings: `queueSettings()`. */
+  readonly queue: {
+    readonly provider: 'postgres' | 'sqs';
+    /** Set when the provider is sqs. */
+    readonly sqs: { readonly queueUrlPrefix: string; readonly region: string } | null;
+    readonly prefix: string;
+    readonly maxAttempts: number;
+    readonly backoffEnabled: boolean;
+    readonly concurrency: Readonly<Record<QueueName, number>>;
+    readonly overrides: Readonly<Partial<Record<QueueName, QueueOverride>>>;
+    readonly alerts: {
+      readonly depth: number;
+      readonly ageSeconds: number;
+      readonly deadLetters: number;
+    };
+    readonly workers: {
+      readonly enabled: boolean;
+      /** The queues this process consumes (resolved from names and priority groups). */
+      readonly queues: readonly QueueName[];
+    };
+    readonly pollIntervalMs: number;
+    readonly recoveryPollIntervalMs: number;
+    readonly outbox: { readonly relayEnabled: boolean; readonly batchSize: number };
+    readonly monitorIntervalMs: number;
   };
 }
 
@@ -451,5 +506,85 @@ export function loadConfig(
       maxVideoBytes: env.STUDY_MATERIALS_MAX_VIDEO_BYTES,
       videoProviders: env.STUDY_MATERIALS_VIDEO_PROVIDERS,
     },
+    cache: {
+      redis: env.REDIS_URL
+        ? {
+            url: env.REDIS_URL,
+            cluster: env.REDIS_CLUSTER,
+            connectTimeoutMs: env.REDIS_CONNECT_TIMEOUT_MS,
+            commandTimeoutMs: env.REDIS_COMMAND_TIMEOUT_MS,
+          }
+        : null,
+      keyPrefix: env.REDIS_KEY_PREFIX,
+      breaker: {
+        failureThreshold: env.CACHE_BREAKER_FAILURE_THRESHOLD,
+        openMs: env.CACHE_BREAKER_OPEN_MS,
+      },
+      ttlJitterPercent: env.CACHE_TTL_JITTER_PERCENT,
+      ttlSeconds: {
+        examConfig: env.CACHE_TTL_EXAM_CONFIG_SECONDS,
+        examPaperBuffer: env.CACHE_TTL_EXAM_PAPER_BUFFER_SECONDS,
+        leaderboard: env.CACHE_TTL_LEADERBOARD_SECONDS,
+        dashboard: env.CACHE_TTL_DASHBOARD_SECONDS,
+        config: env.CACHE_TTL_CONFIG_SECONDS,
+      },
+      prewarm: {
+        enabled: env.CACHE_PREWARM_ENABLED,
+        leadMinutes: env.CACHE_PREWARM_LEAD_MINUTES,
+        maxAttempts: env.CACHE_PREWARM_MAX_ATTEMPTS,
+        batchSize: env.CACHE_PREWARM_BATCH_SIZE,
+      },
+      internalHealthToken: env.INTERNAL_HEALTH_TOKEN ?? null,
+    },
+    queue: {
+      provider: env.QUEUE_PROVIDER,
+      sqs:
+        env.QUEUE_PROVIDER === 'sqs' && env.QUEUE_URL
+          ? {
+              queueUrlPrefix: env.QUEUE_URL,
+              region: env.QUEUE_REGION ?? regionOf(env.QUEUE_URL) ?? 'ap-south-1',
+            }
+          : null,
+      prefix: env.QUEUE_PREFIX,
+      maxAttempts: env.QUEUE_MAX_RETRIES,
+      backoffEnabled: env.QUEUE_RETRY_BACKOFF_ENABLED,
+      concurrency: {
+        'exam.evaluation': env.QUEUE_EVALUATION_CONCURRENCY,
+        notifications: env.QUEUE_NOTIFICATION_CONCURRENCY,
+        'bulk.uploads': env.QUEUE_BULK_UPLOAD_CONCURRENCY,
+        reports: env.QUEUE_REPORT_CONCURRENCY,
+      },
+      overrides: env.QUEUE_OVERRIDES,
+      alerts: {
+        depth: env.QUEUE_ALERT_DEPTH_THRESHOLD,
+        ageSeconds: env.QUEUE_ALERT_AGE_SECONDS,
+        deadLetters: env.QUEUE_ALERT_DLQ_THRESHOLD,
+      },
+      workers: {
+        enabled: env.QUEUE_WORKERS_ENABLED,
+        queues: resolveWorkerQueues(env.QUEUE_WORKER_QUEUES),
+      },
+      pollIntervalMs: env.QUEUE_POLL_INTERVAL_MS,
+      recoveryPollIntervalMs: env.QUEUE_RECOVERY_POLL_INTERVAL_MS,
+      outbox: {
+        relayEnabled: env.QUEUE_OUTBOX_RELAY_ENABLED,
+        batchSize: env.QUEUE_OUTBOX_BATCH_SIZE,
+      },
+      monitorIntervalMs: env.QUEUE_MONITOR_INTERVAL_MS,
+    },
   };
+}
+
+/** `sqs.<region>.amazonaws.com` → the region; null for any other host (a local emulator). */
+function regionOf(url: string): string | null {
+  const match = /^https?:\/\/sqs\.([a-z0-9-]+)\.amazonaws\.com\//.exec(url);
+  return match?.[1] ?? null;
+}
+
+/** Names and priority groups to queue names; empty or "all" = every queue. */
+function resolveWorkerQueues(entries: readonly string[]): readonly QueueName[] {
+  if (entries.length === 0 || entries.includes('all')) return QUEUE_NAMES;
+  return QUEUE_NAMES.filter(
+    (name) => entries.includes(name) || entries.includes(QUEUE_CATALOG[name].priority),
+  );
 }

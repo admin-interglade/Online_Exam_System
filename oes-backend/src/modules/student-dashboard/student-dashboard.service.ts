@@ -1,3 +1,4 @@
+import { CacheKeys, type CacheService } from '../../common/cache/index.js';
 import { AppError } from '../../common/errors/app-error.js';
 import type { Principal } from '../../common/security/principal.js';
 import type { TenantSettingsProvider } from '../../config/settings.js';
@@ -46,6 +47,8 @@ export class StudentDashboardService {
     private readonly settings: TenantSettingsProvider,
     private readonly timeZone: string,
     private readonly clock: () => Date = () => new Date(),
+    /** Leaderboard cache (docs/caching.md); published results invalidate it. */
+    private readonly leaderboardCache?: { cache: CacheService; ttlSeconds: number },
   ) {
     this.repository = new StudentDashboardRepository(db);
   }
@@ -105,9 +108,7 @@ export class StudentDashboardService {
       currentLevel
         ? repository.latestPublishedResultAtLevel(userId, currentLevel.id)
         : Promise.resolve(undefined),
-      examResult?.rank != null
-        ? repository.countPublishedResults(examResult.exam_id)
-        : Promise.resolve(0),
+      examResult?.rank != null ? this.participantCount(examResult.exam_id) : Promise.resolve(0),
       exam ? repository.registrationFor(userId, exam.id) : Promise.resolve(undefined),
       exam ? repository.attemptCounts(userId, exam.id) : Promise.resolve(undefined),
     ]);
@@ -234,6 +235,24 @@ export class StudentDashboardService {
       })),
       notifications: items,
     };
+  }
+
+  /**
+   * Published results of an exam (the leaderboard's participant count). The same value for every
+   * student of the exam, so it is cached per exam and dropped when results are published or the
+   * ranking is recalculated.
+   */
+  private async participantCount(examId: string): Promise<number> {
+    const load = async () => ({
+      participants: await this.repository.countPublishedResults(examId),
+    });
+    if (!this.leaderboardCache) return (await load()).participants;
+    const { cache, ttlSeconds } = this.leaderboardCache;
+    const summary = await cache.getOrSet(CacheKeys.leaderboardSummary(examId), load, {
+      ttlSeconds,
+      lock: true,
+    });
+    return summary.participants;
   }
 
   private buildExam(

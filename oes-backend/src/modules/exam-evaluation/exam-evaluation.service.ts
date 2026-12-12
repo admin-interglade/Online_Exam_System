@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Kysely } from 'kysely';
 
+import { CacheKeys,type CacheService } from '../../common/cache/index.js';
 import { AppError } from '../../common/errors/app-error.js';
 import type { Principal } from '../../common/security/principal.js';
 import { requireTenant } from '../../common/security/tenant.js';
@@ -84,6 +85,11 @@ export interface EvaluationDeps {
   readonly settings?: TenantSettingsProvider;
   /** Time zone of dates printed in the result PDF. */
   readonly timeZone?: string;
+  /**
+   * Cache to invalidate after results change (docs/caching.md): the exam's leaderboard entries
+   * and its organization's dashboard aggregates. Invalidated after commit only.
+   */
+  readonly cache?: CacheService;
   /** Test seam: the clock. */
   readonly now?: () => Date;
 }
@@ -266,7 +272,10 @@ export class ExamEvaluationService {
     // A re-evaluation can change whether the student qualified: the next-level eligibility follows.
     if (job.kind === 'RE_EVALUATION' && outcome === 'COMPLETED') {
       await this.deps.levels?.reconcileAttempt(job.attempt_id).catch((error: unknown) => {
-        this.deps.logger?.error({ err: error, attemptId: job.attempt_id }, 'level eligibility failed');
+        this.deps.logger?.error(
+          { err: error, attemptId: job.attempt_id },
+          'level eligibility failed',
+        );
       });
     }
     return outcome;
@@ -630,6 +639,7 @@ export class ExamEvaluationService {
         population,
         now: this.now(),
       });
+      await this.invalidateResults(examId);
       await this.audit({
         action: 'exam-evaluation.ranking.completed',
         outcome: 'success',
@@ -794,6 +804,23 @@ export class ExamEvaluationService {
     return { rankingRunId: id, status: 'QUEUED' };
   }
 
+  /**
+   * Drops cached leaderboard and dashboard entries that depend on this exam's results. Runs after
+   * the transaction committed; a cache failure is logged by the cache and never undoes the work.
+   */
+  private async invalidateResults(examId: string): Promise<void> {
+    const { cache } = this.deps;
+    if (!cache?.enabled) return;
+    await cache.deleteByPattern(CacheKeys.leaderboardPattern(examId));
+    const exam = await this.deps.db
+      .selectFrom('exams')
+      .select('organization_id')
+      .where('id', '=', examId)
+      .executeTakeFirst();
+    if (exam)
+      await cache.deleteByPattern(CacheKeys.dashboardOrganizationPattern(exam.organization_id));
+  }
+
   async publish(
     principal: Principal,
     examId: string,
@@ -812,6 +839,7 @@ export class ExamEvaluationService {
       }
       return repository.publishResults(examId, principal.userId, now);
     });
+    await this.invalidateResults(examId);
     await this.audit({
       action: 'exam-evaluation.results.published',
       outcome: 'success',

@@ -1,6 +1,7 @@
 import type { Kysely } from 'kysely';
 import { z } from 'zod';
 
+import type { CacheService, CacheTtlPolicy } from '../../common/cache/index.js';
 import { AppError, type ErrorCode } from '../../common/errors/app-error.js';
 import type { Principal } from '../../common/security/principal.js';
 import type { TenantSettingsProvider } from '../../config/settings.js';
@@ -23,6 +24,7 @@ import {
   resumePolicySchema,
 } from '../system-settings/index.js';
 
+import { readPaperContent } from './exam-paper.js';
 import {
   type AttemptRow,
   ExamRunnerRepository,
@@ -69,6 +71,7 @@ import type {
   SyncResultDto,
 } from './exam-runner.schemas.js';
 import type { SubmissionType } from './exam-runner.tables.js';
+import type { PaperQuestionContent } from './exam-runner.tables.js';
 import {
   finalizeExamAttempt,
   FINISHED_STATUSES,
@@ -83,12 +86,23 @@ export interface ExamRunnerDeps {
   readonly settings: TenantSettingsProvider;
   /** The organization time zone: the receipt email shows the submission time in it. */
   readonly timeZone: string;
+  /** Exam paper cache (docs/caching.md); without it papers are read from PostgreSQL. */
+  readonly cache?: CacheService;
+  readonly cacheTtl?: CacheTtlPolicy;
   readonly now?: () => Date;
 }
 
 type Totals = AttemptQuestionsDto['totals'];
 
-function submissionBlock(row: { id: string; receipt_number: string; submission_type: SubmissionType; submitted_at: Date; answered_count: number; unanswered_count: number; marked_count: number }) {
+function submissionBlock(row: {
+  id: string;
+  receipt_number: string;
+  submission_type: SubmissionType;
+  submitted_at: Date;
+  answered_count: number;
+  unanswered_count: number;
+  marked_count: number;
+}) {
   return {
     submissionId: row.id,
     receiptNumber: row.receipt_number,
@@ -222,10 +236,13 @@ export class ExamRunnerService {
     if (!attempt) throw new AppError('ATTEMPT_NOT_FOUND');
     const now = this.now();
     if (stateOf(attempt.status, attempt.expires_at, now) !== 'EXPIRED') {
-      if (attempt.status === 'IN_PROGRESS') await this.enforceSession(reader, attempt, sessionId, now);
+      if (attempt.status === 'IN_PROGRESS')
+        await this.enforceSession(reader, attempt, sessionId, now);
       return attempt;
     }
-    const finalized = await withTransaction(this.deps.db, (trx) => this.expire(trx, attemptId, now));
+    const finalized = await withTransaction(this.deps.db, (trx) =>
+      this.expire(trx, attemptId, now),
+    );
     if (finalized?.created) await recordAudit(this.deps.audit, finalized.audit);
     const fresh = await reader.findOwned(attemptId, principal.userId);
     if (!fresh) throw new AppError('ATTEMPT_NOT_FOUND');
@@ -302,8 +319,9 @@ export class ExamRunnerService {
     const attempt = await this.read(principal, attemptId, sessionId);
     const repository = new ExamRunnerRepository(this.deps.db);
     const now = this.now();
-    const [rows, mode, override] = await Promise.all([
-      repository.questions(attempt.id),
+    const active = attempt.status === 'IN_PROGRESS';
+    const [{ rows, paper }, mode, override] = await Promise.all([
+      this.questionRows(repository, attempt, active, now),
       this.navigationOf(repository, attempt),
       this.deps.settings.get(
         { organizationId: attempt.organization_id, schoolId: attempt.school_id },
@@ -311,9 +329,11 @@ export class ExamRunnerService {
         EXAM_SYSTEM_REQUIREMENTS_SETTING.schema,
       ),
     ]);
-    const active = attempt.status === 'IN_PROGRESS';
     const finished = active ? undefined : await repository.submissionOf(attempt.id);
-    const requirements = mergeRequirements(defaultRequirements(attempt.proctoring_enabled), override);
+    const requirements = mergeRequirements(
+      defaultRequirements(attempt.proctoring_enabled),
+      override,
+    );
     const totals = totalsOf(rows);
 
     const sectionPositions = [...new Set(rows.map((row) => row.section_position))].sort(
@@ -340,7 +360,16 @@ export class ExamRunnerService {
     let questions: AttemptQuestionsDto['questions'] = [];
     if (active) {
       const open = rows.filter((row) => accessibleSection(row.section_position));
-      const options = await repository.options(open.map((row) => row.question_id));
+      const options = paper
+        ? open.flatMap((row) =>
+            (paper.get(row.question_id)?.options ?? []).map((option, position) => ({
+              id: option.optionId,
+              question_id: row.question_id,
+              position,
+              label: option.text,
+            })),
+          )
+        : await repository.options(open.map((row) => row.question_id));
       questions = rows.map((row, index) => {
         const accessible = accessibleSection(row.section_position);
         const own = accessible
@@ -405,6 +434,46 @@ export class ExamRunnerService {
     };
   }
 
+  /**
+   * The attempt's questions with their saved state. With a paper snapshot, the content (type,
+   * stem, options) comes from the paper: Redis, else the stored snapshot. Attempts started before
+   * snapshots existed, or a paper that cannot be read, use the live question tables as before.
+   */
+  private async questionRows(
+    repository: ExamRunnerRepository,
+    attempt: AttemptRow,
+    active: boolean,
+    now: Date,
+  ): Promise<{ rows: QuestionRow[]; paper: Map<string, PaperQuestionContent> | null }> {
+    if (!active || attempt.paper_snapshot_id === null || attempt.paper_version === null) {
+      return { rows: await repository.questions(attempt.id), paper: null };
+    }
+    const [states, content] = await Promise.all([
+      repository.questionStates(attempt.id),
+      readPaperContent(
+        { db: this.deps.db, cache: this.deps.cache, ttl: this.deps.cacheTtl },
+        {
+          snapshotId: attempt.paper_snapshot_id,
+          examId: attempt.exam_id,
+          paperVersion: attempt.paper_version,
+          scope: attempt.paper_scope ?? 'STUDENT',
+          studentId: attempt.paper_scope === 'COMMON' ? null : attempt.student_id,
+        },
+        attempt.expires_at,
+        now,
+      ),
+    ]);
+    const paper = new Map((content ?? []).map((item) => [item.questionId, item]));
+    if (!states.every((row) => paper.has(row.question_id))) {
+      return { rows: await repository.questions(attempt.id), paper: null };
+    }
+    const rows = states.map((row) => {
+      const item = paper.get(row.question_id) as PaperQuestionContent;
+      return { ...row, type: item.type, stem: item.stem };
+    });
+    return { rows, paper };
+  }
+
   // --- GET /status ---------------------------------------------------------------------------------
 
   async status(
@@ -447,7 +516,8 @@ export class ExamRunnerService {
         attempt.current_section_position,
         row.section_position,
       );
-      if (access === 'advance') await repository.setCurrentSection(attempt.id, row.section_position);
+      if (access === 'advance')
+        await repository.setCurrentSection(attempt.id, row.section_position);
       await repository.markVisited(attempt.id, questionId, now);
       await repository.touch(attempt.id, now);
       const current =
@@ -490,8 +560,11 @@ export class ExamRunnerService {
   ): Promise<AnswerOutcome> {
     const row = ExamRunnerService.question(context.rows, input.questionId);
     if (
-      ExamRunnerService.access(context.mode, attempt.current_section_position, row.section_position) ===
-      'advance'
+      ExamRunnerService.access(
+        context.mode,
+        attempt.current_section_position,
+        row.section_position,
+      ) === 'advance'
     ) {
       throw new AppError('SECTION_ACCESS_DENIED');
     }
@@ -690,7 +763,9 @@ export class ExamRunnerService {
   // --- POST /proctor-events ------------------------------------------------------------------------
 
   /** The proctoring policy captured when the attempt started (the default for an older attempt). */
-  static proctoringPolicyOf(attempt: { proctoring_policy: Record<string, unknown> | null }): ProctoringPolicy {
+  static proctoringPolicyOf(attempt: {
+    proctoring_policy: Record<string, unknown> | null;
+  }): ProctoringPolicy {
     const parsed = proctoringPolicySchema.safeParse(attempt.proctoring_policy ?? {});
     return parsed.success && attempt.proctoring_policy !== null
       ? parsed.data
@@ -763,7 +838,11 @@ export class ExamRunnerService {
           timeZone: this.deps.timeZone,
           reasonCode: 'PROCTORING_VIOLATION_THRESHOLD',
           reason: 'Configured proctoring violation threshold exceeded',
-          details: { threshold: policy.maxViolations, violationCount: violations, action: policy.action },
+          details: {
+            threshold: policy.maxViolations,
+            violationCount: violations,
+            action: policy.action,
+          },
         });
         return { recorded: true as const, forced };
       }
@@ -857,14 +936,24 @@ export class ExamRunnerService {
               type: 'SESSION_STARTED',
               details: { remainingTimeSeconds: remaining },
             });
-            return respond('STARTED', attempt.resume_count, await repository.lastSavedAt(attempt.id));
+            return respond(
+              'STARTED',
+              attempt.resume_count,
+              await repository.lastSavedAt(attempt.id),
+            );
           }
           if (active?.session_id === body.sessionId) {
             await repository.heartbeat(attempt.id, body.sessionId, now);
-            return respond('CONTINUED', attempt.resume_count, await repository.lastSavedAt(attempt.id));
+            return respond(
+              'CONTINUED',
+              attempt.resume_count,
+              await repository.lastSavedAt(attempt.id),
+            );
           }
 
-          const fresh = active !== undefined && now.getTime() - active.last_heartbeat_at.getTime() < SESSION_STALE_MS;
+          const fresh =
+            active !== undefined &&
+            now.getTime() - active.last_heartbeat_at.getTime() < SESSION_STALE_MS;
           if (!policy.enabled) throw new AppError('RESUME_NOT_ALLOWED');
           if (fresh && !policy.allowNewTabResume) throw new AppError('SESSION_ACTIVE_ELSEWHERE');
           if (!fresh && !policy.allowBrowserRestart) throw new AppError('RESUME_NOT_ALLOWED');
@@ -1003,7 +1092,10 @@ export class ExamRunnerService {
     if (!key) return;
     await repository.insertIdempotency({ key, ...values });
     const stored = await repository.findIdempotency(key);
-    if (stored && (stored.attempt_id !== values.attemptId || stored.request_type !== values.requestType)) {
+    if (
+      stored &&
+      (stored.attempt_id !== values.attemptId || stored.request_type !== values.requestType)
+    ) {
       throw new AppError('IDEMPOTENCY_KEY_REUSED');
     }
   }
@@ -1045,7 +1137,11 @@ export class ExamRunnerService {
           if (stored.attempt_id !== attempt.id || stored.request_type !== 'SUBMIT') {
             throw new AppError('IDEMPOTENCY_KEY_REUSED');
           }
-          return { kind: 'replay' as const, payload: stored.response_payload as SubmitResultDto, submissionId: stored.submission_id };
+          return {
+            kind: 'replay' as const,
+            payload: stored.response_payload as SubmitResultDto,
+            submissionId: stored.submission_id,
+          };
         }
       }
       const state = stateOf(attempt.status, attempt.expires_at, now);
@@ -1180,7 +1276,11 @@ export class ExamRunnerService {
         if (stored.attempt_id !== attempt.id || stored.request_type !== 'FORCE_SUBMIT') {
           throw new AppError('IDEMPOTENCY_KEY_REUSED');
         }
-        return { kind: 'replay' as const, payload: stored.response_payload as ForceSubmitResultDto, submissionId: stored.submission_id };
+        return {
+          kind: 'replay' as const,
+          payload: stored.response_payload as ForceSubmitResultDto,
+          submissionId: stored.submission_id,
+        };
       }
       let violations = 0;
       let threshold = 0;
@@ -1215,7 +1315,9 @@ export class ExamRunnerService {
         details: {
           threshold,
           violationCount: violations,
-          ...(body.violationCount === undefined ? {} : { clientViolationCount: body.violationCount }),
+          ...(body.violationCount === undefined
+            ? {}
+            : { clientViolationCount: body.violationCount }),
         },
       });
       if (!finalized) throw new AppError('ATTEMPT_NOT_ACTIVE');

@@ -86,7 +86,11 @@ export class MessageDeliveryService {
   }
 
   job(): BackgroundJob {
-    return { name: 'message-notification-delivery', runOnce: () => this.runOnce() };
+    return {
+      name: 'message-notification-delivery',
+      runOnce: () => this.runOnce(),
+      queue: { name: 'notifications', source: 'message_notifications' },
+    };
   }
 
   /** Sends at most one message. True when one was claimed. */

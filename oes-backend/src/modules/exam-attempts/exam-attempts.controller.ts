@@ -1,4 +1,5 @@
 import type { AppDependencies } from '../../app.js';
+import { cacheTtlPolicy } from '../../common/cache/index.js';
 import { ROLES } from '../../common/constants/roles.js';
 import type { ApiRouter } from '../../common/http/api-router.js';
 import {
@@ -34,6 +35,8 @@ export function examAttemptsController(api: ApiRouter, deps: AppDependencies): v
     audit: deps.audit,
     settings: deps.tenantSettings,
     timeZone: deps.config.publicSite.timeZone,
+    cache: deps.cache,
+    cacheTtl: cacheTtlPolicy(deps.config),
   });
   const tags = ['exam-attempts'];
   const security = [{ sessionCookie: [] }];

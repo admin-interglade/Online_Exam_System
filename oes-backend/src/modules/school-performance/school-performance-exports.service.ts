@@ -195,7 +195,11 @@ export class SchoolPerformanceExportsService {
   }
 
   job(): BackgroundJob {
-    return { name: 'school-performance-exports', runOnce: () => this.runOnce() };
+    return {
+      name: 'school-performance-exports',
+      runOnce: () => this.runOnce(),
+      queue: { name: 'reports', source: 'school_performance_exports' },
+    };
   }
 
   async runOnce(): Promise<boolean> {

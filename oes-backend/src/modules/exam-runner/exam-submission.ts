@@ -140,8 +140,7 @@ export async function finalizeExamAttempt(
   const rows = await repository.questions(attempt.id);
   const answered = rows.filter((row) => row.answered_at !== null).length;
   const marked = rows.filter((row) => row.is_marked_for_review === true).length;
-  const forcedReason =
-    request.reason ?? request.reasonCode ?? 'Submitted by a proctoring action';
+  const forcedReason = request.reason ?? request.reasonCode ?? 'Submitted by a proctoring action';
 
   await repository.finalizeAttempt(attempt.id, {
     status,

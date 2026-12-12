@@ -46,7 +46,6 @@ export const examProctorModule: AppModule = {
   routes: examProctorController,
 };
 
-export {
-  finalizeExamAttempt,
-  processExpiredExamAttempts,
-} from './exam-submission.js';
+export { createSnapshot, paperCacheKey, type PaperRef, type StoredSnapshot } from './exam-paper.js';
+export { composeAttemptPaper, type ComposedQuestion } from './exam-runner.composer.js';
+export { finalizeExamAttempt, processExpiredExamAttempts } from './exam-submission.js';

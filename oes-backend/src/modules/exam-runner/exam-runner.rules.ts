@@ -68,7 +68,9 @@ export function paletteStatus(input: {
 }
 
 export function optionLabel(index: number): string {
-  return String.fromCharCode(65 + (index % 26)) + (index >= 26 ? String(Math.floor(index / 26)) : '');
+  return (
+    String.fromCharCode(65 + (index % 26)) + (index >= 26 ? String(Math.floor(index / 26)) : '')
+  );
 }
 
 /** SUBMITTED: the student's own finished attempt. INACTIVE: anything else that is not running. */
@@ -110,11 +112,7 @@ export function proctorSeverity(
 
 // --- answers --------------------------------------------------------------------------------
 
-export type AnswerInput =
-  | { optionId: string }
-  | { optionIds: string[] }
-  | { text: string }
-  | null;
+export type AnswerInput = { optionId: string } | { optionIds: string[] } | { text: string } | null;
 
 export interface StoredAnswer {
   readonly optionIds: string[] | null;
@@ -178,7 +176,10 @@ export function answerView(
 }
 
 /** Whether a normalized incoming answer is the one already stored. */
-export function sameAnswer(incoming: StoredAnswer | null, stored: StoredAnswerState | undefined): boolean {
+export function sameAnswer(
+  incoming: StoredAnswer | null,
+  stored: StoredAnswerState | undefined,
+): boolean {
   const current = answerView(stored);
   if (incoming === null) return current === null;
   if (current === null) return false;

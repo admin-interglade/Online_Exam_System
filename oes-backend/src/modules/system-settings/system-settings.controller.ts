@@ -20,7 +20,7 @@ import { SystemSettingsService } from './system-settings.service.js';
 
 /** HTTP layer for system settings: `/api/v1/system-settings` (Organization Admin). */
 export function systemSettingsController(api: ApiRouter, deps: AppDependencies): void {
-  const service = new SystemSettingsService({ db: deps.db, audit: deps.audit });
+  const service = new SystemSettingsService({ db: deps.db, audit: deps.audit, cache: deps.cache });
   const tags = ['system-settings'];
   const security = [{ sessionCookie: [] }];
   const canRead = requireAccess({ allPermissions: [SystemSettingsPermissions.READ] });

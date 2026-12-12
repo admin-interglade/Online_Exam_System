@@ -87,6 +87,8 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `configuration:manage`              | Change system configuration                                                | ✓         | ✓            |              |         |         |
 | `system-settings:read`              | View system settings                                                       | ✓         |              |              |         |         |
 | `system-settings:manage`            | Create, change and delete system settings                                  | ✓         |              |              |         |         |
+| `queues:read`                       | View queue depth, consumers and dead-lettered messages                     | ✓         |              |              |         |         |
+| `queues:manage`                     | Replay or resolve dead-lettered messages                                   | ✓         |              |              |         |         |
 
 ## How a protected request is authorized
 

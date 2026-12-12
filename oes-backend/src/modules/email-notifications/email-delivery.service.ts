@@ -59,7 +59,11 @@ export class EmailDeliveryService {
   }
 
   job(): BackgroundJob {
-    return { name: 'email-notification-delivery', runOnce: () => this.runOnce() };
+    return {
+      name: 'email-notification-delivery',
+      runOnce: () => this.runOnce(),
+      queue: { name: 'notifications', source: 'email_notifications' },
+    };
   }
 
   /** Sends at most one email. True when one was claimed. */

@@ -13,6 +13,7 @@ const SECRETS = {
   DATABASE_URL: 'postgres://oes:secret@db.internal:5432/oes',
   COOKIE_SECRET: 'Zq8v1n4Lk2Rt7Yw9Pm3Xc6Bd0Hs5Jf8Ga2Ue4Wi7Oo',
   CAPTCHA_SECRET_KEY: 'captcha-secret-from-secrets-manager',
+  REDIS_URL: 'rediss://default:redis-auth-token-from-secrets@cache.internal:6379',
 };
 
 describe.each(['development', 'staging', 'production'])('deploy/environments/%s.env', (name) => {

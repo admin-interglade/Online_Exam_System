@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { CAPTCHA_PROVIDERS } from '../integrations/captcha/captcha-verifier.js';
+import { isQueueName, isQueuePriority, QUEUE_NAMES } from '../queue/queue.constants.js';
 
 /**
  * Schema for every environment variable the service reads. This file is the single source of
@@ -50,6 +51,31 @@ const csvList = z
       .map((item) => item.trim())
       .filter((item) => item.length > 0),
   );
+
+/** Per-queue overrides (QUEUE_OVERRIDES), e.g. `{"reports":{"concurrency":1,"maxAttempts":3}}`. */
+const queueOverrideSchema = z.strictObject({
+  concurrency: z.int().min(1).max(64).optional(),
+  ackTimeoutSeconds: z.int().min(10).max(43_200).optional(),
+  maxAttempts: z.int().min(1).max(20).optional(),
+  retryDelaysSeconds: z.array(z.int().min(0).max(43_200)).min(1).max(20).optional(),
+  alertDepth: z.int().min(1).optional(),
+  alertAgeSeconds: z.int().min(1).optional(),
+  alertDeadLetters: z.int().min(1).optional(),
+});
+export type QueueOverride = z.infer<typeof queueOverrideSchema>;
+
+const queueOverrides = z
+  .string()
+  .default('{}')
+  .transform((value, ctx) => {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'must be a JSON object' });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.partialRecord(z.enum(QUEUE_NAMES), queueOverrideSchema));
 
 /**
  * Express `trust proxy`: `false`, a hop count, or a comma-separated list of proxy IPs/CIDRs.
@@ -335,6 +361,93 @@ export const envSchema = z
           .map((item) => item.trim().toLowerCase())
           .filter((item) => item !== ''),
       ),
+    // Distributed cache (docs/caching.md, ADR 0023). Redis is a performance layer only:
+    // PostgreSQL stays the source of truth, and the app keeps working (slower) without it.
+    // Unset REDIS_URL = cache disabled (every read goes to PostgreSQL). Staging and production
+    // need rediss:// (TLS) with a password. The URL is a secret: it holds the password.
+    REDIS_URL: z
+      .string()
+      .refine((value) => /^rediss?:\/\//.test(value), {
+        error: 'must be a redis:// or rediss:// connection URL',
+      })
+      .optional(),
+    // Cluster mode (ElastiCache cluster mode enabled): REDIS_URL is a seed node.
+    REDIS_CLUSTER: flag(false),
+    // Prepended to every key, so environments sharing one Redis never read each other's data.
+    REDIS_KEY_PREFIX: z
+      .string()
+      .regex(/^[a-z0-9-]+:$/, 'must be lowercase letters, digits or "-" and end with ":"')
+      .default('oes:'),
+    REDIS_CONNECT_TIMEOUT_MS: int(2_000, 100, 30_000),
+    REDIS_COMMAND_TIMEOUT_MS: int(250, 20, 10_000),
+    // Consecutive failures that open the circuit breaker, and how long it stays open before a
+    // single trial request is let through.
+    CACHE_BREAKER_FAILURE_THRESHOLD: int(5, 1, 1_000),
+    CACHE_BREAKER_OPEN_MS: int(10_000, 500, 600_000),
+    // Spread of random TTL jitter (percent of the TTL) so keys written together expire apart.
+    CACHE_TTL_JITTER_PERCENT: int(10, 0, 50),
+    // Per-category TTLs in seconds (docs/caching.md "TTL policy").
+    CACHE_TTL_EXAM_CONFIG_SECONDS: int(900, 60, 7_200),
+    CACHE_TTL_EXAM_PAPER_BUFFER_SECONDS: int(1_800, 300, 86_400),
+    CACHE_TTL_LEADERBOARD_SECONDS: int(300, 30, 86_400),
+    CACHE_TTL_DASHBOARD_SECONDS: int(120, 30, 900),
+    CACHE_TTL_CONFIG_SECONDS: int(300, 30, 3_600),
+    // Exam paper pre-warming: how long before an exam starts the worker prepares its papers,
+    // how many attempts a failed run gets, and how many papers one transaction writes.
+    CACHE_PREWARM_ENABLED: flag(true),
+    CACHE_PREWARM_LEAD_MINUTES: int(60, 5, 1_440),
+    CACHE_PREWARM_MAX_ATTEMPTS: int(5, 1, 50),
+    CACHE_PREWARM_BATCH_SIZE: int(100, 1, 1_000),
+    // When set, GET /health/redis needs this value in the X-Internal-Health-Token header.
+    // Unset: the endpoint answers only outside staging and production.
+    INTERNAL_HEALTH_TOKEN: z.string().min(32, 'must be at least 32 characters').optional(),
+
+    // Message queue (docs/message-queue.md, ADR 0024). Work that must not block a request is
+    // recorded in PostgreSQL with an outbox event in the same transaction; a relay publishes the
+    // events to the broker and per-queue consumers process them. QUEUE_PROVIDER: postgres (the
+    // database itself, default) or sqs (QUEUE_URL = the account's queue URL prefix,
+    // https://sqs.<region>.amazonaws.com/<account-id>/; credentials come from the IAM role, never
+    // from variables). QUEUE_PREFIX separates environments sharing one account.
+    QUEUE_PROVIDER: z.enum(['postgres', 'sqs']).default('postgres'),
+    QUEUE_URL: z.url().optional(),
+    QUEUE_REGION: z
+      .string()
+      .regex(/^[a-z]{2}(-[a-z]+)+-\d$/, 'must be an AWS region, e.g. ap-south-1')
+      .optional(),
+    QUEUE_PREFIX: z
+      .string()
+      .regex(/^[a-z0-9-]{1,40}$/, 'must be lowercase letters, digits or "-"')
+      .default('oes'),
+    // Deliveries in total, the first included (5 = the five rows of the retry table), and whether
+    // retries wait 0 s, 5 s, 30 s, 2 min, 10 min (true) or are immediate (false).
+    QUEUE_MAX_RETRIES: int(5, 1, 20),
+    QUEUE_RETRY_BACKOFF_ENABLED: flag(true),
+    // Messages one process handles in parallel, per queue. Every handler holds a database
+    // connection while it runs: keep the sum below DATABASE_POOL_MAX (a warning is logged).
+    QUEUE_EVALUATION_CONCURRENCY: int(2, 1, 64),
+    QUEUE_NOTIFICATION_CONCURRENCY: int(3, 1, 64),
+    QUEUE_BULK_UPLOAD_CONCURRENCY: int(1, 1, 64),
+    QUEUE_REPORT_CONCURRENCY: int(1, 1, 64),
+    // Per-queue overrides (JSON): concurrency, ackTimeoutSeconds, maxAttempts, retryDelaysSeconds,
+    // alertDepth, alertAgeSeconds, alertDeadLetters.
+    QUEUE_OVERRIDES: queueOverrides,
+    // Alert thresholds (logged as "queue alert" and exported as metrics): backlog depth, age of
+    // the oldest message or outbox event, and open dead letters.
+    QUEUE_ALERT_DEPTH_THRESHOLD: int(1_000, 1, 10_000_000),
+    QUEUE_ALERT_AGE_SECONDS: int(60, 1, 86_400),
+    QUEUE_ALERT_DLQ_THRESHOLD: int(1, 1, 1_000_000),
+    // Which queues this process consumes: names, priority groups (high, normal, low) or "all".
+    // Run separate worker deployments per group to isolate exam-time work; set
+    // QUEUE_WORKERS_ENABLED=false on instances that only serve HTTP.
+    QUEUE_WORKERS_ENABLED: flag(true),
+    QUEUE_WORKER_QUEUES: csvList,
+    QUEUE_POLL_INTERVAL_MS: int(500, 50, 10_000),
+    // While a queue is consumed, its job tables are still polled this often, to recover work whose
+    // message was lost or whose retry time came (the queue is the fast path, not the only one).
+    QUEUE_RECOVERY_POLL_INTERVAL_MS: int(30_000, 1_000, 600_000),
+    QUEUE_OUTBOX_RELAY_ENABLED: flag(true),
+    QUEUE_OUTBOX_BATCH_SIZE: int(100, 1, 1_000),
+    QUEUE_MONITOR_INTERVAL_MS: int(30_000, 5_000, 600_000),
 
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
@@ -373,6 +486,18 @@ export const envSchema = z
       }
     }
 
+    if (env.QUEUE_PROVIDER === 'sqs' && env.QUEUE_URL === undefined) {
+      fail('QUEUE_URL', 'is required when QUEUE_PROVIDER is sqs');
+    }
+    if (env.QUEUE_URL !== undefined && !env.QUEUE_URL.endsWith('/')) {
+      fail('QUEUE_URL', 'must be the queue URL prefix and end with "/"');
+    }
+    for (const entry of env.QUEUE_WORKER_QUEUES) {
+      if (entry !== 'all' && !isQueueName(entry) && !isQueuePriority(entry)) {
+        fail('QUEUE_WORKER_QUEUES', `unknown queue or priority "${entry.slice(0, 40)}"`);
+      }
+    }
+
     if (!DEPLOYED_ENVIRONMENTS.has(env.APP_ENV)) return;
 
     if (env.CAPTCHA_PROVIDER === 'mock') {
@@ -408,6 +533,20 @@ export const envSchema = z
     }
     if (!env.AUTH_INVITATION_URL.startsWith('https://')) {
       fail('AUTH_INVITATION_URL', 'must use https:// in staging and production');
+    }
+    if (env.REDIS_URL !== undefined) {
+      if (!env.REDIS_URL.startsWith('rediss://')) {
+        fail('REDIS_URL', 'must use rediss:// (TLS) in staging and production');
+      }
+      if (!/^rediss?:\/\/[^@/]*:[^@/]+@/.test(env.REDIS_URL)) {
+        fail(
+          'REDIS_URL',
+          'must carry credentials (AUTH token or ACL user) in staging and production',
+        );
+      }
+    }
+    if (env.QUEUE_URL !== undefined && !env.QUEUE_URL.startsWith('https://')) {
+      fail('QUEUE_URL', 'must use https:// in staging and production');
     }
     if (/change[-_]?me|placeholder|example/i.test(env.COOKIE_SECRET)) {
       fail('COOKIE_SECRET', 'must be a generated secret, not the .env.example placeholder');

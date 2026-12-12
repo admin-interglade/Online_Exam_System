@@ -23,6 +23,10 @@ time, order, navigation access, statuses and scoring; the client timer is displa
    **409 `EXAM_NOT_READY`** ("This exam is not ready yet. Please contact the organizer."), nothing is
    created. An exam with neither exam_questions nor a template also fails with `EXAM_NOT_READY`.
    Question order = section order, then the drawn random order; `exam_attempts.question_order` holds it.
+   **Since ADR 0023** the composed paper (order and student-visible content) is an immutable
+   `exam_paper_snapshots` row, usually pre-generated before the exam; the attempt keeps its
+   `paper_snapshot_id`, and `GET /questions` reads stems and options from that snapshot (through
+   Redis) instead of the live question tables. See [caching.md](caching.md) §5.
 2. **Attempt statuses** are the existing DB values. The ticket's `TIME_EXPIRED` is the DB status
    `AUTO_SUBMITTED` (finalized by the server at the deadline). API `status`: `IN_PROGRESS | SUBMITTED |
    AUTO_SUBMITTED`. An expired attempt is finalized lazily by any call that touches it (and by the next

@@ -6,6 +6,7 @@ import express, { type Express } from 'express';
 import type { Kysely } from 'kysely';
 import type { Logger } from 'pino';
 
+import type { CacheService } from './common/cache/index.js';
 import { AppError } from './common/errors/app-error.js';
 import { ApiRouter, type RouteRecord } from './common/http/api-router.js';
 import type { PasswordHasher } from './common/security/password.js';
@@ -20,6 +21,7 @@ import { registerSecurity } from './middleware/security.js';
 import type { Auditor } from './observability/audit/audit-service.js';
 import type { HealthRegistry } from './observability/health.js';
 import type { MetricsRecorder } from './observability/metrics.js';
+import type { QueueRuntime } from './queue/index.js';
 import { registerRoutes } from './routes/index.js';
 import { buildOpenApiDocument, type OpenApiDocument, registerOpenApi } from './routes/openapi.js';
 
@@ -38,6 +40,10 @@ export interface AppDependencies {
   readonly tenantSettings: TenantSettingsProvider;
   readonly metrics: MetricsRecorder;
   readonly health: HealthRegistry;
+  /** Distributed cache (docs/caching.md). Disabled (always a miss) when REDIS_URL is unset. */
+  readonly cache: CacheService;
+  /** Message queue (docs/message-queue.md): broker, publisher and dead letters. */
+  readonly queue: QueueRuntime;
 }
 
 export interface App {

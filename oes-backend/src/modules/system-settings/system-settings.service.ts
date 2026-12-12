@@ -2,6 +2,7 @@ import type { Kysely } from 'kysely';
 import type { Logger } from 'pino';
 import type { ZodType } from 'zod';
 
+import { CacheKeys, type CacheService } from '../../common/cache/index.js';
 import { AppError } from '../../common/errors/app-error.js';
 import type { Principal } from '../../common/security/principal.js';
 import { requireTenant, type TenantRef } from '../../common/security/tenant.js';
@@ -85,7 +86,20 @@ function toDto(row: SystemSettingRow): SystemSettingDto {
  * audit events or logs (only key and scope), because a setting may hold sensitive data.
  */
 export class SystemSettingsService {
-  constructor(private readonly deps: { readonly db: Kysely<Database>; readonly audit: Auditor }) {}
+  constructor(
+    private readonly deps: {
+      readonly db: Kysely<Database>;
+      readonly audit: Auditor;
+      readonly cache?: CacheService;
+    },
+  ) {}
+
+  /** After a committed change: the organization's cached effective settings are dropped. */
+  private async invalidate(organizationId: string | null): Promise<void> {
+    if (organizationId && this.deps.cache) {
+      await this.deps.cache.deleteByPattern(CacheKeys.tenantSettingsPattern(organizationId));
+    }
+  }
 
   async list(principal: Principal, query: ListSystemSettingsQuery): Promise<SystemSettingDto[]> {
     const rows = await new SystemSettingsRepository(this.deps.db).list(
@@ -140,6 +154,7 @@ export class SystemSettingsService {
       }
     });
 
+    await this.invalidate(row.organization_id);
     await this.recordAudit('system-settings.setting.created', row);
     return toDto(row);
   }
@@ -159,6 +174,7 @@ export class SystemSettingsService {
         updated_by: principal.userId,
       });
     });
+    await this.invalidate(row.organization_id);
     await this.recordAudit('system-settings.setting.updated', row, {
       changed: Object.keys(body),
     });
@@ -173,6 +189,7 @@ export class SystemSettingsService {
       await repository.delete(current.id);
       return current;
     });
+    await this.invalidate(row.organization_id);
     await this.recordAudit('system-settings.setting.deleted', row);
   }
 
@@ -214,11 +231,35 @@ export class SystemSettingsService {
  * logged and ignored, so the caller falls back to its default instead of failing.
  */
 export class DbTenantSettingsProvider implements TenantSettingsProvider {
-  constructor(private readonly deps: { readonly db: Kysely<Database>; readonly logger: Logger }) {}
+  constructor(
+    private readonly deps: {
+      readonly db: Kysely<Database>;
+      readonly logger: Logger;
+      /**
+       * Optional cache of the effective (raw) value per tenant and key (docs/caching.md,
+       * category `config`). Writes through the settings APIs invalidate it after commit;
+       * GLOBAL values (changed only by deployment) refresh within `cacheTtlSeconds`.
+       */
+      readonly cache?: CacheService;
+      readonly cacheTtlSeconds?: number;
+    },
+  ) {}
+
+  private async effective(tenant: TenantRef, key: string) {
+    const load = async () =>
+      effectiveValue(await new SystemSettingsRepository(this.deps.db).findApplicable(tenant, key));
+    const { cache, cacheTtlSeconds } = this.deps;
+    if (!cache || !cacheTtlSeconds) return load();
+    return cache.getOrSet(
+      CacheKeys.tenantSetting(tenant.organizationId, tenant.schoolId ?? null, key),
+      load,
+      // "Not configured" is cached too: most lookups find no override.
+      { ttlSeconds: cacheTtlSeconds, shouldCache: () => true },
+    );
+  }
 
   async get<T>(tenant: TenantRef, key: string, schema: ZodType<T>): Promise<T | undefined> {
-    const rows = await new SystemSettingsRepository(this.deps.db).findApplicable(tenant, key);
-    const effective = effectiveValue(rows);
+    const effective = await this.effective(tenant, key);
     if (!effective.found) return undefined;
     const parsed = schema.safeParse(effective.value);
     if (parsed.success) return parsed.data;

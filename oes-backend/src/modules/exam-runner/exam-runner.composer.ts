@@ -26,7 +26,7 @@ export interface ComposeInput {
 }
 
 /** A question the runner can serve and grade (same bar as practice tests, plus approval). */
-const eligible = sql<boolean>`(
+export const eligibleQuestion = sql<boolean>`(
   questions.is_active
   and questions.review_status = 'APPROVED'
   and (
@@ -38,11 +38,28 @@ const eligible = sql<boolean>`(
             where o.question_id = questions.id and o.is_correct) = 1)
   )
 )`;
+const eligible = eligibleQuestion;
+
+/**
+ * A composed paper. `fixed` = it came from the exam's own `exam_questions`, so every student gets
+ * the same paper (one COMMON snapshot); otherwise it was drawn at random for one student.
+ */
+export interface ComposedPaper {
+  readonly questions: ComposedQuestion[];
+  readonly fixed: boolean;
+}
 
 export async function composeAttemptQuestions(
   db: DbExecutor,
   input: ComposeInput,
 ): Promise<ComposedQuestion[] | null> {
+  return (await composeAttemptPaper(db, input))?.questions ?? null;
+}
+
+export async function composeAttemptPaper(
+  db: DbExecutor,
+  input: ComposeInput,
+): Promise<ComposedPaper | null> {
   const fixed = await db
     .selectFrom('exam_questions as eq')
     .innerJoin('questions', 'questions.id', 'eq.question_id')
@@ -54,7 +71,7 @@ export async function composeAttemptQuestions(
     .execute();
   if (fixed.length > 0) {
     const sectionByName = new Map<string, number>();
-    return fixed.map((row, index) => {
+    const questions = fixed.map((row, index) => {
       const name = (row.section ?? '').trim() || 'General';
       let sectionPosition = sectionByName.get(name);
       if (sectionPosition === undefined) {
@@ -70,6 +87,7 @@ export async function composeAttemptQuestions(
         negativeMarks: Number(row.negative_marks),
       };
     });
+    return { questions, fixed: true };
   }
   if (!input.templateVersionId) return null;
 
@@ -113,7 +131,10 @@ export async function composeAttemptQuestions(
       if (used.size > 0) {
         query = query.where(sql<boolean>`questions.id <> all(${[...used]}::uuid[])`);
       }
-      const rows = await query.orderBy(sql`random()`).limit(count).execute();
+      const rows = await query
+        .orderBy(sql`random()`)
+        .limit(count)
+        .execute();
       for (const row of rows) used.add(row.id);
       return rows.map((row) => row.id);
     };
@@ -141,5 +162,5 @@ export async function composeAttemptQuestions(
       });
     }
   }
-  return result;
+  return { questions: result, fixed: false };
 }
