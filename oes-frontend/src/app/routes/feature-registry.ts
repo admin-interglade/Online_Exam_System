@@ -3,17 +3,27 @@ import { LayoutDashboard } from 'lucide-react';
 import { accountModule } from '@/features/account/routes';
 import { adminUsersModule } from '@/features/admin-users/routes';
 import { authenticationModule } from '@/features/authentication/routes';
+import { broadcastsModule } from '@/features/broadcasts/routes';
 import { competitionRegistrationModule } from '@/features/competition-registration/routes';
 import { dashboardsModule } from '@/features/dashboards/routes';
+import { emailNotificationsModule } from '@/features/email-notifications/routes';
+import { emailTemplatesModule } from '@/features/email-templates/routes';
+import { examSchedulingModule } from '@/features/exam-scheduling/routes';
+import { examTemplatesModule } from '@/features/exam-templates/routes';
 import { feeConfigurationModule } from '@/features/fee-configuration/routes';
 import { financialReportsModule } from '@/features/financial-reports/routes';
 import { guardianConsentModule } from '@/features/guardian-consent/routes';
+import { messageNotificationsModule } from '@/features/message-notifications/routes';
+import { notificationChannelsModule } from '@/features/notification-channels/routes';
+import { notificationPreferencesModule } from '@/features/notification-preferences/routes';
 import { notificationsModule } from '@/features/notifications/routes';
 import { organizationRevenueModule } from '@/features/organization-revenue/routes';
 import { paymentManagementModule } from '@/features/payment-management/routes';
 import { paymentReconciliationModule } from '@/features/payment-reconciliation/routes';
 import { paymentsModule } from '@/features/payments/routes';
+import { practiceTestModule } from '@/features/practice-test/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
+import { questionImportModule } from '@/features/question-import/routes';
 import { registrationModule } from '@/features/registration/routes';
 import { schoolAdminsModule } from '@/features/school-admins/routes';
 import { schoolBulkUploadsModule } from '@/features/school-bulk-uploads/routes';
@@ -21,9 +31,15 @@ import { schoolPerformanceModule } from '@/features/school-performance/routes';
 import { schoolResultsModule } from '@/features/school-results/routes';
 import { schoolStudentsModule } from '@/features/school-students/routes';
 import { schoolsModule } from '@/features/schools/routes';
+import { smsTemplatesModule } from '@/features/sms-templates/routes';
+import { studentCategoriesModule } from '@/features/student-categories/routes';
+import { studentExamEventsModule } from '@/features/student-exam-events/routes';
+import { studentExamStartModule } from '@/features/student-exam-start/routes';
 import { studentProfileModule } from '@/features/student-profile/routes';
+import { studentResultsModule } from '@/features/student-results/routes';
 import { studentsModule } from '@/features/students/routes';
 import { systemSettingsModule } from '@/features/system-settings/routes';
+import { whatsappTemplatesModule } from '@/features/whatsapp-templates/routes';
 
 import { ROUTES } from './paths';
 import { type FeatureModule, type HeaderAction, type NavigationItem } from './route-handle';
@@ -49,16 +65,32 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   schoolStudentsModule,
   schoolBulkUploadsModule,
   studentsModule,
+  studentCategoriesModule,
+  questionImportModule,
+  examTemplatesModule,
   systemSettingsModule,
   accountModule,
   studentProfileModule,
+  studentResultsModule,
+  examSchedulingModule,
+  studentExamEventsModule,
+  studentExamStartModule,
   guardianConsentModule,
   notificationsModule,
   competitionRegistrationModule,
+  practiceTestModule,
   paymentsModule,
   paymentReconciliationModule,
   feeConfigurationModule,
   paymentManagementModule,
+  emailTemplatesModule,
+  emailNotificationsModule,
+  smsTemplatesModule,
+  whatsappTemplatesModule,
+  messageNotificationsModule,
+  notificationChannelsModule,
+  notificationPreferencesModule,
+  broadcastsModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */

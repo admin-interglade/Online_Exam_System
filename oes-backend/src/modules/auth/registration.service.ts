@@ -10,6 +10,7 @@ import type { Auditor } from '../../observability/audit/audit-service.js';
 import { SchoolsService } from '../schools/index.js';
 import { StudentCategoriesService } from '../student-categories/index.js';
 
+import { resolveAgeAsOf } from './age-basis.js';
 import type {
   RegisterStudentBody,
   RegistrationOptionsDto,
@@ -82,6 +83,7 @@ export class RegistrationService {
       grades: GRADES.map((grade) => ({ value: grade, label: `Grade ${grade}` })),
       genders: GENDERS.map((gender) => ({ value: gender, label: GENDER_LABELS[gender] })),
       ageRange: { min: AGE_RANGE.min, max: AGE_RANGE.max },
+      ageAsOf: await resolveAgeAsOf(this.deps.db, organizationId, todayInTimeZone(this.now())),
       passwordPolicy: {
         minLength: PASSWORD_POLICY.minLength,
         maxLength: PASSWORD_POLICY.maxLength,
@@ -97,7 +99,9 @@ export class RegistrationService {
 
     // 1. Field rules the request schema cannot check alone.
     const problems: ErrorDetail[] = [];
-    const dob = checkDateOfBirth(input.dateOfBirth, todayInTimeZone(this.now()));
+    const today = todayInTimeZone(this.now());
+    const asOf = await resolveAgeAsOf(this.deps.db, organizationId, today);
+    const dob = checkDateOfBirth(input.dateOfBirth, today, asOf);
     if (!dob.ok) {
       problems.push({ field: 'body.dateOfBirth', issue: DATE_OF_BIRTH_MESSAGES[dob.issue] });
     }

@@ -7,17 +7,17 @@ Decision record: [ADR 0017](adr/0017-admin-user-management.md). OpenAPI: `/docs`
 
 ## Endpoints
 
-| Operation                     | Endpoint (`/api/v1`)                                                    |
-| ----------------------------- | ----------------------------------------------------------------------- |
-| List / search                 | `GET /admin-users?page&pageSize&q&role&status&sort`                     |
-| Invite                        | `POST /admin-users` `{ name, email, mobile, role }` (201, or 200 `replayed`) |
-| Details                       | `GET /admin-users/{id}`                                                 |
-| Edit (name, role, contact\*)  | `PATCH /admin-users/{id}` `{ name?, email?, mobile?, role?, reason? }`  |
-| Deactivate                    | `POST /admin-users/{id}/deactivate` `{ reason? }`                       |
-| Reactivate                    | `POST /admin-users/{id}/reactivate` `{ reason? }`                       |
-| Password reset (email)        | `POST /admin-users/{id}/password-reset`                                 |
-| Re-send invitation            | `POST /admin-users/{id}/invitation`                                     |
-| History                       | `GET /admin-users/{id}/history`                                         |
+| Operation                    | Endpoint (`/api/v1`)                                                         |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| List / search                | `GET /admin-users?page&pageSize&q&role&status&sort`                          |
+| Invite                       | `POST /admin-users` `{ name, email, mobile, role }` (201, or 200 `replayed`) |
+| Details                      | `GET /admin-users/{id}`                                                      |
+| Edit (name, role, contact\*) | `PATCH /admin-users/{id}` `{ name?, email?, mobile?, role?, reason? }`       |
+| Deactivate                   | `POST /admin-users/{id}/deactivate` `{ reason? }`                            |
+| Reactivate                   | `POST /admin-users/{id}/reactivate` `{ reason? }`                            |
+| Password reset (email)       | `POST /admin-users/{id}/password-reset`                                      |
+| Re-send invitation           | `POST /admin-users/{id}/invitation`                                          |
+| History                      | `GET /admin-users/{id}/history`                                              |
 
 \* Email and mobile only while the invitation is not accepted.
 
@@ -32,7 +32,7 @@ allowedActions`.
 - `status`: `ACTIVE` (can sign in), `INVITATION_PENDING` (invitation not accepted),
   `INACTIVE` (deactivated; stored as `users.status = DISABLED`, `SUSPENDED` shown the same).
 - `allowedActions` ⊆ `EDIT, CHANGE_ROLE, DEACTIVATE, REACTIVATE, RESET_PASSWORD,
-  RESEND_INVITATION`. Clients offer exactly these.
+RESEND_INVITATION`. Clients offer exactly these.
 - `lastActiveOrganizationAdmin`: the only Organization Admin who can sign in. Such an account has
   neither `CHANGE_ROLE` nor `DEACTIVATE`.
 

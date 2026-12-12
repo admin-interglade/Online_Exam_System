@@ -56,7 +56,15 @@ export interface DashboardUpcomingExam {
   endsInSeconds: number | null;
   /** True only when the window is open AND the student is eligible (backend decides). */
   canStart: boolean;
+  /**
+   * The student's own registration for this exam (`exam_registrations.status`); null = not
+   * enrolled. Undefined only when an older backend does not send it.
+   */
+  registrationStatus?: ExamRegistrationStatus | null;
 }
+
+/** `exam_registrations.status`. */
+export type ExamRegistrationStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED';
 
 export interface DashboardPractice {
   usedToday: number;

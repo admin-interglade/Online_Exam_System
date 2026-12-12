@@ -36,6 +36,21 @@ describe('registration rules', () => {
       expect(checkDateOfBirth('2014-01-01', today)).toEqual({ ok: true, age: 12 });
       expect(AGE_RANGE.min).toBeLessThan(AGE_RANGE.max);
     });
+
+    it('counts the age on the cut-off date but rejects future dates against today', () => {
+      // 9 today, but already 10 on a cut-off date after the birthday.
+      expect(checkDateOfBirth('2017-03-15', today)).toEqual({ ok: true, age: 9 });
+      expect(checkDateOfBirth('2017-03-15', today, '2027-06-01')).toEqual({ ok: true, age: 10 });
+      // Born before a past cut-off date: still too young on that date.
+      expect(checkDateOfBirth('2022-12-01', today, '2026-06-01')).toEqual({
+        ok: false,
+        issue: 'TOO_YOUNG',
+      });
+      expect(checkDateOfBirth('2026-12-03', today, '2027-06-01')).toEqual({
+        ok: false,
+        issue: 'IN_FUTURE',
+      });
+    });
   });
 
   describe('todayInTimeZone', () => {

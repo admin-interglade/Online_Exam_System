@@ -1,7 +1,18 @@
+import type { AppModule } from '../module.types.js';
+
+import { adminExamsController } from './admin-exams.controller.js';
+
 /**
- * Public surface of the exams module. Exam management routes come with their own ticket; the
- * public website reads published schedules through `ExamsService`.
+ * Exam configuration for Portal Admins (R20-R22): `/api/v1/admin/exams`. Scheduling, publishing
+ * and questions come with their own tickets; the public website reads published schedules
+ * through `ExamsService`.
  */
+export const adminExamsModule: AppModule = {
+  name: 'admin-exams',
+  prefix: '/admin/exams',
+  routes: adminExamsController,
+};
+
 export { activeExamAttemptDeadline } from './exam-session-policy.js';
 export { type PublicScheduleFilter } from './exams.repository.js';
 export { ExamsService, type PublicExamRef, type PublicExamSchedule } from './exams.service.js';

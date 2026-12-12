@@ -9,7 +9,12 @@ import type { Database } from '../../database/schema.js';
 import { type DbExecutor, withTransaction } from '../../database/transaction.js';
 import { readAuditHistory } from '../../observability/audit/audit-history.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
-import { checkDateOfBirth, DATE_OF_BIRTH_MESSAGES, DbSessionStore } from '../auth/index.js';
+import {
+  checkDateOfBirth,
+  DATE_OF_BIRTH_MESSAGES,
+  DbSessionStore,
+  resolveAgeAsOf,
+} from '../auth/index.js';
 import { SchoolsService } from '../schools/index.js';
 import { StudentCategoriesService } from '../student-categories/index.js';
 
@@ -380,8 +385,13 @@ export class StudentManagementService {
       throw AppError.validation([{ issue: 'These values are already on the profile.' }]);
     }
 
-    // Age is measured on the registration date, the basis the category was assigned on.
-    const dob = checkDateOfBirth(next.dateOfBirth, current.registration_date);
+    // Age is counted on the age cut-off date, or on the registration date (the basis the
+    // category was first assigned on) when none is set.
+    const dob = checkDateOfBirth(
+      next.dateOfBirth,
+      current.registration_date,
+      await resolveAgeAsOf(trx, input.organizationId, current.registration_date),
+    );
     if (!dob.ok) {
       throw AppError.validation([
         { field: 'body.dateOfBirth', issue: DATE_OF_BIRTH_MESSAGES[dob.issue] },

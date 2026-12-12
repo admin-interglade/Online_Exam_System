@@ -20,31 +20,35 @@ const SCHOOLS = [
   { name: 'Sample Vidyalaya', city: 'Nagpur' },
 ];
 
-/** Example rules only. Grades 11–12 are deliberately left out so "pending review" can be tried. */
+/**
+ * The program's age groups: 8–10, 11–13 and 14–16, open to every grade. Ages are counted on the
+ * age cut-off date (System Settings) or the registration day. A student outside every group
+ * (aged 4–7 or 17–18) still registers and is flagged for admin review.
+ */
 const CATEGORIES = [
   {
     code: 'DEMO-JUNIOR',
-    name: 'Junior (Grades 1–4)',
-    min_age: 5,
-    max_age: 11,
+    name: 'Junior (Ages 8–10)',
+    min_age: 8,
+    max_age: 10,
     min_grade: 1,
-    max_grade: 4,
+    max_grade: 12,
   },
   {
     code: 'DEMO-MIDDLE',
-    name: 'Middle (Grades 5–7)',
-    min_age: 9,
-    max_age: 14,
-    min_grade: 5,
-    max_grade: 7,
+    name: 'Middle (Ages 11–13)',
+    min_age: 11,
+    max_age: 13,
+    min_grade: 1,
+    max_grade: 12,
   },
   {
     code: 'DEMO-SENIOR',
-    name: 'Senior (Grades 8–10)',
-    min_age: 12,
-    max_age: 17,
-    min_grade: 8,
-    max_grade: 10,
+    name: 'Senior (Ages 14–16)',
+    min_age: 14,
+    max_age: 16,
+    min_grade: 1,
+    max_grade: 12,
   },
 ];
 
@@ -64,6 +68,15 @@ export async function run(db: Kysely<Database>): Promise<void> {
   await db
     .insertInto('student_categories')
     .values(CATEGORIES.map((category) => ({ ...category, organization_id: DEMO_ORGANIZATION_ID })))
-    .onConflict((oc) => oc.columns(['organization_id', 'code']).doNothing())
+    // Re-running the seed brings older demo databases to the current age groups.
+    .onConflict((oc) =>
+      oc.columns(['organization_id', 'code']).doUpdateSet((eb) => ({
+        name: eb.ref('excluded.name'),
+        min_age: eb.ref('excluded.min_age'),
+        max_age: eb.ref('excluded.max_age'),
+        min_grade: eb.ref('excluded.min_grade'),
+        max_grade: eb.ref('excluded.max_grade'),
+      })),
+    )
     .execute();
 }

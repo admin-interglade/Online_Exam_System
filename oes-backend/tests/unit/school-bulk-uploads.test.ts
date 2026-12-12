@@ -146,6 +146,7 @@ describe('bulk upload row validation', () => {
   });
   const context = (resolve: (age: number) => CategoryResolution = () => assigned) => ({
     today: TODAY,
+    asOf: TODAY,
     takenEmails: new Set(['taken@example.com']),
     takenMobiles: new Set<string>(),
     resolveCategory: resolve,

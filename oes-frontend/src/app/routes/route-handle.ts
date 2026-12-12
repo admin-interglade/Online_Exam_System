@@ -56,6 +56,12 @@ export interface FeatureModule {
   routes: RouteObject[];
   publicRoutes?: RouteObject[];
   guestRoutes?: RouteObject[];
+  /**
+   * Pages opened from an emailed link carrying a one-time token (password reset, invitation).
+   * Rendered in AuthLayout for everyone: signed-in users are asked to sign out instead of being
+   * redirected, which would lose the token (see SignOutToContinue).
+   */
+  linkRoutes?: RouteObject[];
   navigation?: NavigationItem[];
   headerActions?: HeaderAction[];
 }

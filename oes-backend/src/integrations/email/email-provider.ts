@@ -19,11 +19,14 @@ export interface SendReceipt {
 }
 
 export interface EmailProvider {
+  /** Short provider code recorded with each delivery, e.g. `mock` or `ses`. */
+  readonly name?: string;
   send(message: EmailMessage): Promise<SendReceipt>;
 }
 
 /** Records messages in memory instead of sending. Safe for local, test and staging. */
 export class MockEmailProvider implements EmailProvider {
+  readonly name = 'mock';
   readonly outbox: EmailMessage[] = [];
   private readonly sentKeys = new Map<string, SendReceipt>();
 

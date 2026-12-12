@@ -27,6 +27,7 @@ import {
 } from './setting-catalog.js';
 
 const CATEGORY_LABELS: Readonly<Record<SettingCategory, string>> = {
+  REGISTRATION: 'Registration',
   PRACTICE: 'Practice',
   AUTHENTICATION: 'Authentication',
   REATTEMPT: 'Re-attempt rules',

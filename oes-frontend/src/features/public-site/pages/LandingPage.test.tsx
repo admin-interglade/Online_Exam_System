@@ -6,10 +6,30 @@ import { queryClient } from '@/app/providers/app-services';
 import { AppProviders } from '@/app/providers/AppProviders';
 import { FREE_QUIZ_ENTRY } from '@/app/routes/paths';
 import { router } from '@/app/routes/router';
+import { publicSiteService } from '@/services/public-site/public-site-service';
 import { store } from '@/store';
 import { sessionCleared } from '@/store/slices/auth-slice';
+import { type PublicExamSchedule } from '@/types/public-site';
 
+import { competitionOpening, openingText } from '../components/leaderboard-model';
 import { CHALLENGE_STAGES, HOW_IT_WORKS } from '../content/challenge-content';
+
+function schedule(overrides: Partial<PublicExamSchedule>): PublicExamSchedule {
+  return {
+    id: 'e1',
+    name: 'Winter Olympiad',
+    level: { id: 'l1', name: 'Level 1' },
+    categories: [],
+    examStartsAt: '2026-12-15T04:30:00Z',
+    examEndsAt: '2026-12-15T06:30:00Z',
+    registrationOpensAt: null,
+    registrationClosesAt: '2026-12-14T18:29:00Z',
+    timeZone: 'Asia/Kolkata',
+    status: 'registration-open',
+    canRegister: true,
+    ...overrides,
+  };
+}
 
 async function renderAt(path: string) {
   await act(() => router.navigate(path));
@@ -71,6 +91,18 @@ describe('Landing page', () => {
     expect(within(board).queryByRole('listitem')).not.toBeInTheDocument();
   });
 
+  it('shows the opening date from the published schedule and no dead ranking link (M19)', async () => {
+    vi.spyOn(publicSiteService, 'fetchExamSchedules').mockResolvedValue([
+      schedule({ examStartsAt: '2099-01-20T04:30:00Z', examEndsAt: '2099-01-20T06:30:00Z' }),
+    ]);
+    await renderAt('/');
+    const board = await screen.findByRole('region', { name: /Who's Rising to the Top\?/ });
+    // Once for screen readers, once in the visible badge.
+    expect(await within(board).findAllByText(/Opens (20 Jan|Jan 20,) 2099/)).toHaveLength(2);
+    expect(board).not.toHaveTextContent('2 October');
+    expect(within(board).queryByRole('link', { name: /View Live Ranking/ })).toBeNull();
+  });
+
   it('links to contact and legal pages from the footer', async () => {
     await renderAt('/');
     const legal = await screen.findByRole('navigation', { name: 'Legal' });
@@ -103,5 +135,52 @@ describe('Landing page', () => {
       await screen.findByRole('heading', { name: 'Frequently asked questions' }),
     ).toBeInTheDocument();
     expect(screen.getByText('No FAQs are currently available.')).toBeInTheDocument();
+  });
+});
+
+describe('leaderboard opening (M19)', () => {
+  const now = new Date('2026-12-10T00:00:00Z');
+
+  it('picks the earliest exam that has not started', () => {
+    const opening = competitionOpening(
+      [
+        schedule({
+          id: 'b',
+          examStartsAt: '2027-02-01T04:30:00Z',
+          examEndsAt: '2027-02-01T06:30:00Z',
+        }),
+        schedule({ id: 'a', examStartsAt: '2026-12-15T04:30:00Z' }),
+        schedule({
+          id: 'old',
+          examStartsAt: '2026-10-02T04:30:00Z',
+          examEndsAt: '2026-10-02T06:30:00Z',
+          status: 'completed',
+        }),
+      ],
+      now,
+    );
+    expect(opening).toEqual({
+      kind: 'upcoming',
+      startsAt: '2026-12-15T04:30:00Z',
+      timeZone: 'Asia/Kolkata',
+    });
+    expect(openingText(opening, 'en-GB')).toBe('Opens 15 Dec 2026');
+  });
+
+  it('says the competition is under way while a window is open', () => {
+    const live = schedule({
+      examStartsAt: '2026-12-09T00:00:00Z',
+      examEndsAt: '2026-12-11T00:00:00Z',
+    });
+    expect(openingText(competitionOpening([live], now))).toBe('Competition under way');
+  });
+
+  it('never shows a past date: only finished exams, or none, means no date', () => {
+    const past = schedule({
+      examStartsAt: '2026-10-02T04:30:00Z',
+      examEndsAt: '2026-10-02T06:30:00Z',
+    });
+    expect(openingText(competitionOpening([past], now))).toBe('Dates announced soon');
+    expect(openingText(competitionOpening(null, now))).toBe('Dates announced soon');
   });
 });

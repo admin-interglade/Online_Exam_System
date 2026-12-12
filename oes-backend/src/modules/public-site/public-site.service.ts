@@ -10,6 +10,7 @@ import {
   checkDateOfBirth,
   DATE_OF_BIRTH_MESSAGES,
   GRADES,
+  resolveAgeAsOf,
   todayInTimeZone,
 } from '../auth/index.js';
 import { ExamsService, type PublicScheduleFilter } from '../exams/index.js';
@@ -130,8 +131,8 @@ export class PublicSiteService {
   }
 
   /**
-   * Computes eligibility on the server: age from the date of birth on today's date in the
-   * public time zone, then the configured category rules (`StudentCategoriesService`, the
+   * Computes eligibility on the server: age from the date of birth on the age cut-off date (today
+   * in the public time zone when none is set), then the configured category rules (`StudentCategoriesService`, the
    * same rules registration uses). A category is never guessed.
    */
   async checkEligibility(body: EligibilityCheckBody): Promise<EligibilityResultDto> {
@@ -140,8 +141,7 @@ export class PublicSiteService {
       throw AppError.validation([{ field: 'gradeId', issue: 'is not a supported grade' }]);
     }
     const today = todayInTimeZone(this.now(), this.deps.config.publicSite.timeZone);
-    const dob = checkDateOfBirth(body.dateOfBirth, today);
-    if (!dob.ok && dob.issue === 'IN_FUTURE') {
+    if (body.dateOfBirth > today) {
       throw AppError.validation([
         { field: 'dateOfBirth', issue: DATE_OF_BIRTH_MESSAGES.IN_FUTURE },
       ]);
@@ -149,6 +149,11 @@ export class PublicSiteService {
 
     const organizationId = this.organizationId;
     if (!organizationId) throw new AppError('SERVICE_UNAVAILABLE');
+    const dob = checkDateOfBirth(
+      body.dateOfBirth,
+      today,
+      await resolveAgeAsOf(this.deps.db, organizationId, today),
+    );
 
     const exam = body.examId
       ? await new ExamsService(this.deps.db).findPublicExam(organizationId, body.examId, this.now())
@@ -194,6 +199,15 @@ export class PublicSiteService {
     if (exam && exam.categoryId !== category.id) {
       return notEligible(
         `${exam.name} is for ${exam.categoryName}; students of ${details} are in ${category.name}.`,
+      );
+    }
+    if (
+      exam?.minAge != null &&
+      exam.maxAge != null &&
+      (dob.age < exam.minAge || dob.age > exam.maxAge)
+    ) {
+      return notEligible(
+        `${exam.name} is for ages ${String(exam.minAge)} to ${String(exam.maxAge)}; this student is ${String(dob.age)}.`,
       );
     }
     const canRegister =

@@ -20,6 +20,8 @@ export interface RegistrationOptions {
   genders: Array<{ value: Gender; label: string }>;
   /** Inclusive age bounds the backend checks against the date of birth. */
   ageRange: { min: number; max: number };
+  /** ISO date ages are counted on: the organization's age cut-off date, or today when unset. */
+  ageAsOf: string;
   passwordPolicy: { minLength: number; maxLength: number };
 }
 

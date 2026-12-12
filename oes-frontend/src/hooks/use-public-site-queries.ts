@@ -39,10 +39,11 @@ export function useExamSchedules() {
   });
 }
 
-export function useEligibilityOptions() {
+export function useEligibilityOptions(enabled = true) {
   return useQuery({
     queryKey: PUBLIC_SITE_QUERY_KEYS.eligibilityOptions(),
     queryFn: ({ signal }) => publicSiteService.fetchEligibilityOptions(signal),
+    enabled,
     staleTime: PUBLIC_CONFIG_STALE_TIME_MS,
     meta: SECTION_QUERY_META,
   });

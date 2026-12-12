@@ -26,15 +26,22 @@ export const maintenanceModule: AppModule = {
 
 export { ConfigurationService } from './configuration.service.js';
 export {
+  DEFAULT_PRACTICE_ANALYTICS_MIN_QUESTIONS,
   DEFAULT_PRACTICE_DAILY_LIMIT,
+  DEFAULT_PRACTICE_VISITOR_DAILY_LIMIT,
+  EXAM_SYSTEM_REQUIREMENTS_SETTING,
   KNOWN_SETTINGS,
+  PRACTICE_ANALYTICS_MIN_QUESTIONS_SETTING,
   PRACTICE_DAILY_LIMIT_SETTING,
+  PRACTICE_VISITOR_DAILY_LIMIT_SETTING,
   type PracticeDailyLimitSetting,
   REGISTRATION_FEE_SETTING,
   type RegistrationFeeSetting,
   SESSION_POLICY_SETTING,
   type SessionPolicySetting,
+  type SystemRequirementsOverride,
 } from './known-settings.js';
 export { NOTIFICATION_TEMPLATES, SETTING_KEYS, templateKey } from './setting-catalog.js';
 export { SystemSettingsPermissions } from './system-settings.permissions.js';
+export { SystemSettingsRepository } from './system-settings.repository.js';
 export { DbTenantSettingsProvider, effectiveValue } from './system-settings.service.js';

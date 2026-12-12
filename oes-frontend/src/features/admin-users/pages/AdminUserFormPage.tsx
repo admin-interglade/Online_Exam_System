@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
-import { AtSign, Phone, Save, UserRound } from 'lucide-react';
+import { AtSign, Save, UserRound } from 'lucide-react';
 
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
@@ -8,6 +8,7 @@ import { Card } from '@/components/common/Card';
 import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { UnsavedChangesDialog } from '@/components/forms/UnsavedChangesDialog';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { RadioGroup } from '@/components/inputs/RadioGroup';
 import { Textarea } from '@/components/inputs/Textarea';
 import { TextInput } from '@/components/inputs/TextInput';
@@ -215,15 +216,12 @@ function AdminForm({ account }: { account: AdminUser | null }) {
               }
               {...form.getInputProps('email')}
             />
-            <TextInput
+            <PhoneInput
               label="Contact number"
-              type="tel"
-              inputMode="tel"
               required
               maxLength={20}
               autoComplete="off"
               disabled={contactLocked}
-              prefix={<Phone aria-hidden="true" />}
               helperText={contactLocked ? 'Locked after the invitation was accepted.' : undefined}
               {...form.getInputProps('mobile')}
             />

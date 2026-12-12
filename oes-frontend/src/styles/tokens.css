@@ -144,6 +144,22 @@
     var(--color-tint-blue) 0%,
     var(--color-tint-violet) 100%
   );
+
+  /* Enrolled layout (Figma "Student Dashboard", enrolled state) */
+  --gradient-dashboard-exam: linear-gradient(90deg, #4338ca 0%, #1e40af 100%);
+  --gradient-dashboard-gold: linear-gradient(180deg, #fde047 0%, #facc15 100%);
+  --gradient-dashboard-silver: linear-gradient(180deg, #f1f5f9 0%, #cbd5e1 100%);
+  --gradient-dashboard-bronze: linear-gradient(180deg, #fde3c4 0%, #fbbf77 100%);
+  --gradient-dashboard-welcome: radial-gradient(
+    circle at 60% 55%,
+    light-dark(#e0e7ff, #1e2650) 0%,
+    transparent 70%
+  );
+  --color-dashboard-gold-ink: light-dark(#a16207, #fde047);
+  --color-dashboard-silver-ink: light-dark(#475569, #cbd5e1);
+  --color-dashboard-bronze-ink: light-dark(#c2410c, #fdba74);
+  --color-dashboard-you: light-dark(#ede9fe, #2b2350);
+  --font-size-dashboard-welcome: clamp(28px, 3vw, 38px);
   --font-size-dashboard-title: clamp(28px, 3.4vw, 40px);
   --font-size-dashboard-hero: clamp(28px, 3.6vw, 44px);
   --font-size-dashboard-number: clamp(36px, 4vw, 48px);

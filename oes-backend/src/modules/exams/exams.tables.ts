@@ -15,7 +15,15 @@ export interface ExamLevelsTable {
   updated_by: string | null;
 }
 
-export const EXAM_STATUSES = ['DRAFT', 'SCHEDULED', 'PUBLISHED', 'CLOSED', 'ARCHIVED'] as const;
+/** `CANCELLED` is added by migration 202612090002; `SCHEDULED` is legacy and never written. */
+export const EXAM_STATUSES = [
+  'DRAFT',
+  'SCHEDULED',
+  'PUBLISHED',
+  'CLOSED',
+  'ARCHIVED',
+  'CANCELLED',
+] as const;
 export type ExamStatus = (typeof EXAM_STATUSES)[number];
 
 /** `exams` (migration 202612020008). Money and marks are `numeric`: pg returns them as strings. */
@@ -37,6 +45,16 @@ export interface ExamsTable {
   pass_marks: ColumnType<string | null, string | number | null, string | number | null>;
   fee_amount: ColumnType<string, string | number | undefined, string | number>;
   currency: Generated<string>;
+  /** Optional age limits of this exam, both set or both null (migration 202612070001). */
+  age_min: Generated<number | null>;
+  age_max: Generated<number | null>;
+  /** The exam template version this exam follows (migration 202612090001); null when none. */
+  template_version_id: Generated<string | null>;
+  /** Exam scheduling (migration 202612090002, ADR 0021). */
+  allocation_mode: Generated<'ADMIN_ASSIGNED' | 'SELF_SELECT'>;
+  cancelled_at: Generated<Date | null>;
+  cancelled_by: Generated<string | null>;
+  cancel_reason: Generated<string | null>;
   max_attempts: Generated<number>;
   shuffle_questions: Generated<boolean>;
   shuffle_options: Generated<boolean>;

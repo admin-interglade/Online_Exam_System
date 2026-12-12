@@ -9,6 +9,8 @@ export const NOTIFICATION_CATEGORIES = [
   'RESULT',
   'STUDY_MATERIAL',
   'REATTEMPT_REMINDER',
+  'ANNOUNCEMENT',
+  'EXAM_REMINDER',
 ] as const;
 
 export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number];

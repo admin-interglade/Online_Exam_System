@@ -54,6 +54,13 @@ function readRecoveryMethods(): readonly PasswordRecoveryMethod[] {
   return methods.length > 0 ? methods : RECOVERY_METHODS;
 }
 
+/**
+ * True only in a development build (`vite` dev server or a development-mode build). A top-level
+ * literal constant, so the bundler can fold `if (IS_DEVELOPMENT_BUILD)` and drop dev-only code
+ * (and its dynamic imports) from production builds. `env.isDevelopment` holds the same value.
+ */
+export const IS_DEVELOPMENT_BUILD: boolean = import.meta.env.DEV;
+
 export const env = {
   apiBaseUrl: readRequired('VITE_API_BASE_URL').replace(/\/+$/, ''),
   apiTimeoutMs: readNumber(import.meta.env.VITE_API_TIMEOUT_MS, DEFAULT_TIMEOUT_MS),
@@ -73,5 +80,5 @@ export const env = {
   captcha: readCaptcha(),
   /** Password recovery methods offered to users (R3). */
   passwordRecoveryMethods: readRecoveryMethods(),
-  isDevelopment: import.meta.env.DEV,
+  isDevelopment: IS_DEVELOPMENT_BUILD,
 } as const;

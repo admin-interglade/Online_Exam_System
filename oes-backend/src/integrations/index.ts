@@ -4,11 +4,14 @@ import type { AppConfig } from '../config/index.js';
 
 import { type CaptchaVerifier, createCaptchaVerifier } from './captcha/captcha-verifier.js';
 import { type EmailProvider, MockEmailProvider } from './email/email-provider.js';
+import { ProviderError } from './errors.js';
 import { type IdentityProvider, MockIdentityProvider } from './identity/identity-provider.js';
 import { MockPaymentGateway, type PaymentGateway } from './payments/payment-gateway.js';
+import { RazorpayPaymentGateway } from './payments/razorpay-gateway.js';
 import { MockSmsProvider, type SmsProvider } from './sms/sms-provider.js';
 import { InMemoryObjectStorage, type ObjectStorageProvider } from './storage/object-storage.js';
 import { type IdempotencyStore, InMemoryIdempotencyStore } from './webhooks/idempotency.js';
+import { MockWhatsAppProvider, type WhatsAppProvider } from './whatsapp/whatsapp-provider.js';
 
 /**
  * All external-service ports. Modules depend on these interfaces, never on vendor SDKs.
@@ -20,6 +23,7 @@ import { type IdempotencyStore, InMemoryIdempotencyStore } from './webhooks/idem
 export interface Integrations {
   readonly email: EmailProvider;
   readonly sms: SmsProvider;
+  readonly whatsapp: WhatsAppProvider;
   readonly storage: ObjectStorageProvider;
   readonly payments: PaymentGateway;
   readonly identity: IdentityProvider;
@@ -38,8 +42,9 @@ export function createIntegrations(config: AppConfig, logger: Logger): Integrati
   return {
     email: new MockEmailProvider(log),
     sms: new MockSmsProvider(log),
+    whatsapp: new MockWhatsAppProvider(log),
     storage: new InMemoryObjectStorage(),
-    payments: new MockPaymentGateway(),
+    payments: createPaymentGateway(config, log),
     identity: new MockIdentityProvider(),
     idempotency: new InMemoryIdempotencyStore(),
     // CAPTCHA has a live adapter (OES-32): staging and production must not accept mock tokens.
@@ -50,6 +55,23 @@ export function createIntegrations(config: AppConfig, logger: Logger): Integrati
       logger: log,
     }),
   };
+}
+
+/**
+ * The payment gateway has a live adapter: staging and production must use it (the config refuses
+ * `mock` there). The mock never moves money.
+ */
+function createPaymentGateway(config: AppConfig, logger: Logger): PaymentGateway {
+  if (config.payments.provider === 'mock') return new MockPaymentGateway();
+  const razorpay = config.payments.razorpay;
+  if (!razorpay) throw new ProviderError('razorpay', 'not_configured');
+  logger.info({ provider: 'razorpay' }, 'using the live Razorpay payment gateway');
+  return new RazorpayPaymentGateway({
+    ...razorpay,
+    timeoutMs: config.integrations.http.timeoutMs,
+    maxRetries: config.integrations.http.maxRetries,
+    logger,
+  });
 }
 
 export {

@@ -5,6 +5,9 @@
  * as those features are registered.
  */
 import { competitionRegistrationPath } from '@/features/competition-registration/paths';
+import { PRACTICE_PATH } from '@/features/practice-test/paths';
+import { STUDENT_EXAM_START_PATHS } from '@/features/student-exam-start/paths';
+import { STUDENT_RESULTS_PATH } from '@/features/student-results/paths';
 
 export interface StudentDestinations {
   /** Competition registration form for an exam (Enroll), which leads on to payment. */
@@ -21,6 +24,8 @@ export interface StudentDestinations {
   readonly notifications: string | null;
   /** Practice-test start screen. */
   readonly practice: string | null;
+  /** Previous practice test results (the student's results page). */
+  readonly practiceResults: string | null;
   /** Full leaderboard / ranking screen. */
   readonly ranking: string | null;
 }
@@ -29,9 +34,10 @@ export const STUDENT_DESTINATIONS: StudentDestinations = {
   enroll: competitionRegistrationPath,
   payment: '/app/student/payment',
   paymentHistory: '/app/student/payments',
-  examStart: null,
+  examStart: STUDENT_EXAM_START_PATHS.detail,
   result: null,
   notifications: null,
-  practice: null,
+  practice: PRACTICE_PATH,
+  practiceResults: STUDENT_RESULTS_PATH,
   ranking: null,
 };

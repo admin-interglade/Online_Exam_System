@@ -96,6 +96,24 @@ export class StudentDashboardRepository {
     return Number(row.total);
   }
 
+  /** The category's practice daily-limit override, when one is configured. */
+  async practiceLimitOverride(organizationId: string, categoryId: string) {
+    return this.db
+      .selectFrom('practice_test_config')
+      .select([
+        'daily_limit',
+        'limit_enabled',
+        'total_questions',
+        'time_per_question_seconds',
+        'duration_seconds',
+        'proctoring_enabled',
+        'is_active',
+      ])
+      .where('organization_id', '=', organizationId)
+      .where('category_id', '=', categoryId)
+      .executeTakeFirst();
+  }
+
   async latestPracticeResult(studentId: string) {
     return this.db
       .selectFrom('practice_attempts')
@@ -108,31 +126,37 @@ export class StudentDashboardRepository {
   }
 
   /**
-   * Practice tests COMPLETED today. "Today" is the calendar day in `timeZone` containing `now`,
-   * bounded in SQL so daylight-saving days are handled by PostgreSQL.
+   * Practice tests STARTED (created) today, abandoned ones excluded: the same count the practice
+   * limit is enforced with. "Today" is the calendar day in `timeZone` containing `now`, bounded in
+   * SQL so daylight-saving days are handled by PostgreSQL.
    */
-  async countPracticeCompletedToday(studentId: string, now: Date, timeZone: string) {
+  async countPracticeStartedToday(studentId: string, now: Date, timeZone: string) {
     const dayStart = sql<Date>`(date_trunc('day', ${now}::timestamptz at time zone ${timeZone}) at time zone ${timeZone})`;
     const row = await this.db
       .selectFrom('practice_attempts')
       .select((eb) => eb.fn.countAll<string>().as('total'))
       .where('student_id', '=', studentId)
-      .where('status', '=', 'COMPLETED')
-      .where('completed_at', '>=', dayStart)
-      .where('completed_at', '<', sql<Date>`(${dayStart} + interval '1 day')`)
+      .where('status', '!=', 'ABANDONED')
+      .where('started_at', '>=', dayStart)
+      .where('started_at', '<', sql<Date>`(${dayStart} + interval '1 day')`)
       .executeTakeFirstOrThrow();
     return Number(row.total);
   }
 
+  /** The paid registration fee when there is one, else the latest attempt. */
   async latestRegistrationFeePayment(studentId: string) {
-    return this.db
-      .selectFrom('payments')
-      .select(['status', 'amount', 'currency'])
-      .where('student_id', '=', studentId)
-      .where('purpose', '=', 'REGISTRATION_FEE')
-      .orderBy('created_at', 'desc')
-      .limit(1)
-      .executeTakeFirst();
+    return (
+      this.db
+        .selectFrom('payments')
+        .select(['status', 'amount', 'currency'])
+        .where('student_id', '=', studentId)
+        .where('purpose', '=', 'REGISTRATION_FEE')
+        // A paid fee wins over later (superseded or failed) attempts.
+        .orderBy(sql`(status in ('SUCCEEDED', 'PARTIALLY_REFUNDED'))`, 'desc')
+        .orderBy('created_at', 'desc')
+        .limit(1)
+        .executeTakeFirst()
+    );
   }
 
   /**

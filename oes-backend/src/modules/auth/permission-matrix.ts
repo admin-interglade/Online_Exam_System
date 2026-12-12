@@ -85,6 +85,16 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     description: 'Create, schedule and publish exams and exam levels',
     roles: CENTRAL,
   },
+  {
+    code: 'exam-slots:assign',
+    description: 'Assign eligible students to exam slots (school admins: own school only)',
+    roles: [ORGANIZATION_ADMIN, PORTAL_ADMIN, SCHOOL_ADMIN],
+  },
+  {
+    code: 'exam-slots:select',
+    description: 'Choose an exam slot for oneself',
+    roles: [STUDENT],
+  },
   { code: 'questions:read', description: 'View question banks', roles: CENTRAL },
   { code: 'questions:manage', description: 'Create and change questions', roles: CENTRAL },
   { code: 'attempts:take', description: 'Start and submit exam attempts', roles: [STUDENT] },
@@ -97,6 +107,12 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
   {
     code: 'payments:refund',
     description: 'Refund payments',
+    roles: [ORGANIZATION_ADMIN],
+  },
+  // Payment reconciliation (migration 202612090002)
+  {
+    code: 'payments:reconcile',
+    description: 'View reconciliation runs and mismatches; start a reconciliation',
     roles: [ORGANIZATION_ADMIN],
   },
   // Study materials
@@ -123,6 +139,76 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     code: 'contact-requests:manage',
     description: 'Change the follow-up status of enquiries',
     roles: CENTRAL,
+  },
+  // Email templates and notification history (migration 202612070001)
+  {
+    code: 'email-templates:read',
+    description: 'View email templates and their versions',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'email-templates:manage',
+    description: 'Create, change, activate, deactivate and test email templates',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'email-notifications:read',
+    description: 'View email notification history and delivery details',
+    roles: CENTRAL,
+  },
+  { code: 'email-history:read', description: 'View own email history', roles: [STUDENT] },
+  // SMS and WhatsApp notifications (migration 202612070002)
+  {
+    code: 'message-templates:read',
+    description: 'View SMS and WhatsApp templates',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'message-templates:manage',
+    description: 'Create, change, activate and deactivate SMS templates; map WhatsApp templates',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'message-notifications:read',
+    description: 'View SMS and WhatsApp notification metrics, history and delivery details',
+    roles: CENTRAL,
+  },
+  {
+    code: 'message-notifications:retry',
+    description: 'Re-queue a failed SMS or WhatsApp notification',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'notification-channels:read',
+    description: 'View notification channel configuration and health',
+    roles: CENTRAL,
+  },
+  {
+    code: 'notification-channels:manage',
+    description: 'Change notification channel configuration',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'notification-preferences:manage',
+    description: 'View and change own notification preferences',
+    roles: [STUDENT],
+  },
+  {
+    code: 'notification-history:read',
+    description: 'View own SMS and WhatsApp notification history',
+    roles: [STUDENT],
+  },
+  // Broadcast announcements and exam reminders (migration 202612070003)
+  {
+    code: 'broadcasts:read',
+    description: 'View broadcast announcements, their delivery statistics and failed deliveries',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'broadcasts:manage',
+    description:
+      'Create, schedule, change and cancel broadcast announcements; configure exam reminders',
+    roles: [PORTAL_ADMIN],
   },
   // Reporting, audit, configuration
   { code: 'reports:read', description: 'View reports', roles: ADMINS },

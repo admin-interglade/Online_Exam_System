@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { CheckCircle2, Mail, Phone, School, UserPlus } from 'lucide-react';
+import { CheckCircle2, Mail, School, UserPlus } from 'lucide-react';
 
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
@@ -9,6 +9,7 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Fieldset } from '@/components/forms/Fieldset';
 import { UnsavedChangesDialog } from '@/components/forms/UnsavedChangesDialog';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { TextInput } from '@/components/inputs/TextInput';
 import { Skeleton } from '@/components/loaders/Skeleton';
 import { ContactSection } from '@/features/registration/components/ContactSection';
@@ -131,18 +132,21 @@ export function SchoolRegistrationForm({
     Partial<Record<keyof GuardianContacts, string>>
   >({});
 
-  const syncDateIssue = useCallback((text: string) => {
-    const issue = getDateTextIssue(text);
-    dateIssueRef.current = issue;
-    setDateIssue(issue);
-  }, []);
+  const syncDateIssue = useCallback(
+    (text: string) => {
+      const issue = getDateTextIssue(text, options);
+      dateIssueRef.current = issue;
+      setDateIssue(issue);
+    },
+    [options],
+  );
 
   const form = useForm<RegistrationFormValues>({
     initialValues: initialValues(options),
     validate,
     validateForm: () => {
       const errors: Partial<Record<RegistrationField, string>> = {};
-      const message = dateTextIssueMessage(dateIssueRef.current);
+      const message = dateTextIssueMessage(dateIssueRef.current, options.ageRange);
       if (message) errors.dateOfBirth = message;
       const guardian = guardianContactErrors(contacts);
       setContactErrors(guardian);
@@ -267,12 +271,9 @@ export function SchoolRegistrationForm({
             prefix={<Mail aria-hidden="true" />}
             {...contactField('guardianEmail')}
           />
-          <TextInput
+          <PhoneInput
             label="Guardian mobile number"
-            type="tel"
-            inputMode="tel"
             maxLength={REGISTRATION_LIMITS.mobile}
-            prefix={<Phone aria-hidden="true" />}
             {...contactField('guardianMobile')}
           />
         </div>

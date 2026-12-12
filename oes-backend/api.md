@@ -2,29 +2,33 @@
 
 Student Dashboard (R18), Student Profile (R8, R9) and Student Notifications.
 
-| Item               | Detail                                                                                                |
-| ------------------ | ----------------------------------------------------------------------------------------------------- |
-| Audience           | Frontend developers integrating the student portal                                                    |
-| Backend            | oes-backend (Node.js, Express, PostgreSQL)                                                            |
-| API base path      | `/api/v1` (the frontend `VITE_API_BASE_URL` already ends with `/api/v1`)                              |
-| Contracts matched  | `oes-frontend/docs/api-contracts/` (`student-dashboard.md`, `student-profile.md`, `student-notifications.md`) |
-| Backend reference  | `docs/student-portal-api.md`                                                                          |
-| Date               | 3 December 2026                                                                                       |
+| Item              | Detail                                                                                                        |
+| ----------------- | ------------------------------------------------------------------------------------------------------------- |
+| Audience          | Frontend developers integrating the student portal                                                            |
+| Backend           | oes-backend (Node.js, Express, PostgreSQL)                                                                    |
+| API base path     | `/api/v1` (the frontend `VITE_API_BASE_URL` already ends with `/api/v1`)                                      |
+| Contracts matched | `oes-frontend/docs/api-contracts/` (`student-dashboard.md`, `student-profile.md`, `student-notifications.md`) |
+| Backend reference | `docs/student-portal-api.md`                                                                                  |
+| Date              | 3 December 2026                                                                                               |
 
 **Status:** implemented and covered by unit and HTTP tests. The PostgreSQL integration tests are written but have not been run yet, so confirm each endpoint against a migrated database before release.
 
 ## 1. Endpoint overview
 
-| Method | URL (after `/api/v1`)                  | Permission               | Purpose                                    |
-| ------ | -------------------------------------- | ------------------------ | ------------------------------------------ |
-| GET    | `/student/dashboard`                   | `student-dashboard:view` | R18: all dashboard widgets in one call     |
-| GET    | `/student/profile`                     | `students:read`          | R8: own profile                            |
-| PUT    | `/student/profile`                     | `student-profile:update` | R9: update editable fields                 |
-| GET    | `/student/profile/photo`               | `students:read`          | Image file that profile `photo.url` points to |
-| GET    | `/student/notifications`               | `notifications:read`     | List notifications (page, filters)         |
-| GET    | `/student/notifications/unread-count`  | `notifications:read`     | Unread count for the bell                  |
-| PUT    | `/student/notifications/{id}/read`     | `notifications:update`   | Mark one notification read                 |
-| PUT    | `/student/notifications/read-all`      | `notifications:update`   | Mark all notifications read                |
+| Method | URL (after `/api/v1`)                 | Permission               | Purpose                                       |
+| ------ | ------------------------------------- | ------------------------ | --------------------------------------------- |
+| GET    | `/student/dashboard`                  | `student-dashboard:view` | R18: all dashboard widgets in one call        |
+| GET    | `/student/profile`                    | `students:read`          | R8: own profile                               |
+| PUT    | `/student/profile`                    | `student-profile:update` | R9: update editable fields                    |
+| GET    | `/student/profile/photo`              | `students:read`          | Image file that profile `photo.url` points to |
+| GET    | `/student/notifications`              | `notifications:read`     | List notifications (page, filters)            |
+| GET    | `/student/notifications/unread-count` | `notifications:read`     | Unread count for the bell                     |
+| PUT    | `/student/notifications/{id}/read`    | `notifications:update`   | Mark one notification read                    |
+| PUT    | `/student/notifications/read-all`     | `notifications:update`   | Mark all notifications read                   |
+
+
+
+
 
 Password change uses the existing R5 endpoint, `PUT /auth/change-password`. It is summarised in section 6 and was not changed.
 
@@ -52,24 +56,28 @@ Success: the payload is under `data`. Lists add `meta.pagination`.
 Errors always use this shape. Branch on `error.code`, never on `message`:
 
 ```json
-{ "error": { "code": "VALIDATION_FAILED",
-             "message": "The request failed validation.",
-             "correlationId": "d9b1...",
-             "details": [ { "field": "body.email", "issue": "Invalid email address" } ] } }
+{
+  "error": {
+    "code": "VALIDATION_FAILED",
+    "message": "The request failed validation.",
+    "correlationId": "d9b1...",
+    "details": [{ "field": "body.email", "issue": "Invalid email address" }]
+  }
+}
 ```
 
-| `error.code`             | HTTP | When it happens                                                                              |
-| ------------------------ | ---- | -------------------------------------------------------------------------------------------- |
-| `VALIDATION_FAILED`      | 400  | A body or query field is invalid. `details[].field` is `body.<name>` or `query.<name>`.      |
-| `UNAUTHENTICATED`        | 401  | No valid session (missing, expired or revoked). Run the existing session-expired flow.       |
-| `FORBIDDEN`              | 403  | Not a student, or the account has no student profile.                                        |
-| `ORIGIN_NOT_ALLOWED`     | 403  | PUT sent from a disallowed origin.                                                           |
+| `error.code`             | HTTP | When it happens                                                                                |
+| ------------------------ | ---- | ---------------------------------------------------------------------------------------------- |
+| `VALIDATION_FAILED`      | 400  | A body or query field is invalid. `details[].field` is `body.<name>` or `query.<name>`.        |
+| `UNAUTHENTICATED`        | 401  | No valid session (missing, expired or revoked). Run the existing session-expired flow.         |
+| `FORBIDDEN`              | 403  | Not a student, or the account has no student profile.                                          |
+| `ORIGIN_NOT_ALLOWED`     | 403  | PUT sent from a disallowed origin.                                                             |
 | `NOT_FOUND`              | 404  | Unknown notification id (or one that belongs to another student), no photo set, unknown route. |
-| `CONFLICT`               | 409  | Email or mobile is already used by another account.                                          |
-| `PAYLOAD_TOO_LARGE`      | 413  | Request body larger than 1 MiB.                                                              |
-| `UNSUPPORTED_MEDIA_TYPE` | 415  | PUT body is not `application/json`.                                                          |
-| `RATE_LIMITED`           | 429  | Too many requests.                                                                           |
-| `INTERNAL_ERROR`         | 500  | Unexpected server failure. Show a generic message and offer retry.                           |
+| `CONFLICT`               | 409  | Email or mobile is already used by another account.                                            |
+| `PAYLOAD_TOO_LARGE`      | 413  | Request body larger than 1 MiB.                                                                |
+| `UNSUPPORTED_MEDIA_TYPE` | 415  | PUT body is not `application/json`.                                                            |
+| `RATE_LIMITED`           | 429  | Too many requests.                                                                             |
+| `INTERNAL_ERROR`         | 500  | Unexpected server failure. Show a generic message and offer retry.                             |
 
 ---
 
@@ -77,58 +85,59 @@ Errors always use this shape. Branch on `error.code`, never on `message`:
 
 ### 2.1 `GET /student/dashboard`
 
-| Item          | Value                                                                              |
-| ------------- | ---------------------------------------------------------------------------------- |
-| Method        | GET                                                                                |
-| URL           | `/api/v1/student/dashboard`                                                        |
-| Purpose       | Everything the dashboard shows, in a single response. Make no per-widget calls.    |
-| Authorization | Signed-in STUDENT with permission `student-dashboard:view`                         |
+| Item          | Value                                                                           |
+| ------------- | ------------------------------------------------------------------------------- |
+| Method        | GET                                                                             |
+| URL           | `/api/v1/student/dashboard`                                                     |
+| Purpose       | Everything the dashboard shows, in a single response. Make no per-widget calls. |
+| Authorization | Signed-in STUDENT with permission `student-dashboard:view`                      |
 
 **Request:** no path parameters, query parameters or body.
 
 **Response 200: fields.** Every section is always present. When data does not exist yet the section is `null` (objects) or `[]` (lists); render the empty state for that widget only.
 
-| Field                              | Type            | Meaning                                                                                                   |
-| ---------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------- |
-| `registration.status`              | string          | Account status: PENDING_PAYMENT, ACTIVE, SUSPENDED or DISABLED.                                           |
-| `payment.status`                   | enum            | NOT_APPLICABLE, PENDING, PROCESSING, PAID, FAILED or REFUNDED (registration fee).                         |
-| `payment.amountDue`                | object \| null  | `{ amountMinor: int, currency: string }`. Only while the fee is payable.                                  |
-| `payment.canPay`                   | boolean         | Backend decision. Show Pay Now only when true and status is PENDING or FAILED.                            |
-| `level.current`                    | object \| null  | `{ id: uuid, name: string }` current exam level.                                                          |
-| `level.qualification`              | object \| null  | `{ status: QUALIFIED \| NOT_QUALIFIED \| PENDING, updatedAt: ISO \| null }`. Never calculate this in the UI. |
-| `upcomingExam`                     | object \| null  | Next exam for the student (fields below). `null` when none is scheduled.                                  |
-| `upcomingExam.id`, `title`         | uuid, string    | Exam id and name.                                                                                         |
-| `upcomingExam.levelName`           | string \| null  | Level of the exam.                                                                                        |
-| `upcomingExam.startsAt`, `endsAt`  | ISO string      | Authoritative schedule (UTC).                                                                             |
-| `upcomingExam.durationMinutes`     | int \| null     | Exam length.                                                                                              |
-| `upcomingExam.timeZone`            | string \| null  | Zone to display times in (for example Asia/Kolkata).                                                      |
-| `upcomingExam.windowStatus`        | enum            | NOT_OPEN, OPEN or CLOSED, from the server clock.                                                          |
-| `upcomingExam.startsInSeconds`     | int \| null     | Seconds until the window opens; set only when NOT_OPEN. Drive the countdown from this, not the device clock. |
-| `upcomingExam.endsInSeconds`       | int \| null     | Seconds until the window closes; set only when OPEN.                                                      |
-| `upcomingExam.canStart`            | boolean         | true only when the window is OPEN and the student is eligible. Show Start Exam only then.                 |
-| `practice.usedToday`               | int             | Practice tests completed today (organization time zone).                                                  |
-| `practice.dailyLimit`              | int             | Configured daily limit (setting `practice.daily-limit`, default 10). Never hardcode.                      |
-| `practice.remainingToday`          | int             | dailyLimit minus usedToday, never below 0.                                                                |
-| `latestResult`                     | object \| null  | The more recent of the latest published exam result and the latest completed practice test.               |
-| `latestResult.id`, `title`         | uuid, string    | Result id and exam or practice title.                                                                     |
-| `latestResult.kind`                | enum            | EXAM or PRACTICE.                                                                                         |
-| `latestResult.percentage`          | number \| null  | 0 to 100.                                                                                                 |
-| `latestResult.outcome`             | enum \| null    | PASS, FAIL or DISQUALIFIED; null for practice tests.                                                      |
-| `latestResult.status`              | enum            | PROVISIONAL or PUBLISHED (currently always PUBLISHED).                                                    |
-| `latestResult.completedAt`         | ISO string      | When the result was published or the practice finished.                                                   |
-| `leaderboard`                      | object \| null  | `{ rank: int, totalParticipants: int, scopeLabel: string \| null }`. null when no rank is stored.         |
-| `studyMaterials[]`                 | array (max 10)  | Already ranked by the backend.                                                                            |
-| `studyMaterials[].id`, `title`     | uuid, string    | Material id and title.                                                                                    |
-| `studyMaterials[].description`     | string \| null  | Short description.                                                                                        |
-| `studyMaterials[].category`        | string \| null  | Category or level name.                                                                                   |
-| `studyMaterials[].materialType`    | string \| null  | PDF, DOCUMENT, VIDEO, IMAGE or LINK.                                                                      |
-| `studyMaterials[].url`             | string \| null  | https link to open. null for stored files (no download endpoint yet): show the item without an Open action. |
-| `notifications[]`                  | array (max 10)  | Unread first, then newest. Only this student, never admin-audience items.                                 |
-| `notifications[].id`, `title`      | uuid, string    | Item id and title.                                                                                        |
-| `notifications[].kind`             | enum            | NOTIFICATION or ANNOUNCEMENT.                                                                             |
-| `notifications[].message`          | string \| null  | Body text.                                                                                                |
-| `notifications[].createdAt`        | ISO string      | Creation or publication time.                                                                             |
-| `notifications[].read`             | boolean \| null | null for announcements (no read tracking).                                                                |
+| Field                             | Type            | Meaning                                                                                                      |
+| --------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------ |
+| `registration.status`             | string          | Account status: PENDING_PAYMENT, ACTIVE, SUSPENDED or DISABLED.                                              |
+| `payment.status`                  | enum            | NOT_APPLICABLE, PENDING, PROCESSING, PAID, FAILED or REFUNDED (registration fee).                            |
+| `payment.amountDue`               | object \| null  | `{ amountMinor: int, currency: string }`. Only while the fee is payable.                                     |
+| `payment.canPay`                  | boolean         | Backend decision. Show Pay Now only when true and status is PENDING or FAILED.                               |
+| `level.current`                   | object \| null  | `{ id: uuid, name: string }` current exam level.                                                             |
+| `level.qualification`             | object \| null  | `{ status: QUALIFIED \| NOT_QUALIFIED \| PENDING, updatedAt: ISO \| null }`. Never calculate this in the UI. |
+| `upcomingExam`                    | object \| null  | Next exam for the student (fields below). `null` when none is scheduled.                                     |
+| `upcomingExam.id`, `title`        | uuid, string    | Exam id and name.                                                                                            |
+| `upcomingExam.levelName`          | string \| null  | Level of the exam.                                                                                           |
+| `upcomingExam.startsAt`, `endsAt` | ISO string      | Authoritative schedule (UTC).                                                                                |
+| `upcomingExam.durationMinutes`    | int \| null     | Exam length.                                                                                                 |
+| `upcomingExam.timeZone`           | string \| null  | Zone to display times in (for example Asia/Kolkata).                                                         |
+| `upcomingExam.windowStatus`       | enum            | NOT_OPEN, OPEN or CLOSED, from the server clock.                                                             |
+| `upcomingExam.startsInSeconds`    | int \| null     | Seconds until the window opens; set only when NOT_OPEN. Drive the countdown from this, not the device clock. |
+| `upcomingExam.endsInSeconds`      | int \| null     | Seconds until the window closes; set only when OPEN.                                                         |
+| `upcomingExam.canStart`           | boolean         | true only when the window is OPEN and the student is eligible. Show Start Exam only then.                    |
+| `upcomingExam.registrationStatus` | enum \| null    | The student's own registration for this exam: PENDING_PAYMENT, CONFIRMED or CANCELLED; null = not enrolled.  |
+| `practice.usedToday`              | int             | Practice tests completed today (organization time zone).                                                     |
+| `practice.dailyLimit`             | int             | Configured daily limit (setting `practice.daily-limit`, default 10). Never hardcode.                         |
+| `practice.remainingToday`         | int             | dailyLimit minus usedToday, never below 0.                                                                   |
+| `latestResult`                    | object \| null  | The more recent of the latest published exam result and the latest completed practice test.                  |
+| `latestResult.id`, `title`        | uuid, string    | Result id and exam or practice title.                                                                        |
+| `latestResult.kind`               | enum            | EXAM or PRACTICE.                                                                                            |
+| `latestResult.percentage`         | number \| null  | 0 to 100.                                                                                                    |
+| `latestResult.outcome`            | enum \| null    | PASS, FAIL or DISQUALIFIED; null for practice tests.                                                         |
+| `latestResult.status`             | enum            | PROVISIONAL or PUBLISHED (currently always PUBLISHED).                                                       |
+| `latestResult.completedAt`        | ISO string      | When the result was published or the practice finished.                                                      |
+| `leaderboard`                     | object \| null  | `{ rank: int, totalParticipants: int, scopeLabel: string \| null }`. null when no rank is stored.            |
+| `studyMaterials[]`                | array (max 10)  | Already ranked by the backend.                                                                               |
+| `studyMaterials[].id`, `title`    | uuid, string    | Material id and title.                                                                                       |
+| `studyMaterials[].description`    | string \| null  | Short description.                                                                                           |
+| `studyMaterials[].category`       | string \| null  | Category or level name.                                                                                      |
+| `studyMaterials[].materialType`   | string \| null  | PDF, DOCUMENT, VIDEO, IMAGE or LINK.                                                                         |
+| `studyMaterials[].url`            | string \| null  | https link to open. null for stored files (no download endpoint yet): show the item without an Open action.  |
+| `notifications[]`                 | array (max 10)  | Unread first, then newest. Only this student, never admin-audience items.                                    |
+| `notifications[].id`, `title`     | uuid, string    | Item id and title.                                                                                           |
+| `notifications[].kind`            | enum            | NOTIFICATION or ANNOUNCEMENT.                                                                                |
+| `notifications[].message`         | string \| null  | Body text.                                                                                                   |
+| `notifications[].createdAt`       | ISO string      | Creation or publication time.                                                                                |
+| `notifications[].read`            | boolean \| null | null for announcements (no read tracking).                                                                   |
 
 **Response 200: example**
 
@@ -152,7 +161,8 @@ Errors always use this shape. Branch on `error.code`, never on `message`:
       "windowStatus": "NOT_OPEN",
       "startsInSeconds": 266400,
       "endsInSeconds": null,
-      "canStart": false
+      "canStart": false,
+      "registrationStatus": "PENDING_PAYMENT"
     },
     "practice": { "usedToday": 3, "dailyLimit": 10, "remainingToday": 7 },
     "latestResult": {
@@ -166,14 +176,24 @@ Errors always use this shape. Branch on `error.code`, never on `message`:
     },
     "leaderboard": { "rank": 12, "totalParticipants": 340, "scopeLabel": "Winter Olympiad" },
     "studyMaterials": [
-      { "id": "a1b2c3d4-0000-4000-8000-000000000001", "title": "Fractions made easy",
-        "description": "Short video lesson", "category": "Mathematics",
-        "materialType": "VIDEO", "url": "https://example.com/fractions" }
+      {
+        "id": "a1b2c3d4-0000-4000-8000-000000000001",
+        "title": "Fractions made easy",
+        "description": "Short video lesson",
+        "category": "Mathematics",
+        "materialType": "VIDEO",
+        "url": "https://example.com/fractions"
+      }
     ],
     "notifications": [
-      { "id": "e5f6a7b8-0000-4000-8000-000000000002", "kind": "ANNOUNCEMENT",
-        "title": "Exam timetable published", "message": "See the calendar for your level.",
-        "createdAt": "2026-12-02T09:00:00.000Z", "read": null }
+      {
+        "id": "e5f6a7b8-0000-4000-8000-000000000002",
+        "kind": "ANNOUNCEMENT",
+        "title": "Exam timetable published",
+        "message": "See the calendar for your level.",
+        "createdAt": "2026-12-02T09:00:00.000Z",
+        "read": null
+      }
     ]
   }
 }
@@ -181,11 +201,11 @@ Errors always use this shape. Branch on `error.code`, never on `message`:
 
 **Errors**
 
-| HTTP | `error.code`      | Frontend handling                                          |
-| ---- | ----------------- | ---------------------------------------------------------- |
-| 401  | `UNAUTHENTICATED` | Session expired: go through the existing login redirect.   |
+| HTTP | `error.code`      | Frontend handling                                                  |
+| ---- | ----------------- | ------------------------------------------------------------------ |
+| 401  | `UNAUTHENTICATED` | Session expired: go through the existing login redirect.           |
 | 403  | `FORBIDDEN`       | Not a student (or no student profile). Show the unauthorized page. |
-| 500  | `INTERNAL_ERROR`  | Show the error state with a Retry button.                  |
+| 500  | `INTERNAL_ERROR`  | Show the error state with a Retry button.                          |
 
 **Rules the UI must follow**
 
@@ -200,37 +220,37 @@ Errors always use this shape. Branch on `error.code`, never on `message`:
 
 ### 3.1 `GET /student/profile` (R8)
 
-| Item          | Value                                                                                    |
-| ------------- | ---------------------------------------------------------------------------------------- |
-| Method        | GET                                                                                      |
-| URL           | `/api/v1/student/profile`                                                                |
+| Item          | Value                                                                                      |
+| ------------- | ------------------------------------------------------------------------------------------ |
+| Method        | GET                                                                                        |
+| URL           | `/api/v1/student/profile`                                                                  |
 | Purpose       | The signed-in student's own profile, with locked (read-only) and editable parts separated. |
-| Authorization | Signed-in STUDENT with permission `students:read` (own data only)                        |
+| Authorization | Signed-in STUDENT with permission `students:read` (own data only)                          |
 
 **Request:** no path parameters, query parameters or body.
 
 **Response 200: fields**
 
-| Field                                  | Type         | Meaning                                                                                                                                  |
-| -------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| `id`                                   | uuid         | The student's user id (for display or keys only; never send it back).                                                                    |
-| `photo`                                | object \| null | null until a photo is set.                                                                                                             |
-| `photo.url`                            | string       | In-app path, for example `/api/v1/student/profile/photo?v=1764756000000`. Use it directly as the img src (the cookie is sent automatically). The `v` value changes whenever the photo changes, so the browser reloads it. |
-| `photo.updatedAt`                      | ISO string   | When the photo was last changed.                                                                                                         |
-| `personal.name`                        | string       | LOCKED. Read-only.                                                                                                                       |
-| `personal.dateOfBirth`                 | string       | LOCKED. `YYYY-MM-DD`.                                                                                                                    |
-| `personal.grade`                       | object       | LOCKED. `{ value: int, label: "Grade 6" }`.                                                                                              |
-| `personal.gender`                      | string       | LOCKED. Display label, for example Female.                                                                                               |
-| `personal.school`                      | object       | LOCKED. `{ name: string, listed: boolean }`; `listed` is false when the student typed a school that is not in the list.                  |
-| `contact.email`                        | string       | EDITABLE.                                                                                                                                |
-| `contact.mobile`                       | string       | EDITABLE. Digits with an optional leading `+`.                                                                                           |
-| `contact.emailVerified`                | boolean      | false after the email was changed.                                                                                                       |
-| `contact.mobileVerified`               | boolean      | false after the mobile was changed.                                                                                                      |
-| `contact.parentGuardianName`           | string       | EDITABLE.                                                                                                                                |
-| `address`                              | string       | EDITABLE.                                                                                                                                |
-| `policy.photo.maxBytes`                | int          | 512000. Check the file size before upload.                                                                                               |
-| `policy.photo.allowedTypes`            | string[]     | image/jpeg, image/png, image/webp.                                                                                                       |
-| `policy.password.minLength`, `maxLength` | int        | 12 and 128. For the change-password form.                                                                                                |
+| Field                                    | Type           | Meaning                                                                                                                                                                                                                   |
+| ---------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `id`                                     | uuid           | The student's user id (for display or keys only; never send it back).                                                                                                                                                     |
+| `photo`                                  | object \| null | null until a photo is set.                                                                                                                                                                                                |
+| `photo.url`                              | string         | In-app path, for example `/api/v1/student/profile/photo?v=1764756000000`. Use it directly as the img src (the cookie is sent automatically). The `v` value changes whenever the photo changes, so the browser reloads it. |
+| `photo.updatedAt`                        | ISO string     | When the photo was last changed.                                                                                                                                                                                          |
+| `personal.name`                          | string         | LOCKED. Read-only.                                                                                                                                                                                                        |
+| `personal.dateOfBirth`                   | string         | LOCKED. `YYYY-MM-DD`.                                                                                                                                                                                                     |
+| `personal.grade`                         | object         | LOCKED. `{ value: int, label: "Grade 6" }`.                                                                                                                                                                               |
+| `personal.gender`                        | string         | LOCKED. Display label, for example Female.                                                                                                                                                                                |
+| `personal.school`                        | object         | LOCKED. `{ name: string, listed: boolean }`; `listed` is false when the student typed a school that is not in the list.                                                                                                   |
+| `contact.email`                          | string         | EDITABLE.                                                                                                                                                                                                                 |
+| `contact.mobile`                         | string         | EDITABLE. Digits with an optional leading `+`.                                                                                                                                                                            |
+| `contact.emailVerified`                  | boolean        | false after the email was changed.                                                                                                                                                                                        |
+| `contact.mobileVerified`                 | boolean        | false after the mobile was changed.                                                                                                                                                                                       |
+| `contact.parentGuardianName`             | string         | EDITABLE.                                                                                                                                                                                                                 |
+| `address`                                | string         | EDITABLE.                                                                                                                                                                                                                 |
+| `policy.photo.maxBytes`                  | int            | 512000. Check the file size before upload.                                                                                                                                                                                |
+| `policy.photo.allowedTypes`              | string[]       | image/jpeg, image/png, image/webp.                                                                                                                                                                                        |
+| `policy.password.minLength`, `maxLength` | int            | 12 and 128. For the change-password form.                                                                                                                                                                                 |
 
 The response never contains the password hash, tokens, session data or internal ids other than `id`.
 
@@ -240,8 +260,10 @@ The response never contains the password hash, tokens, session data or internal 
 {
   "data": {
     "id": "8d2e4f60-7a1b-4c3d-9e5f-1a2b3c4d5e6f",
-    "photo": { "url": "/api/v1/student/profile/photo?v=1764756000000",
-               "updatedAt": "2026-12-03T10:00:00.000Z" },
+    "photo": {
+      "url": "/api/v1/student/profile/photo?v=1764756000000",
+      "updatedAt": "2026-12-03T10:00:00.000Z"
+    },
     "personal": {
       "name": "Kavya Rao",
       "dateOfBirth": "2014-03-10",
@@ -258,8 +280,7 @@ The response never contains the password hash, tokens, session data or internal 
     },
     "address": "3 Park Lane, Pune",
     "policy": {
-      "photo": { "maxBytes": 512000,
-                 "allowedTypes": ["image/jpeg", "image/png", "image/webp"] },
+      "photo": { "maxBytes": 512000, "allowedTypes": ["image/jpeg", "image/png", "image/webp"] },
       "password": { "minLength": 12, "maxLength": 128 }
     }
   }
@@ -268,30 +289,30 @@ The response never contains the password hash, tokens, session data or internal 
 
 **Errors**
 
-| HTTP | `error.code`      | Frontend handling                                          |
-| ---- | ----------------- | ---------------------------------------------------------- |
-| 401  | `UNAUTHENTICATED` | Session expired flow.                                      |
+| HTTP | `error.code`      | Frontend handling                                            |
+| ---- | ----------------- | ------------------------------------------------------------ |
+| 401  | `UNAUTHENTICATED` | Session expired flow.                                        |
 | 403  | `FORBIDDEN`       | Not a student, or no student profile exists for the account. |
 
 ### 3.2 `PUT /student/profile` (R9)
 
-| Item          | Value                                                                                          |
-| ------------- | ---------------------------------------------------------------------------------------------- |
-| Method        | PUT                                                                                            |
-| URL           | `/api/v1/student/profile`                                                                      |
+| Item          | Value                                                                                                       |
+| ------------- | ----------------------------------------------------------------------------------------------------------- |
+| Method        | PUT                                                                                                         |
+| URL           | `/api/v1/student/profile`                                                                                   |
 | Purpose       | Partial update of the editable fields. Send only the fields that changed. Returns the full updated profile. |
-| Authorization | Signed-in STUDENT with permission `student-profile:update`                                     |
+| Authorization | Signed-in STUDENT with permission `student-profile:update`                                                  |
 
 **Request body (`application/json`).** All fields are optional, but at least one must be present. Unknown or locked fields are rejected, never ignored.
 
-| Field                | Type   | Rules                                                                                                                                                                  |
-| -------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `email`              | string | Valid email, at most 254 characters. Stored in lower case. Must not be used by another account (409). A changed email becomes unverified.                              |
-| `mobile`             | string | Up to 20 characters as typed; 7 to 15 digits, optional leading `+`. Spaces, dots, brackets and dashes are removed before saving. Must be unique (409). A changed mobile becomes unverified. |
-| `parentGuardianName` | string | 2 to 100 characters.                                                                                                                                                   |
-| `address`            | string | 1 to 500 characters, trimmed.                                                                                                                                          |
-| `photo`              | object | `{ contentType, data }`, see the next two rows.                                                                                                                        |
-| `photo.contentType`  | string | `image/jpeg`, `image/png` or `image/webp`.                                                                                                                             |
+| Field                | Type   | Rules                                                                                                                                                                                          |
+| -------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `email`              | string | Valid email, at most 254 characters. Stored in lower case. Must not be used by another account (409). A changed email becomes unverified.                                                      |
+| `mobile`             | string | Up to 20 characters as typed; 7 to 15 digits, optional leading `+`. Spaces, dots, brackets and dashes are removed before saving. Must be unique (409). A changed mobile becomes unverified.    |
+| `parentGuardianName` | string | 2 to 100 characters.                                                                                                                                                                           |
+| `address`            | string | 1 to 500 characters, trimmed.                                                                                                                                                                  |
+| `photo`              | object | `{ contentType, data }`, see the next two rows.                                                                                                                                                |
+| `photo.contentType`  | string | `image/jpeg`, `image/png` or `image/webp`.                                                                                                                                                     |
 | `photo.data`         | string | Base64 of the file bytes only (no `data:image/png;base64,` prefix). The file must be 128 to 512000 bytes, a real JPEG, PNG or WebP (checked by content, not by name), and match `contentType`. |
 
 **Locked fields.** `name`, `dateOfBirth`, `grade`, `school`, `schoolId`, `gender`, `category`, `studentId`, `userId` and `id` return 400 `VALIDATION_FAILED` with `details[].field = body.<name>`. Corrections to these go through the School Admin or Portal Admin; there is no change-request API.
@@ -341,31 +362,31 @@ await http.put('/student/profile', {
 
 **Errors**
 
-| HTTP | `error.code`             | Details and handling                                                                                                                                                                                         |
-| ---- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| HTTP | `error.code`             | Details and handling                                                                                                                                                                                                                                                                                  |
+| ---- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400  | `VALIDATION_FAILED`      | `details[].field` is `body.email`, `body.mobile`, `body.parentGuardianName`, `body.address` or `body.photo`, or a locked key such as `body.grade`. Show each message next to its field. Photo problems: not base64, too small, too large, not JPEG/PNG/WebP, or content does not match `contentType`. |
-| 401  | `UNAUTHENTICATED`        | Session expired flow.                                                                                                                                                                                        |
-| 403  | `FORBIDDEN`              | Not a student, or no profile for the account.                                                                                                                                                                |
-| 409  | `CONFLICT`               | `details[].field` is `body.email` or `body.mobile`: another account already uses it.                                                                                                                         |
-| 413  | `PAYLOAD_TOO_LARGE`      | Body over 1 MiB. Choose a smaller photo.                                                                                                                                                                     |
-| 415  | `UNSUPPORTED_MEDIA_TYPE` | Body was not sent as `application/json`.                                                                                                                                                                     |
+| 401  | `UNAUTHENTICATED`        | Session expired flow.                                                                                                                                                                                                                                                                                 |
+| 403  | `FORBIDDEN`              | Not a student, or no profile for the account.                                                                                                                                                                                                                                                         |
+| 409  | `CONFLICT`               | `details[].field` is `body.email` or `body.mobile`: another account already uses it.                                                                                                                                                                                                                  |
+| 413  | `PAYLOAD_TOO_LARGE`      | Body over 1 MiB. Choose a smaller photo.                                                                                                                                                                                                                                                              |
+| 415  | `UNSUPPORTED_MEDIA_TYPE` | Body was not sent as `application/json`.                                                                                                                                                                                                                                                              |
 
 ### 3.3 `GET /student/profile/photo`
 
-| Item          | Value                                                                                                                                  |
-| ------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Method        | GET                                                                                                                                    |
-| URL           | `/api/v1/student/profile/photo`                                                                                                        |
+| Item          | Value                                                                                                                                              |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Method        | GET                                                                                                                                                |
+| URL           | `/api/v1/student/profile/photo`                                                                                                                    |
 | Purpose       | Returns the image file that `photo.url` refers to. Download only; photos are uploaded through `PUT /student/profile`. Only the owner can fetch it. |
-| Authorization | Signed-in STUDENT with permission `students:read` (own photo only)                                                                     |
+| Authorization | Signed-in STUDENT with permission `students:read` (own photo only)                                                                                 |
 
 **Request:** no parameters (the `v` query parameter is only a cache-buster and is ignored).
 
 **Response 200:** the raw image bytes with `Content-Type` image/jpeg, image/png or image/webp, `Content-Disposition: inline` and `Cache-Control: private, max-age=300`. Use it in an img tag: `<img src={profile.photo.url} />`.
 
-| HTTP | `error.code`      | When                          |
-| ---- | ----------------- | ----------------------------- |
-| 401  | `UNAUTHENTICATED` | No session.                   |
+| HTTP | `error.code`      | When                             |
+| ---- | ----------------- | -------------------------------- |
+| 401  | `UNAUTHENTICATED` | No session.                      |
 | 404  | `NOT_FOUND`       | The student has not set a photo. |
 
 ---
@@ -376,21 +397,21 @@ Categories used everywhere: `PAYMENT`, `EXAM_SCHEDULE`, `RESULT`, `STUDY_MATERIA
 
 ### 4.1 `GET /student/notifications`
 
-| Item          | Value                                                         |
-| ------------- | ------------------------------------------------------------- |
-| Method        | GET                                                           |
-| URL           | `/api/v1/student/notifications`                               |
+| Item          | Value                                                                  |
+| ------------- | ---------------------------------------------------------------------- |
+| Method        | GET                                                                    |
+| URL           | `/api/v1/student/notifications`                                        |
 | Purpose       | Paginated notification history of the signed-in student, newest first. |
-| Authorization | Signed-in STUDENT with permission `notifications:read`        |
+| Authorization | Signed-in STUDENT with permission `notifications:read`                 |
 
 **Query parameters (all optional)**
 
-| Parameter    | Type    | Default | Rules                                                                                               |
-| ------------ | ------- | ------- | --------------------------------------------------------------------------------------------------- |
-| `page`       | integer | 1       | 1 or more (1-based).                                                                                |
-| `limit`      | integer | 20      | 1 to 50. Becomes `meta.pagination.pageSize`.                                                        |
-| `category`   | enum    | all     | PAYMENT, EXAM_SCHEDULE, RESULT, STUDY_MATERIAL or REATTEMPT_REMINDER. Omit for all categories.      |
-| `unreadOnly` | string  | false   | The text `true` or `false`. `true` returns unread notifications only.                               |
+| Parameter    | Type    | Default | Rules                                                                                          |
+| ------------ | ------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `page`       | integer | 1       | 1 or more (1-based).                                                                           |
+| `limit`      | integer | 20      | 1 to 50. Becomes `meta.pagination.pageSize`.                                                   |
+| `category`   | enum    | all     | PAYMENT, EXAM_SCHEDULE, RESULT, STUDY_MATERIAL or REATTEMPT_REMINDER. Omit for all categories. |
+| `unreadOnly` | string  | false   | The text `true` or `false`. `true` returns unread notifications only.                          |
 
 Any other value returns 400 `VALIDATION_FAILED` with `details[].field = query.<name>`.
 
@@ -398,19 +419,19 @@ Example: `GET /api/v1/student/notifications?page=1&limit=20&category=PAYMENT&unr
 
 **Response 200: fields**
 
-| Field                        | Type           | Meaning                                                                                                       |
-| ---------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------- |
-| `data[].id`                  | uuid           | Notification id.                                                                                              |
-| `data[].title`               | string         | Title.                                                                                                        |
-| `data[].message`             | string         | Message text.                                                                                                 |
-| `data[].category`            | enum           | One of the five categories.                                                                                   |
-| `data[].read`                | boolean        | true when already read.                                                                                       |
-| `data[].createdAt`           | ISO string     | Creation time (UTC).                                                                                          |
+| Field                        | Type           | Meaning                                                                                                                          |
+| ---------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `data[].id`                  | uuid           | Notification id.                                                                                                                 |
+| `data[].title`               | string         | Title.                                                                                                                           |
+| `data[].message`             | string         | Message text.                                                                                                                    |
+| `data[].category`            | enum           | One of the five categories.                                                                                                      |
+| `data[].read`                | boolean        | true when already read.                                                                                                          |
+| `data[].createdAt`           | ISO string     | Creation time (UTC).                                                                                                             |
 | `data[].link`                | string \| null | In-app path such as `/app/student/profile`, or null. Never an external URL. Offer "Open" only when it matches an existing route. |
-| `meta.pagination.page`       | int            | Current page.                                                                                                 |
-| `meta.pagination.pageSize`   | int            | The limit used.                                                                                               |
-| `meta.pagination.totalItems` | int            | Items matching the filters.                                                                                   |
-| `meta.pagination.totalPages` | int            | 0 when there are no items.                                                                                    |
+| `meta.pagination.page`       | int            | Current page.                                                                                                                    |
+| `meta.pagination.pageSize`   | int            | The limit used.                                                                                                                  |
+| `meta.pagination.totalItems` | int            | Items matching the filters.                                                                                                      |
+| `meta.pagination.totalPages` | int            | 0 when there are no items.                                                                                                       |
 
 **Response 200: example**
 
@@ -433,20 +454,20 @@ Example: `GET /api/v1/student/notifications?page=1&limit=20&category=PAYMENT&unr
 
 Order is `created_at` descending, then `id` descending, so pages never overlap. Keep the selected `category` and `unreadOnly` values when moving between pages, and remove duplicates by `id` if you append pages.
 
-| HTTP | `error.code`        | When                                           |
-| ---- | ------------------- | ---------------------------------------------- |
-| 400  | `VALIDATION_FAILED` | Invalid page, limit, category or unreadOnly.   |
-| 401  | `UNAUTHENTICATED`   | No session.                                    |
-| 403  | `FORBIDDEN`         | Not a student.                                 |
+| HTTP | `error.code`        | When                                         |
+| ---- | ------------------- | -------------------------------------------- |
+| 400  | `VALIDATION_FAILED` | Invalid page, limit, category or unreadOnly. |
+| 401  | `UNAUTHENTICATED`   | No session.                                  |
+| 403  | `FORBIDDEN`         | Not a student.                               |
 
 ### 4.2 `GET /student/notifications/unread-count`
 
-| Item          | Value                                                                                                  |
-| ------------- | ------------------------------------------------------------------------------------------------------ |
-| Method        | GET                                                                                                    |
-| URL           | `/api/v1/student/notifications/unread-count`                                                           |
-| Purpose       | Unread count for the bell icon. Call on load, every 60 seconds and when the window regains focus.      |
-| Authorization | Signed-in STUDENT with permission `notifications:read`                                                 |
+| Item          | Value                                                                                             |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| Method        | GET                                                                                               |
+| URL           | `/api/v1/student/notifications/unread-count`                                                      |
+| Purpose       | Unread count for the bell icon. Call on load, every 60 seconds and when the window regains focus. |
+| Authorization | Signed-in STUDENT with permission `notifications:read`                                            |
 
 **Request:** no parameters.
 
@@ -460,17 +481,17 @@ Order is `created_at` descending, then `id` descending, so pages never overlap. 
 
 ### 4.3 `PUT /student/notifications/{id}/read`
 
-| Item          | Value                                                                                                     |
-| ------------- | --------------------------------------------------------------------------------------------------------- |
-| Method        | PUT                                                                                                       |
-| URL           | `/api/v1/student/notifications/{id}/read`                                                                 |
+| Item          | Value                                                                                                                    |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Method        | PUT                                                                                                                      |
+| URL           | `/api/v1/student/notifications/{id}/read`                                                                                |
 | Purpose       | Marks one notification as read. Idempotent: marking an already-read notification succeeds again and never double-counts. |
-| Authorization | Signed-in STUDENT with permission `notifications:update`                                                  |
+| Authorization | Signed-in STUDENT with permission `notifications:update`                                                                 |
 
-| Part    | Type | Rules                                                                                                                                     |
-| ------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Path `id` | uuid | The notification id from the list. A malformed id is 400; an id that does not exist or belongs to another student is 404.               |
-| Body    | none | Send no body.                                                                                                                             |
+| Part      | Type | Rules                                                                                                                     |
+| --------- | ---- | ------------------------------------------------------------------------------------------------------------------------- |
+| Path `id` | uuid | The notification id from the list. A malformed id is 400; an id that does not exist or belongs to another student is 404. |
+| Body      | none | Send no body.                                                                                                             |
 
 **Response 200**
 
@@ -482,12 +503,12 @@ Take the new count from `unreadCount` in the response; do not decrement locally.
 
 ### 4.4 `PUT /student/notifications/read-all`
 
-| Item          | Value                                                              |
-| ------------- | ------------------------------------------------------------------ |
-| Method        | PUT                                                                |
-| URL           | `/api/v1/student/notifications/read-all`                           |
-| Purpose       | Marks every unread notification of the signed-in student as read.  |
-| Authorization | Signed-in STUDENT with permission `notifications:update`           |
+| Item          | Value                                                             |
+| ------------- | ----------------------------------------------------------------- |
+| Method        | PUT                                                               |
+| URL           | `/api/v1/student/notifications/read-all`                          |
+| Purpose       | Marks every unread notification of the signed-in student as read. |
+| Authorization | Signed-in STUDENT with permission `notifications:update`          |
 
 **Request:** no parameters and no body.
 
@@ -503,13 +524,13 @@ Take the new count from `unreadCount` in the response; do not decrement locally.
 
 ## 5. Authorization reference
 
-| Permission               | Granted to                              | Used by                                                  |
-| ------------------------ | --------------------------------------- | -------------------------------------------------------- |
-| `student-dashboard:view` | STUDENT                                 | `GET /student/dashboard`                                 |
-| `students:read`          | All roles (own data only for STUDENT)   | `GET /student/profile`, `GET /student/profile/photo`     |
-| `student-profile:update` | STUDENT                                 | `PUT /student/profile`                                   |
-| `notifications:read`     | STUDENT                                 | `GET /student/notifications`, `GET .../unread-count`     |
-| `notifications:update`   | STUDENT                                 | `PUT .../{id}/read`, `PUT .../read-all`                  |
+| Permission               | Granted to                            | Used by                                              |
+| ------------------------ | ------------------------------------- | ---------------------------------------------------- |
+| `student-dashboard:view` | STUDENT                               | `GET /student/dashboard`                             |
+| `students:read`          | All roles (own data only for STUDENT) | `GET /student/profile`, `GET /student/profile/photo` |
+| `student-profile:update` | STUDENT                               | `PUT /student/profile`                               |
+| `notifications:read`     | STUDENT                               | `GET /student/notifications`, `GET .../unread-count` |
+| `notifications:update`   | STUDENT                               | `PUT .../{id}/read`, `PUT .../read-all`              |
 
 The session response from `GET /auth/me` already lists the signed-in user's permissions. Hide menu items the user lacks, but the backend checks every call regardless. Every endpoint above also requires the STUDENT role, so an admin holding a matching permission is still refused (403).
 
@@ -524,11 +545,11 @@ Used by the password section of the profile page. This endpoint already existed 
 | Purpose       | Change the signed-in user's password. This session stays signed in; other sessions are ended. |
 | Authorization | Any signed-in user                                                                            |
 
-| Body field        | Type   | Rules                                                                                                                   |
-| ----------------- | ------ | ----------------------------------------------------------------------------------------------------------------------- |
-| `currentPassword` | string | Required.                                                                                                               |
+| Body field        | Type   | Rules                                                                                                                     |
+| ----------------- | ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `currentPassword` | string | Required.                                                                                                                 |
 | `newPassword`     | string | 12 to 128 characters; not a repeated character, a common password, or built from the account's email, mobile or username. |
-| `confirmPassword` | string | Must equal `newPassword`.                                                                                               |
+| `confirmPassword` | string | Must equal `newPassword`.                                                                                                 |
 
 ```text
 Request:  { "currentPassword": "...", "newPassword": "...", "confirmPassword": "..." }

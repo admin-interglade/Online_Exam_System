@@ -9,15 +9,14 @@ export const RECONCILIATION_PATHS = {
 } as const;
 
 /**
- * The backend matrix has no reconciliation permission yet, so the pages need the Organization
- * Admin role plus `payments:read` (requested: a dedicated `payments:reconcile`, see
- * docs/api-contracts/payment-reconciliation.md). Usability only: the backend authorizes every
+ * `payments:reconcile` (Organization Admin only in the backend matrix), which the backend
+ * enforces on `/admin/payments/reconciliation*`. Usability only: the backend authorizes every
  * reconciliation API call itself.
  */
 export const RECONCILIATION_ACCESS: AccessRequirement = {
   anyRole: [ROLES.ORGANIZATION_ADMIN],
-  allPermissions: ['payments:read'],
+  allPermissions: ['payments:reconcile'],
 };
 
-/** Who sees Run Reconciliation. Same as viewing until the backend adds a specific permission. */
+/** Who sees Run Reconciliation: the same permission guards every reconciliation API. */
 export const RUN_RECONCILIATION_ACCESS: AccessRequirement = RECONCILIATION_ACCESS;

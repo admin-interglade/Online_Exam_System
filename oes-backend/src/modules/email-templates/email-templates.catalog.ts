@@ -1,0 +1,173 @@
+/**
+ * The email events a template can be written for, and the placeholders each event supplies.
+ * This is the single source of truth: validation, previews, test emails and the queue all read
+ * it. A placeholder is `required` when an email of that event is not useful without it, so a
+ * template must use it in both bodies before it can be activated.
+ *
+ * `sample` values are fictional and used only for previews and test emails.
+ */
+export interface PlaceholderDefinition {
+  readonly name: string;
+  readonly description: string;
+  readonly required: boolean;
+  readonly sample: string;
+}
+
+export interface EmailEventDefinition {
+  readonly label: string;
+  readonly description: string;
+  readonly placeholders: readonly PlaceholderDefinition[];
+}
+
+const studentName = (required: boolean): PlaceholderDefinition => ({
+  name: 'studentName',
+  description: "The student's full name",
+  required,
+  sample: 'Test Student',
+});
+const schoolName: PlaceholderDefinition = {
+  name: 'schoolName',
+  description: "The student's school",
+  required: false,
+  sample: 'Sample Public School',
+};
+const examName = (required: boolean): PlaceholderDefinition => ({
+  name: 'examName',
+  description: 'The exam name',
+  required,
+  sample: 'Level 1 Exam',
+});
+const examLevel: PlaceholderDefinition = {
+  name: 'examLevel',
+  description: 'The exam level',
+  required: false,
+  sample: 'Level 1',
+};
+const examDate = (required: boolean): PlaceholderDefinition => ({
+  name: 'examDate',
+  description: 'The exam date, already formatted for the reader',
+  required,
+  sample: '15 January 2027',
+});
+const paymentAmount: PlaceholderDefinition = {
+  name: 'paymentAmount',
+  description: 'The amount with its currency',
+  required: true,
+  sample: 'INR 1,000.00',
+};
+const transactionId = (required: boolean): PlaceholderDefinition => ({
+  name: 'transactionId',
+  description: 'The payment transaction reference',
+  required,
+  sample: 'TXN-SAMPLE-0001',
+});
+
+export const EMAIL_EVENTS = {
+  REGISTRATION_CONFIRMATION: {
+    label: 'Registration confirmation',
+    description: 'Sent when a student registration is completed.',
+    placeholders: [studentName(true), schoolName],
+  },
+  PAYMENT_SUCCESS: {
+    label: 'Payment received',
+    description: 'Sent when a payment succeeds.',
+    placeholders: [studentName(true), paymentAmount, transactionId(true), schoolName],
+  },
+  PAYMENT_FAILED: {
+    label: 'Payment failed',
+    description: 'Sent when a payment attempt fails.',
+    placeholders: [studentName(true), paymentAmount, transactionId(false), schoolName],
+  },
+  EXAM_SCHEDULE: {
+    label: 'Exam schedule',
+    description: 'Sent when an exam is scheduled or rescheduled for a student.',
+    placeholders: [studentName(true), examName(true), examDate(true), examLevel, schoolName],
+  },
+  EXAM_RESULT: {
+    label: 'Exam result',
+    description: 'Sent when an exam result is published.',
+    placeholders: [
+      studentName(true),
+      examName(true),
+      examLevel,
+      examDate(false),
+      { name: 'score', description: 'Marks obtained', required: false, sample: '85' },
+      { name: 'percentage', description: 'Percentage obtained', required: false, sample: '85%' },
+      {
+        name: 'resultUrl',
+        description: 'Link to the result in the student portal',
+        required: true,
+        sample: 'https://portal.example.com/app/student/results/sample',
+      },
+      schoolName,
+    ],
+  },
+  EXAM_REMINDER: {
+    label: 'Exam reminder',
+    description: 'Sent automatically before an exam, at the configured reminder intervals.',
+    placeholders: [studentName(true), examName(true), examDate(true), examLevel, schoolName],
+  },
+  BROADCAST_ANNOUNCEMENT: {
+    label: 'Broadcast announcement',
+    description: 'Sent when an administrator broadcasts an announcement to students.',
+    placeholders: [
+      {
+        name: 'title',
+        description: 'The announcement title',
+        required: true,
+        sample: 'Upcoming examination announcement',
+      },
+      {
+        name: 'message',
+        description: 'The announcement text',
+        required: true,
+        sample: 'Your examination is scheduled soon. Please check your exam details.',
+      },
+      studentName(false),
+      schoolName,
+    ],
+  },
+} as const satisfies Record<string, EmailEventDefinition>;
+
+export type EmailEventType = keyof typeof EMAIL_EVENTS;
+
+export const EMAIL_EVENT_TYPES = Object.keys(EMAIL_EVENTS) as [EmailEventType, ...EmailEventType[]];
+
+export const EMAIL_LANGUAGES = [
+  { code: 'en', label: 'English' },
+  { code: 'hi', label: 'Hindi' },
+] as const;
+
+export type EmailLanguage = (typeof EMAIL_LANGUAGES)[number]['code'];
+
+export const EMAIL_LANGUAGE_CODES = EMAIL_LANGUAGES.map((language) => language.code) as [
+  EmailLanguage,
+  ...EmailLanguage[],
+];
+
+/** Used when no active template exists in the recipient's language. */
+export const DEFAULT_EMAIL_LANGUAGE: EmailLanguage = 'en';
+
+export function isEmailEventType(value: string): value is EmailEventType {
+  return Object.hasOwn(EMAIL_EVENTS, value);
+}
+
+export function placeholdersFor(eventType: EmailEventType): readonly PlaceholderDefinition[] {
+  return EMAIL_EVENTS[eventType].placeholders;
+}
+
+/** A label for any stored event type, including one removed from the catalog since. */
+export function emailEventLabel(eventType: string): string {
+  return isEmailEventType(eventType) ? EMAIL_EVENTS[eventType].label : eventType;
+}
+
+export function emailLanguageLabel(code: string): string {
+  return EMAIL_LANGUAGES.find((language) => language.code === code)?.label ?? code;
+}
+
+/** Sample values for every placeholder of an event (previews and test emails). */
+export function sampleDataFor(eventType: EmailEventType): Record<string, string> {
+  return Object.fromEntries(
+    placeholdersFor(eventType).map((placeholder) => [placeholder.name, placeholder.sample]),
+  );
+}

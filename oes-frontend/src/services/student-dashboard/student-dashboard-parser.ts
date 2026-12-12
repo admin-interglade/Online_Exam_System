@@ -129,8 +129,14 @@ function upcomingExam(value: unknown): DashboardUpcomingExam | null {
     endsInSeconds: count(value.endsInSeconds),
     // Only an open window can be started, whatever the flag says.
     canStart: value.canStart === true && windowStatus === 'OPEN',
+    // Absent (an older backend) stays `undefined`, so the hero can fall back to the fee status.
+    ...('registrationStatus' in value
+      ? { registrationStatus: oneOf(EXAM_REGISTRATION_STATUSES, value.registrationStatus) ?? null }
+      : {}),
   };
 }
+
+const EXAM_REGISTRATION_STATUSES = ['PENDING_PAYMENT', 'CONFIRMED', 'CANCELLED'] as const;
 
 function practice(value: unknown): DashboardPractice | null {
   if (!isRecord(value)) return null;

@@ -1,8 +1,18 @@
+import type { AppModule } from '../module.types.js';
+
+import { studentCategoryManagementController } from './student-category-management.controller.js';
+
 /**
- * Public surface of the student-categories module. No HTTP routes of its own (category
- * configuration is a separate Portal Admin ticket); the public site lists categories through
- * `listPublic`.
+ * Portal Admin category configuration: `/api/v1/admin/student-categories` (list, view, create,
+ * edit, activate, deactivate; never delete). The public site lists categories through
+ * `StudentCategoriesService.listPublic`.
  */
+export const studentCategoriesAdminModule: AppModule = {
+  name: 'student-categories-admin',
+  prefix: '/admin/student-categories',
+  routes: studentCategoryManagementController,
+};
+
 export {
   type CategoryResolution,
   type CategoryReviewReason,

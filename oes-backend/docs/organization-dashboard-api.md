@@ -16,15 +16,15 @@ organization scope gets 403 `no-organization-scope`. Every query filters by `org
 
 ## Endpoints
 
-| Endpoint                                                      | Widget                          | Query parameters                                                                 |
-| ------------------------------------------------------------- | ------------------------------- | -------------------------------------------------------------------------------- |
-| `GET /api/v1/organization-admin/dashboard/overview`           | Header, filters, availability   | none                                                                             |
-| `GET /api/v1/organization-admin/dashboard/summary`            | Schools and students            | `schoolId`, `categoryId`                                                         |
-| `GET /api/v1/organization-admin/dashboard/registrations`      | Registration funnel and trend   | `from`, `to`, `schoolId`, `categoryId`, `examLevelId`, `examId`                  |
-| `GET /api/v1/organization-admin/dashboard/exam-performance`   | Exam performance                | as registrations                                                                 |
-| `GET /api/v1/organization-admin/dashboard/top-schools`        | Top schools                     | `from`, `to`, `categoryId`, `examLevelId`, `examId`, `metric`, `limit` (1–100, default 10) |
-| `GET /api/v1/organization-admin/dashboard/proctoring`         | Proctoring summary              | as registrations                                                                 |
-| `GET /api/v1/organization-admin/schools/:schoolId/dashboard`  | School drill-down               | `from`, `to`, `categoryId`, `examLevelId`, `examId`                              |
+| Endpoint                                                     | Widget                        | Query parameters                                                                           |
+| ------------------------------------------------------------ | ----------------------------- | ------------------------------------------------------------------------------------------ |
+| `GET /api/v1/organization-admin/dashboard/overview`          | Header, filters, availability | none                                                                                       |
+| `GET /api/v1/organization-admin/dashboard/summary`           | Schools and students          | `schoolId`, `categoryId`                                                                   |
+| `GET /api/v1/organization-admin/dashboard/registrations`     | Registration funnel and trend | `from`, `to`, `schoolId`, `categoryId`, `examLevelId`, `examId`                            |
+| `GET /api/v1/organization-admin/dashboard/exam-performance`  | Exam performance              | as registrations                                                                           |
+| `GET /api/v1/organization-admin/dashboard/top-schools`       | Top schools                   | `from`, `to`, `categoryId`, `examLevelId`, `examId`, `metric`, `limit` (1–100, default 10) |
+| `GET /api/v1/organization-admin/dashboard/proctoring`        | Proctoring summary            | as registrations                                                                           |
+| `GET /api/v1/organization-admin/schools/:schoolId/dashboard` | School drill-down             | `from`, `to`, `categoryId`, `examLevelId`, `examId`                                        |
 
 `overview.widgets.<id>.filters` lists the filters each endpoint accepts; the frontend sends a
 widget only those. The drill-down answers **404 for a school outside the organization** (the same

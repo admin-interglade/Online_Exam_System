@@ -97,7 +97,15 @@ export function buildApp(deps: AppDependencies): App {
     throw new AppError('SERVICE_UNAVAILABLE');
   });
   registerSecurity(app, config);
-  app.use(express.json({ limit: config.server.bodyLimitBytes }));
+  app.use(
+    express.json({
+      limit: config.server.bodyLimitBytes,
+      // Webhook signatures cover the exact bytes received, so those routes keep them.
+      verify: (request, _response, buffer) => {
+        if (request.url?.includes('/webhooks/')) (request as express.Request).rawBody = buffer;
+      },
+    }),
+  );
   app.use(requestContext);
 
   const openApiDocument = () => buildOpenApiDocument(routes, config);

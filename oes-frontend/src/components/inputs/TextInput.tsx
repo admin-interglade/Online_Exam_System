@@ -76,6 +76,12 @@ export function TextInput({
           <input
             {...rest}
             {...control}
+            // Keep the caller's descriptions (e.g. the question an answer box belongs to) as well
+            // as the field's own helper and error text.
+            aria-describedby={
+              [rest['aria-describedby'], control['aria-describedby']].filter(Boolean).join(' ') ||
+              undefined
+            }
             type={resolvedType}
             required={required}
             disabled={disabled}

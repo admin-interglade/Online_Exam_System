@@ -147,3 +147,56 @@
   height: calc(var(--size-auth-control) - 2 * var(--border-width));
   font-size: var(--font-size-md);
 }
+
+/*
+ * Country-code picker in front of a PhoneInput. A native <select> sits invisibly over the
+ * compact "IN +91" text so the closed field stays narrow while the open list shows full names.
+ */
+.countryCode {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  align-self: stretch;
+  margin-left: calc(-1 * var(--space-1));
+  padding: 0 var(--space-2) 0 var(--space-1);
+  border-right: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+  color: var(--color-text);
+}
+
+.countryCode:hover:not(.countryCodeLocked) {
+  background-color: var(--color-surface-hover);
+}
+
+.countryCodeLocked {
+  color: var(--color-text-muted);
+}
+
+.countryCodeText {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.countryCodeIso {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-text-muted);
+}
+
+.countryCodeSelect {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: var(--font-size-sm);
+}
+
+.countryCodeSelect:disabled {
+  cursor: not-allowed;
+}

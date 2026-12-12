@@ -27,8 +27,8 @@ Responses use the `{ data }` envelope; the epic's JSON samples were illustrative
 - **Search.** `name`, `email` substring; `mobile` digits anywhere; `category` is a category id or
   `PENDING_REVIEW`; `status` is `ACTIVE`, `PENDING_PAYMENT`, `DEACTIVATED` or `MERGED`; sort by
   `name`, `email`, `grade`, `registeredAt` (default newest first).
-- **Corrections.** Reason 5–500 characters is required. DOB must give an age of 4–25 on the
-  registration date; grade 1–12; school must be an active school of the organization (403 for
+- **Corrections.** Reason 5–500 characters is required. DOB must give an age of 4–18 on the age
+  cut-off date (System Settings), or on the registration date when none is set; grade 1–12; school must be an active school of the organization (403 for
   another organization's, 409 `SCHOOL_INACTIVE`). The response lists `updatedFields` and the
   category before and after; it is recalculated when DOB or grade changes.
 - **Deactivation** needs a reason, ends sessions and blocks sign-in; reactivation restores the

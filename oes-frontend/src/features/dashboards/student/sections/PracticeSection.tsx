@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { ArrowRight, Sparkle, Star } from 'lucide-react';
 
 import { type DashboardLevel, type DashboardPractice } from '@/types/student-dashboard';
@@ -101,6 +102,11 @@ export function PracticeSection({ practice, level }: PracticeSectionProps) {
           >
             Start Practice
           </DashboardAction>
+        )}
+        {STUDENT_DESTINATIONS.practiceResults && (
+          <p className={styles.muted}>
+            <Link to={STUDENT_DESTINATIONS.practiceResults}>Practice history</Link>
+          </p>
         )}
       </div>
 

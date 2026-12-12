@@ -183,6 +183,7 @@ describe.skipIf(!url)('Configuration API (PostgreSQL)', () => {
   it('lists every setting with metadata, defaults from the environment, grouped by category', async () => {
     const configuration = data<Configuration>(await call('portal', 'GET', '/'));
     expect(configuration.categories.map((item) => item.category)).toEqual([
+      'REGISTRATION',
       'PRACTICE',
       'AUTHENTICATION',
       'REATTEMPT',
@@ -199,7 +200,7 @@ describe.skipIf(!url)('Configuration API (PostgreSQL)', () => {
       unit: 'seconds',
       inEffect: true,
     });
-    expect(setting(configuration, 'practice.daily-limit')).toMatchObject({ inEffect: false });
+    expect(setting(configuration, 'practice.daily-limit')).toMatchObject({ inEffect: true });
     expect(
       setting(configuration, 'notifications.template.password-reset-link.enabled'),
     ).toMatchObject({
@@ -214,14 +215,14 @@ describe.skipIf(!url)('Configuration API (PostgreSQL)', () => {
       configuration: Configuration;
     }>(
       await save('portal', [
-        { key: 'practice.daily-limit', value: 10 },
+        { key: 'practice.daily-limit', value: 20 },
         { key: 'auth.otp-validity-seconds', value: 300 },
         { key: 'reattempts.eligibility', value: 'NOT_DISQUALIFIED' },
       ]),
     );
     expect(result.updatedCount).toBe(3);
     expect(setting(result.configuration, 'practice.daily-limit')).toMatchObject({
-      value: 10,
+      value: 20,
       isDefault: false,
     });
     expect(setting(result.configuration, 'auth.otp-validity-seconds')?.updatedBy?.name).toMatch(
@@ -230,7 +231,7 @@ describe.skipIf(!url)('Configuration API (PostgreSQL)', () => {
 
     // One bad value: nothing of the request is saved, and the attempt is recorded.
     const rejected = await save('portal', [
-      { key: 'practice.daily-limit', value: 12 },
+      { key: 'practice.daily-limit', value: 25 },
       { key: 'proctoring.snapshot-interval-seconds', value: 5 },
     ]);
     expect(rejected.statusCode).toBe(400);
@@ -241,7 +242,7 @@ describe.skipIf(!url)('Configuration API (PostgreSQL)', () => {
       },
     ]);
     const after = data<Configuration>(await call('portal', 'GET', '/'));
-    expect(setting(after, 'practice.daily-limit')?.value).toBe(10);
+    expect(setting(after, 'practice.daily-limit')?.value).toBe(20);
 
     const history = data<HistoryPage>(
       await call('portal', 'GET', '/history?key=practice.daily-limit'),
@@ -249,7 +250,7 @@ describe.skipIf(!url)('Configuration API (PostgreSQL)', () => {
     expect(history.items[0]).toMatchObject({
       outcome: 'SUCCESS',
       previousValue: null,
-      newValue: 10,
+      newValue: 20,
     });
     const failures = data<HistoryPage>(await call('portal', 'GET', '/history?outcome=FAILURE'));
     expect(failures.items[0]).toMatchObject({
@@ -271,7 +272,7 @@ describe.skipIf(!url)('Configuration API (PostgreSQL)', () => {
 
     // Another organization is untouched.
     const other = data<Configuration>(await call('portalB', 'GET', '/'));
-    expect(setting(other, 'practice.daily-limit')).toMatchObject({ value: 5, isDefault: true });
+    expect(setting(other, 'practice.daily-limit')).toMatchObject({ value: 10, isDefault: true });
   });
 
   it('rejects rule violations, locked templates and unconfirmed sensitive changes', async () => {

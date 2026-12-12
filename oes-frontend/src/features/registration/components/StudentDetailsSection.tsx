@@ -5,10 +5,11 @@ import { Fieldset } from '@/components/forms/Fieldset';
 import { DatePicker } from '@/components/inputs/DatePicker';
 import { Select } from '@/components/inputs/Select';
 import { TextInput } from '@/components/inputs/TextInput';
-import { todayIso } from '@/utils/date';
+import { formatDisplayDate, getDateFormatPattern, todayIso } from '@/utils/date';
 
 import {
   ageOn,
+  dateOfBirthBounds,
   type DateTextIssue,
   dateTextIssueMessage,
   REGISTRATION_LIMITS,
@@ -33,6 +34,10 @@ export function StudentDetailsSection({
   onDateText,
 }: StudentDetailsSectionProps) {
   const today = useMemo(() => todayIso(), []);
+  const dobBounds = useMemo(() => dateOfBirthBounds(options, today), [options, today]);
+  // Ages are counted on the age cut-off date when one is set, else on today.
+  const onCutoff = options.ageAsOf !== today;
+  const ageDate = formatDisplayDate(options.ageAsOf);
   const genderOptions = useMemo(
     () => options.genders.map(({ value, label }) => ({ value, label })),
     [options.genders],
@@ -45,8 +50,8 @@ export function StudentDetailsSection({
   const dob = form.getFieldProps('dateOfBirth');
   const gender = form.getFieldProps('gender');
   const grade = form.getFieldProps('grade');
-  const dobError = dateTextIssueMessage(dateIssue) ?? dob.error;
-  const age = dob.value && !dobError ? ageOn(dob.value, today) : null;
+  const dobError = dateTextIssueMessage(dateIssue, options.ageRange) ?? dob.error;
+  const age = dob.value && !dobError ? ageOn(dob.value, options.ageAsOf) : null;
 
   return (
     <Fieldset legend="Student details">
@@ -66,7 +71,9 @@ export function StudentDetailsSection({
             label="Date of birth"
             name={DOB_FIELD}
             value={dob.value}
-            max={today}
+            min={dobBounds.min}
+            max={dobBounds.max}
+            helperText={`Format: ${getDateFormatPattern()}. Students must be ${options.ageRange.min} to ${options.ageRange.max} years old${onCutoff ? ` on ${ageDate}` : ''}.`}
             required
             error={dobError}
             onChange={(value) => {
@@ -81,7 +88,7 @@ export function StudentDetailsSection({
           />
           {age !== null && (
             <p className={styles.age} aria-live="polite">
-              Age: {age} {age === 1 ? 'year' : 'years'}
+              {onCutoff ? `Age on ${ageDate}` : 'Age'}: {age} {age === 1 ? 'year' : 'years'}
             </p>
           )}
         </div>

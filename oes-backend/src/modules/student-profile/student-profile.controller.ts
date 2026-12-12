@@ -78,6 +78,9 @@ export function studentProfileController(api: ApiRouter, deps: AppDependencies):
       if (!photo) throw AppError.notFound('photo');
       response.setHeader('Content-Type', photo.contentType);
       response.setHeader('Content-Disposition', 'inline');
+      // Helmet's default (`same-origin`) makes the browser refuse to show this image on the
+      // frontend, which runs on another origin. Safe here: the route needs the owner's session.
+      response.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       response.setHeader('X-Content-Type-Options', 'nosniff');
       response.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
       response.setHeader('Cache-Control', 'private, max-age=300');

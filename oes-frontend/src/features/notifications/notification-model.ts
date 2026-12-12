@@ -11,6 +11,8 @@ export const CATEGORY_LABELS: Readonly<Record<NotificationCategory, string>> = {
   RESULT: 'Results',
   STUDY_MATERIAL: 'Study material',
   REATTEMPT_REMINDER: 'Re-attempt reminder',
+  ANNOUNCEMENT: 'Announcement',
+  EXAM_REMINDER: 'Exam reminder',
 };
 
 export const ALL_CATEGORIES = 'ALL';

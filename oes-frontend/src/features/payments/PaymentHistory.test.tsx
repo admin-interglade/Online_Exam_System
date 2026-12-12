@@ -253,7 +253,7 @@ describe('Payment history page', () => {
       </AppProviders>,
     );
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
     expect(fetch).not.toHaveBeenCalled();
   });

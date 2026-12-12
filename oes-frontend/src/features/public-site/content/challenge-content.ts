@@ -130,10 +130,12 @@ export interface LeaderboardRow {
   note?: string;
 }
 
-/** Demo rows only, shown blurred: the live leaderboard opens with the competition. */
+/**
+ * Demo rows only, shown blurred: the live leaderboard opens with the competition. The opening
+ * date is not content: it comes from the published exam schedules (leaderboard-model.ts).
+ */
 export const LEADERBOARD_PREVIEW = {
   opensLabel: 'Live leaderboard',
-  opensOn: 'Opens 2 October!',
   rows: [
     { rank: 1, name: 'Meera', points: 96, note: 'Rank #1 Champion' },
     { rank: 2, name: 'Kian', points: 94 },

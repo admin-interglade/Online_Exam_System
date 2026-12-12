@@ -58,6 +58,54 @@ export const ERROR_CODES = {
   // Financial report exports (ADR 0018)
   EXPORT_NOT_READY: 'EXPORT_NOT_READY',
   EXPORT_EXPIRED: 'EXPORT_EXPIRED',
+  // Practice tests (docs/practice-tests-api.md)
+  DAILY_PRACTICE_LIMIT_REACHED: 'DAILY_PRACTICE_LIMIT_REACHED',
+  INSUFFICIENT_QUESTIONS: 'INSUFFICIENT_QUESTIONS',
+  // Email templates (docs/email-notifications-api.md)
+  EMAIL_TEMPLATE_EXISTS: 'EMAIL_TEMPLATE_EXISTS',
+  EMAIL_TEMPLATE_INVALID: 'EMAIL_TEMPLATE_INVALID',
+  // SMS templates and messaging (docs/messaging-api.md)
+  SMS_TEMPLATE_EXISTS: 'SMS_TEMPLATE_EXISTS',
+  SMS_TEMPLATE_INVALID: 'SMS_TEMPLATE_INVALID',
+  CHANNEL_UNAVAILABLE: 'CHANNEL_UNAVAILABLE',
+  // Exam templates (ADR 0020)
+  EXAM_TEMPLATE_LOCKED: 'EXAM_TEMPLATE_LOCKED',
+  EXAM_TEMPLATE_NOT_PUBLISHABLE: 'EXAM_TEMPLATE_NOT_PUBLISHABLE',
+  // Fee configuration and coupons (docs/fee-configuration-api.md)
+  FEE_PERIOD_OVERLAP: 'FEE_PERIOD_OVERLAP',
+  COUPON_CODE_EXISTS: 'COUPON_CODE_EXISTS',
+  COUPON_USAGE_LIMIT_BELOW_USED: 'COUPON_USAGE_LIMIT_BELOW_USED',
+  // Student payments and competition enrolment (docs/payments-api.md)
+  FEE_NOT_CONFIGURED: 'FEE_NOT_CONFIGURED',
+  COUPON_NOT_FOUND: 'COUPON_NOT_FOUND',
+  COUPON_EXPIRED: 'COUPON_EXPIRED',
+  COUPON_NOT_ELIGIBLE: 'COUPON_NOT_ELIGIBLE',
+  COUPON_USAGE_LIMIT_REACHED: 'COUPON_USAGE_LIMIT_REACHED',
+  PAYMENT_ALREADY_COMPLETED: 'PAYMENT_ALREADY_COMPLETED',
+  PAYMENT_SIGNATURE_INVALID: 'PAYMENT_SIGNATURE_INVALID',
+  RECEIPT_NOT_READY: 'RECEIPT_NOT_READY',
+  ALREADY_REGISTERED: 'ALREADY_REGISTERED',
+  // Admin payment management and reconciliation (docs/admin-payments-api.md)
+  REFUND_EXCEEDS_BALANCE: 'REFUND_EXCEEDS_BALANCE',
+  PAYMENT_NOT_REFUNDABLE: 'PAYMENT_NOT_REFUNDABLE',
+  RECONCILIATION_IN_PROGRESS: 'RECONCILIATION_IN_PROGRESS',
+  // Exam scheduling (ADR 0021)
+  SLOT_FULL: 'SLOT_FULL',
+  ALREADY_ASSIGNED: 'ALREADY_ASSIGNED',
+  SLOT_UNAVAILABLE: 'SLOT_UNAVAILABLE',
+  REGISTRATION_CLOSED: 'REGISTRATION_CLOSED',
+  EVENT_CANCELLED: 'EVENT_CANCELLED',
+  EVENT_NOT_OPEN: 'EVENT_NOT_OPEN',
+  EVENT_LOCKED: 'EVENT_LOCKED',
+  ALLOCATION_MODE_MISMATCH: 'ALLOCATION_MODE_MISMATCH',
+  ASSIGNMENT_REJECTED: 'ASSIGNMENT_REJECTED',
+  NOT_ELIGIBLE: 'NOT_ELIGIBLE',
+  // Exam start eligibility (docs/exam-eligibility-api.md)
+  EXAM_NOT_ELIGIBLE: 'EXAM_NOT_ELIGIBLE',
+  EVENT_NOT_SCHEDULABLE: 'EVENT_NOT_SCHEDULABLE',
+  SLOT_HAS_ASSIGNMENTS: 'SLOT_HAS_ASSIGNMENTS',
+  SLOT_CAPACITY_BELOW_ASSIGNED: 'SLOT_CAPACITY_BELOW_ASSIGNED',
+  RESCHEDULE_CONFLICTS_WITH_SLOTS: 'RESCHEDULE_CONFLICTS_WITH_SLOTS',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -110,6 +158,45 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   BULK_UPLOAD_STATE: 409,
   EXPORT_NOT_READY: 409,
   EXPORT_EXPIRED: 410,
+  DAILY_PRACTICE_LIMIT_REACHED: 429,
+  INSUFFICIENT_QUESTIONS: 422,
+  EMAIL_TEMPLATE_EXISTS: 409,
+  EMAIL_TEMPLATE_INVALID: 422,
+  SMS_TEMPLATE_EXISTS: 409,
+  SMS_TEMPLATE_INVALID: 422,
+  CHANNEL_UNAVAILABLE: 409,
+  EXAM_TEMPLATE_LOCKED: 409,
+  EXAM_TEMPLATE_NOT_PUBLISHABLE: 422,
+  FEE_PERIOD_OVERLAP: 409,
+  COUPON_CODE_EXISTS: 409,
+  COUPON_USAGE_LIMIT_BELOW_USED: 422,
+  FEE_NOT_CONFIGURED: 404,
+  COUPON_NOT_FOUND: 404,
+  COUPON_EXPIRED: 422,
+  COUPON_NOT_ELIGIBLE: 422,
+  COUPON_USAGE_LIMIT_REACHED: 409,
+  PAYMENT_ALREADY_COMPLETED: 409,
+  PAYMENT_SIGNATURE_INVALID: 400,
+  RECEIPT_NOT_READY: 409,
+  ALREADY_REGISTERED: 409,
+  REFUND_EXCEEDS_BALANCE: 409,
+  PAYMENT_NOT_REFUNDABLE: 409,
+  RECONCILIATION_IN_PROGRESS: 409,
+  SLOT_FULL: 409,
+  ALREADY_ASSIGNED: 409,
+  SLOT_UNAVAILABLE: 409,
+  REGISTRATION_CLOSED: 409,
+  EVENT_CANCELLED: 409,
+  EVENT_NOT_OPEN: 409,
+  EVENT_LOCKED: 409,
+  ALLOCATION_MODE_MISMATCH: 409,
+  ASSIGNMENT_REJECTED: 422,
+  NOT_ELIGIBLE: 403,
+  EXAM_NOT_ELIGIBLE: 403,
+  EVENT_NOT_SCHEDULABLE: 422,
+  SLOT_HAS_ASSIGNMENTS: 409,
+  SLOT_CAPACITY_BELOW_ASSIGNED: 409,
+  RESCHEDULE_CONFLICTS_WITH_SLOTS: 409,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -169,6 +256,54 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   BULK_UPLOAD_STATE: 'This upload cannot do that in its current state.',
   EXPORT_NOT_READY: 'This report is not ready to download.',
   EXPORT_EXPIRED: 'This report has expired and its file was deleted. Generate it again.',
+  DAILY_PRACTICE_LIMIT_REACHED: 'You have reached your daily practice test limit.',
+  INSUFFICIENT_QUESTIONS: 'There are not enough questions available for this practice test yet.',
+  EMAIL_TEMPLATE_EXISTS:
+    'A template for this event type and language already exists. Edit it instead.',
+  EMAIL_TEMPLATE_INVALID:
+    'This template cannot be activated until its placeholder problems are fixed.',
+  SMS_TEMPLATE_EXISTS:
+    'An SMS template for this event type and language already exists. Edit it instead.',
+  SMS_TEMPLATE_INVALID:
+    'This SMS template cannot be activated until its validation problems are fixed.',
+  CHANNEL_UNAVAILABLE: 'This notification channel is not available on this platform.',
+  EXAM_TEMPLATE_LOCKED:
+    'This template version is published and can no longer be changed. Create a new version to change it.',
+  EXAM_TEMPLATE_NOT_PUBLISHABLE:
+    'This template cannot be published until its validation problems are fixed.',
+  FEE_PERIOD_OVERLAP:
+    'An active fee for this category and exam cycle already covers some of these dates.',
+  COUPON_CODE_EXISTS: 'Another coupon already uses this code.',
+  COUPON_USAGE_LIMIT_BELOW_USED:
+    'The usage limit cannot be lower than the number of times the coupon has been used.',
+  FEE_NOT_CONFIGURED: 'No registration fee is configured for you yet. Please contact support.',
+  COUPON_NOT_FOUND: 'This coupon code is not valid.',
+  COUPON_EXPIRED: 'This coupon code has expired or is not active yet.',
+  COUPON_NOT_ELIGIBLE: 'This coupon code cannot be used for your registration.',
+  COUPON_USAGE_LIMIT_REACHED: 'This coupon code has reached its usage limit.',
+  PAYMENT_ALREADY_COMPLETED: 'The registration fee has already been paid.',
+  PAYMENT_SIGNATURE_INVALID: 'The payment confirmation could not be verified.',
+  RECEIPT_NOT_READY: 'The receipt is not available yet.',
+  ALREADY_REGISTERED: 'You are already registered for this exam.',
+  REFUND_EXCEEDS_BALANCE: 'The refund amount is more than the refundable balance of this payment.',
+  PAYMENT_NOT_REFUNDABLE: 'This payment cannot be refunded in its current state.',
+  RECONCILIATION_IN_PROGRESS: 'A reconciliation is already running for your organization.',
+  SLOT_FULL: 'This slot is full.',
+  ALREADY_ASSIGNED: 'This student is already assigned to this slot.',
+  SLOT_UNAVAILABLE: 'This slot is not available.',
+  REGISTRATION_CLOSED: 'Registration for this exam has closed.',
+  EVENT_CANCELLED: 'This exam event has been cancelled.',
+  EVENT_NOT_OPEN: 'Registration for this exam event is not open.',
+  EVENT_LOCKED: 'This exam event can no longer be changed this way.',
+  ALLOCATION_MODE_MISMATCH: 'This exam event does not allow slots to be allocated this way.',
+  ASSIGNMENT_REJECTED: 'Some students cannot be assigned. Nothing was saved.',
+  NOT_ELIGIBLE: 'You are not eligible for this exam event.',
+  EXAM_NOT_ELIGIBLE: 'Student is not eligible to start this exam.',
+  EVENT_NOT_SCHEDULABLE: 'This exam event cannot be scheduled until its problems are fixed.',
+  SLOT_HAS_ASSIGNMENTS: 'Students are assigned to this slot. Move them first.',
+  SLOT_CAPACITY_BELOW_ASSIGNED:
+    'The capacity cannot be lower than the number of students already assigned.',
+  RESCHEDULE_CONFLICTS_WITH_SLOTS: 'The new schedule does not fit the existing slots.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

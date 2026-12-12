@@ -1,5 +1,6 @@
 import { normalizeApiError } from '@/services/api/api-error';
 import { type ConfigurationSetting, type SettingValue } from '@/types/configuration';
+import { formatDisplayDate, parseIsoDate } from '@/utils/date';
 
 /**
  * Draft values while an admin edits a section. Numbers are kept as typed text so a half-typed
@@ -35,6 +36,12 @@ export function parseDraft(
       }
       return { ok: true, value: number };
     }
+    case 'DATE': {
+      const text = String(draft).trim();
+      return text === '' || parseIsoDate(text)
+        ? { ok: true, value: text }
+        : { ok: false, error: 'Enter a valid date, or clear it.' };
+    }
     case 'ENUM':
       return setting.options?.some((option) => option.value === draft)
         ? { ok: true, value: String(draft) }
@@ -67,6 +74,9 @@ export function formatValue(
   if (setting.dataType === 'ENUM')
     return setting.options?.find((option) => option.value === value)?.label ?? String(value);
   if (setting.dataType === 'TEXT') return value === '' ? '(empty)' : String(value);
+  if (setting.dataType === 'DATE') {
+    return value === '' ? 'Not set' : formatDisplayDate(String(value)) || String(value);
+  }
   return `${String(value)}${setting.unit ? ` ${setting.unit}` : ''}`;
 }
 

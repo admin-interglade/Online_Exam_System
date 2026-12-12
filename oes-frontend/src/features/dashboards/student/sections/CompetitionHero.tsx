@@ -1,13 +1,12 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router';
-import { ArrowRight, Clock, Play, Receipt } from 'lucide-react';
+import { ArrowRight, Clock, CreditCard, Play, Receipt } from 'lucide-react';
 
-import { useSecondsLeft } from '@/hooks/use-seconds-left';
 import { type StudentDashboard } from '@/types/student-dashboard';
 import { cn } from '@/utils/class-names';
 
 import { SAMPLE_QUESTION } from '../content/dashboard-content';
 import {
+  competitionAction,
   formatCountdown,
   formatDateRange,
   formatDateTime,
@@ -16,6 +15,7 @@ import {
   REGISTRATION_LABELS,
 } from '../student-dashboard-model';
 import { STUDENT_DESTINATIONS } from '../student-destinations';
+import { type CompetitionPhase, useCompetitionPhase } from '../use-competition-phase';
 import { DashboardAction } from '../widgets/DashboardAction';
 
 import styles from '../StudentDashboard.module.css';
@@ -29,9 +29,10 @@ export interface CompetitionHeroProps {
   onWindowChange: () => void;
 }
 
-type Phase = 'NONE' | 'NOT_OPEN' | 'OPEN' | 'CLOSED';
-
-const PHASE_COPY: Record<Phase, { badge: string; title: string; emoji: string; body: string }> = {
+const PHASE_COPY: Record<
+  CompetitionPhase,
+  { badge: string; title: string; emoji: string; body: string }
+> = {
   NONE: {
     badge: 'Coming soon',
     title: 'The Competition Opens Soon',
@@ -61,7 +62,7 @@ const PHASE_COPY: Record<Phase, { badge: string; title: string; emoji: string; b
 /**
  * The competition banner (Figma hero): the upcoming exam window with its server-clock countdown,
  * the student's entry (registration and payment) status, rank and latest score, and the one
- * action that applies now: Enroll (Pay Now) while the fee is due, Start Exam while the backend
+ * action that applies now: Enroll when not enrolled, Pay Now when enrolled with the fee due, Start Exam while the backend
  * says the window is open and the student eligible. Nothing here is decided on the client.
  */
 export function CompetitionHero({
@@ -72,30 +73,17 @@ export function CompetitionHero({
 }: CompetitionHeroProps) {
   const { upcomingExam: exam, registration, payment, leaderboard, latestResult } = data;
 
-  const opensIn = useSecondsLeft(
-    exam?.windowStatus === 'NOT_OPEN' ? exam.startsInSeconds : null,
+  const { phase, opensIn, closesIn, windowClosedOnScreen, canStart } = useCompetitionPhase(
+    exam,
     receivedAt,
+    onWindowChange,
   );
-  const closesIn = useSecondsLeft(
-    exam?.windowStatus === 'OPEN' ? exam.endsInSeconds : null,
-    receivedAt,
-  );
-
-  useEffect(() => {
-    if (opensIn === 0 || closesIn === 0) onWindowChange();
-  }, [opensIn, closesIn, onWindowChange]);
-
-  const windowClosedOnScreen = exam?.windowStatus === 'OPEN' && closesIn === 0;
-  const phase: Phase = !exam ? 'NONE' : windowClosedOnScreen ? 'CLOSED' : exam.windowStatus;
   const copy = PHASE_COPY[phase];
-  const canStart = Boolean(exam?.canStart) && !windowClosedOnScreen;
-  // Enrolled = the backend already holds (or is confirming) a fee for this student.
-  const enrolled =
-    payment?.status === 'PAID' ||
-    payment?.status === 'SPONSORED' ||
-    payment?.status === 'PROCESSING';
-  const canEnroll =
-    exam !== null && (phase === 'NOT_OPEN' || phase === 'OPEN') && !canStart && !enrolled;
+  // Enroll, Pay Now or Start Exam, from the exam registration and fee status (M15).
+  const action = competitionAction(exam, payment, {
+    canStart,
+    windowActive: phase === 'NOT_OPEN' || phase === 'OPEN',
+  });
 
   const reg = registration ? REGISTRATION_LABELS[registration.status] : null;
   const pay = payment ? PAYMENT_LABELS[payment.status] : null;
@@ -155,7 +143,7 @@ export function CompetitionHero({
           </div>
         </dl>
 
-        {canEnroll ? (
+        {exam && action === 'ENROLL' && (
           <DashboardAction
             to={STUDENT_DESTINATIONS.enroll?.(exam.id) ?? null}
             variant="amber"
@@ -165,19 +153,28 @@ export function CompetitionHero({
           >
             Enroll for Examination
           </DashboardAction>
-        ) : (
-          canStart &&
-          exam && (
-            <DashboardAction
-              to={STUDENT_DESTINATIONS.examStart?.(exam.id) ?? null}
-              variant="amber"
-              icon={<Play aria-hidden="true" />}
-              unavailableNote="The exam screen opens here soon."
-              className={styles.heroAction}
-            >
-              Start Exam
-            </DashboardAction>
-          )
+        )}
+        {action === 'PAY_NOW' && (
+          <DashboardAction
+            to={STUDENT_DESTINATIONS.payment}
+            variant="amber"
+            icon={<CreditCard aria-hidden="true" />}
+            unavailableNote="Online payment opens here soon."
+            className={styles.heroAction}
+          >
+            Pay Now{payment?.amountDue ? ` · ${formatMoney(payment.amountDue)}` : ''}
+          </DashboardAction>
+        )}
+        {exam && action === 'START_EXAM' && (
+          <DashboardAction
+            to={STUDENT_DESTINATIONS.examStart?.(exam.id) ?? null}
+            variant="amber"
+            icon={<Play aria-hidden="true" />}
+            unavailableNote="The exam screen opens here soon."
+            className={styles.heroAction}
+          >
+            Start Exam
+          </DashboardAction>
         )}
 
         <div className={styles.heroNotes} role="status">
@@ -209,6 +206,10 @@ export function CompetitionHero({
               status.
             </p>
           )}
+          {exam?.registrationStatus === 'PENDING_PAYMENT' && (
+            <p>You are enrolled in this exam. Your place is confirmed once the fee is paid.</p>
+          )}
+          {exam?.registrationStatus === 'CONFIRMED' && <p>Your place in this exam is confirmed.</p>}
           {phase === 'CLOSED' && <p>The exam window has closed.</p>}
           {latestResult?.status === 'PROVISIONAL' && (
             <p>Your latest score is provisional and may change when results are published.</p>

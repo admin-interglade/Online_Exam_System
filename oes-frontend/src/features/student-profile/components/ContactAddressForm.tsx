@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Mail, Phone, Save, UserRound } from 'lucide-react';
+import { Mail, Save, UserRound } from 'lucide-react';
 
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
 import { Badge } from '@/components/common/Badge';
 import { Card } from '@/components/common/Card';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { Textarea } from '@/components/inputs/Textarea';
 import { TextInput } from '@/components/inputs/TextInput';
 import { useForm } from '@/hooks/use-form';
@@ -92,12 +93,9 @@ export function ContactAddressForm({ profile, onSave }: ContactAddressFormProps)
             readOnly={!onSave}
             {...form.getInputProps('email')}
           />
-          <TextInput
+          <PhoneInput
             label="Mobile number"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            prefix={<Phone aria-hidden="true" />}
+            autoComplete="tel-national"
             suffix={<VerifiedBadge verified={profile.contact.mobileVerified} />}
             maxLength={CONTACT_LIMITS.mobile}
             required

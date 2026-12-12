@@ -1,6 +1,7 @@
-import { Mail, Phone, UserRound } from 'lucide-react';
+import { Mail, UserRound } from 'lucide-react';
 
 import { Fieldset } from '@/components/forms/Fieldset';
+import { PhoneInput } from '@/components/inputs/PhoneInput';
 import { Textarea } from '@/components/inputs/Textarea';
 import { TextInput } from '@/components/inputs/TextInput';
 
@@ -35,14 +36,12 @@ export function ContactSection({ form }: Pick<RegistrationSectionProps, 'form'>)
           required
           {...form.getInputProps('email')}
         />
-        <TextInput
+        <PhoneInput
           label="Mobile number"
-          type="tel"
-          inputMode="tel"
-          placeholder="+91 98765 43210"
-          autoComplete="tel"
-          prefix={<Phone aria-hidden="true" />}
+          placeholder="98765 43210"
+          autoComplete="tel-national"
           maxLength={REGISTRATION_LIMITS.mobile}
+          helperText="Pick the country code, then enter the number."
           required
           {...form.getInputProps('mobile')}
         />

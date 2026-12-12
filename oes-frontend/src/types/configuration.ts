@@ -1,9 +1,16 @@
 /** Configuration service (oes-backend ADR 0011, `/api/v1/admin/settings`). */
 
 export type SettingCategory =
-  'PRACTICE' | 'AUTHENTICATION' | 'REATTEMPT' | 'PROCTORING' | 'NOTIFICATIONS' | 'MAINTENANCE';
+  | 'REGISTRATION'
+  | 'PRACTICE'
+  | 'AUTHENTICATION'
+  | 'REATTEMPT'
+  | 'PROCTORING'
+  | 'NOTIFICATIONS'
+  | 'MAINTENANCE';
 
-export type SettingDataType = 'NUMBER' | 'BOOLEAN' | 'ENUM' | 'TEXT';
+/** DATE values are ISO "YYYY-MM-DD" strings; an empty string means "not set". */
+export type SettingDataType = 'NUMBER' | 'BOOLEAN' | 'ENUM' | 'TEXT' | 'DATE';
 export type SettingValue = number | boolean | string;
 
 export interface ConfigurationSetting {

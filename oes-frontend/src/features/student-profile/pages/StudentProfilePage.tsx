@@ -9,6 +9,7 @@ import {
 } from '@/hooks/use-student-profile';
 
 import { ChangePasswordForm } from '../components/ChangePasswordForm';
+import { ChangeRequestsSection } from '../components/ChangeRequestsSection';
 import { ContactAddressForm } from '../components/ContactAddressForm';
 import { PersonalInfoSection } from '../components/PersonalInfoSection';
 import { ProfilePhotoSection } from '../components/ProfilePhotoSection';
@@ -16,8 +17,8 @@ import { ProfilePhotoSection } from '../components/ProfilePhotoSection';
 import styles from '../StudentProfile.module.css';
 
 /**
- * Student profile (R8, R9, R5). Locked registration details are read-only; contact details,
- * address, photo and password can be changed. Everything shown comes from the backend.
+ * Student profile (R8, R9, R5). Locked registration details are read-only (a correction can be
+ * requested from an administrator); contact details, address, photo and password can be changed. Everything shown comes from the backend.
  */
 export function StudentProfilePage() {
   const can = useAccess();
@@ -68,6 +69,7 @@ export function StudentProfilePage() {
       <div className={styles.layout}>
         <ProfilePhotoSection profile={data} onSave={save} />
         <PersonalInfoSection personal={data.personal} />
+        <ChangeRequestsSection />
         <ContactAddressForm profile={data} onSave={save} />
         <ChangePasswordForm policy={data.policy.password} onChange={changePassword.mutateAsync} />
       </div>

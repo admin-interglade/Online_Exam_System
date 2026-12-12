@@ -45,7 +45,7 @@ Body (strict): `name`, `dateOfBirth` (`YYYY-MM-DD`), `grade` (1–12), `gender`
 optional `guardianEmail`, `guardianMobile`, and `requestId` (UUID, generated once per form).
 
 - Field rules are the self-registration rules (`studentFieldsSchema`, shared with bulk uploads):
-  age 4–25 on the program's date (Asia/Kolkata), mobile normalised to digits with an optional `+`,
+  age 4–18 on the program's date (Asia/Kolkata), mobile normalised to digits with an optional `+`,
   email lower-cased.
 - The school is the session's. The category is assigned automatically from age and grade; when no
   category or several match, the student is saved with category `PENDING_REVIEW` and a reason.

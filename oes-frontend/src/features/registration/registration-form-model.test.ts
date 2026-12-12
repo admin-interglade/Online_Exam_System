@@ -7,17 +7,22 @@ import {
   parseRegistrationResult,
 } from '@/services/registration/registration-parsers';
 import { type RegistrationOptions } from '@/types/registration';
+import { todayIso } from '@/utils/date';
 import { runValidators } from '@/utils/validators';
 
 import {
   ageOn,
   buildRegistrationValidation,
+  dateOfBirthBounds,
+  dateTextIssueMessage,
   EMPTY_REGISTRATION_FORM,
+  getDateTextIssue,
   normalizeMobile,
   OTHER_SCHOOL,
   REGISTRATION_MESSAGES,
   registrationErrorMessage,
   type RegistrationFormValues,
+  sanitizeMobileInput,
   serverFieldErrors,
   toRegisterRequest,
   toSchoolOptions,
@@ -27,7 +32,8 @@ const OPTIONS: RegistrationOptions = {
   schools: [{ id: 'school-1', name: 'Demo Public School', city: 'Pune' }],
   grades: [{ value: 6, label: 'Grade 6' }],
   genders: [{ value: 'FEMALE', label: 'Female' }],
-  ageRange: { min: 4, max: 25 },
+  ageRange: { min: 4, max: 18 },
+  ageAsOf: todayIso(),
   passwordPolicy: { minLength: 12, maxLength: 128 },
 };
 
@@ -87,6 +93,60 @@ describe('registration form model', () => {
     expect(ageOn('2014-05-20', '2026-05-20')).toBe(12);
   });
 
+  it('limits the date of birth to the published age range', () => {
+    const rules = { ageRange: { min: 4, max: 18 }, ageAsOf: '2026-05-20' };
+    const { min, max } = dateOfBirthBounds(rules, '2026-05-20');
+    expect({ min, max }).toEqual({ min: '2007-05-21', max: '2022-05-20' });
+    expect(ageOn(min, '2026-05-20')).toBe(18);
+    expect(ageOn(max, '2026-05-20')).toBe(4);
+    // Leap day: the bounds stay real dates and still give in-range ages.
+    const leap = { ageRange: { min: 4, max: 18 }, ageAsOf: '2028-02-29' };
+    expect(dateOfBirthBounds(leap, '2028-02-29')).toEqual({
+      min: '2009-03-01',
+      max: '2024-02-29',
+    });
+    expect(
+      dateOfBirthBounds({ ...leap, ageRange: { min: 5, max: 18 } }, '2028-02-29').max,
+    ).toBe('2023-02-28');
+  });
+
+  it('counts ages on the age cut-off date, but never allows a future date of birth', () => {
+    // Cut-off one year after today: everyone is a year older on it.
+    const rules = { ageRange: { min: 8, max: 16 }, ageAsOf: '2027-06-01' };
+    expect(dateOfBirthBounds(rules, '2026-06-01')).toEqual({
+      min: '2010-06-02',
+      max: '2019-06-01',
+    });
+    // Cut-off before today: the youngest bound is capped at today.
+    const past = { ageRange: { min: 0, max: 16 }, ageAsOf: '2026-06-01' };
+    expect(dateOfBirthBounds(past, '2026-12-11').max).toBe('2026-06-01');
+    // Validation uses the same date: born 2014 is far too old on a 2099 cut-off.
+    const late = buildRegistrationValidation({ ...OPTIONS, ageAsOf: '2099-01-01' });
+    const values = { ...VALUES, dateOfBirth: '2014-05-20' };
+    expect(runValidators(late.dateOfBirth ?? [], values.dateOfBirth, values)).toBe(
+      REGISTRATION_MESSAGES.ageOutOfRange(4, 18),
+    );
+  });
+
+  it('explains typed dates the picker rejects', () => {
+    const rules = { ageRange: { min: 4, max: 18 }, ageAsOf: todayIso() };
+    expect(getDateTextIssue('', rules)).toBeNull();
+    expect(getDateTextIssue('99/99/9999', rules)).toBe('invalid');
+    expect(getDateTextIssue('01/01/2999', rules)).toBe('future');
+    expect(getDateTextIssue('01/01/1950', rules)).toBe('age');
+    expect(dateTextIssueMessage('age', rules.ageRange)).toBe(
+      REGISTRATION_MESSAGES.ageOutOfRange(4, 18),
+    );
+  });
+
+  it('drops characters a mobile number cannot contain as they are typed', () => {
+    expect(sanitizeMobileInput('+91 98765-43210')).toBe('+91 98765-43210');
+    expect(sanitizeMobileInput('98a76b5')).toBe('98765');
+    expect(sanitizeMobileInput('Phone: +91 (987) 654.3210')).toBe(' +91 (987) 654.3210');
+    expect(sanitizeMobileInput('91+98765')).toBe('9198765');
+    expect(sanitizeMobileInput('++9198765')).toBe('+9198765');
+  });
+
   it('builds a trimmed request with a normalized mobile and an untouched password', () => {
     const request = toRegisterRequest(VALUES, OPTIONS);
     expect(request).toMatchObject({
@@ -127,7 +187,7 @@ describe('registration form model', () => {
       validate('schoolNameOther', { ...VALUES, schoolChoice: OTHER_SCHOOL, schoolNameOther: ' ' }),
     ).toBe(REGISTRATION_MESSAGES.schoolNameRequired);
     expect(validate('dateOfBirth', { ...VALUES, dateOfBirth: '1990-01-01' })).toBe(
-      REGISTRATION_MESSAGES.ageOutOfRange(4, 25),
+      REGISTRATION_MESSAGES.ageOutOfRange(4, 18),
     );
     expect(validate('mobile', { ...VALUES, mobile: '12345' })).toBe(
       REGISTRATION_MESSAGES.mobileInvalid,
@@ -166,7 +226,7 @@ describe('registration parsers', () => {
           { value: 'FEMALE', label: 'Female' },
           { value: 'X', label: 'X' },
         ],
-        ageRange: { min: 4, max: 25 },
+        ageRange: { min: 4, max: 18 },
         passwordPolicy: { minLength: 12, maxLength: 128 },
       },
     });

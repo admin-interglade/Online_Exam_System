@@ -32,7 +32,10 @@ export const ROUTES = {
   DASHBOARD: '/app/dashboard',
   /** Account security for every signed-in role: change password, session details (R5). */
   ACCOUNT_SECURITY: '/app/account/security',
-  UNAUTHORIZED: '/unauthorized',
+  /** 403, shown inside the signed-in shell (only signed-in users can lack a permission). */
+  UNAUTHORIZED: '/app/unauthorized',
+  /** Old public 403 path; redirects to UNAUTHORIZED so existing links keep working. */
+  LEGACY_UNAUTHORIZED: '/unauthorized',
   NOT_FOUND: '*',
 } as const;
 

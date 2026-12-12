@@ -15,22 +15,22 @@ Rules marked **to confirm** are provisional and need product sign-off.
 
 ## Access
 
-| Endpoints                                         | Requirement                                                                                  |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| Endpoints                                         | Requirement                                                                                           |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | `/api/v1/organization-admin/school-performance/*` | role `ORGANIZATION_ADMIN` **and** `organization-admin-dashboard:view`, `results:read`, `reports:read` |
-| `/api/v1/school-admin/shared-performance-reports` | role `SCHOOL_ADMIN` **and** `reports:read`; the school comes from the session                |
+| `/api/v1/school-admin/shared-performance-reports` | role `SCHOOL_ADMIN` **and** `reports:read`; the school comes from the session                         |
 
 No new permission is introduced. A denied request is audited by `requireAccess`. The
 Organization Admin read endpoints are not audited, because they return aggregates only.
 
 ## Shared filters
 
-| Parameter     | Meaning                                                                                       |
-| ------------- | --------------------------------------------------------------------------------------------- |
+| Parameter     | Meaning                                                                                                                                                          |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `from`, `to`  | Days (`YYYY-MM-DD`) in `PUBLIC_SITE_TIME_ZONE`. Give both or neither. The default is the last 365 days and the maximum range is 366 days (the dashboards' rule). |
-| `categoryId`  | The exam's category.                                                                          |
-| `examLevelId` | The exam's level.                                                                             |
-| `examId`      | One exam. It must match `examLevelId` and `categoryId` when they are given; otherwise **400 `examId`**. |
+| `categoryId`  | The exam's category.                                                                                                                                             |
+| `examLevelId` | The exam's level.                                                                                                                                                |
+| `examId`      | One exam. It must match `examLevelId` and `categoryId` when they are given; otherwise **400 `examId`**.                                                          |
 
 An exam is in scope when it **started** within the period and has started by now.
 
@@ -40,12 +40,12 @@ rejected.
 
 ## Metrics (to confirm)
 
-| Metric          | Definition                                                                                                         | Sample (minimum 5)       |
-| --------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------ |
-| `AVERAGE_SCORE` | Mean of each student's **best PUBLISHED percentage per exam**. Provisional and withheld results never count; a disqualified result that was published does. | student × exam results   |
-| `PASS_RATE`     | Student × exam pairs whose best published result is PASS ÷ pairs with a published result (1 dp).                    | results                  |
-| `QUALIFIERS`    | Unique students with a published PASS at a level that has a **higher active level** (L1 → L2, L2 → L3), counted once per level, summed over levels. A pass at the top level qualifies for nothing. | results                  |
-| `PARTICIPATION` | Registrations with at least one attempt ÷ CONFIRMED registrations (1 dp). Absent = registered − appeared.          | CONFIRMED registrations  |
+| Metric          | Definition                                                                                                                                                                                         | Sample (minimum 5)      |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+| `AVERAGE_SCORE` | Mean of each student's **best PUBLISHED percentage per exam**. Provisional and withheld results never count; a disqualified result that was published does.                                        | student × exam results  |
+| `PASS_RATE`     | Student × exam pairs whose best published result is PASS ÷ pairs with a published result (1 dp).                                                                                                   | results                 |
+| `QUALIFIERS`    | Unique students with a published PASS at a level that has a **higher active level** (L1 → L2, L2 → L3), counted once per level, summed over levels. A pass at the top level qualifies for nothing. | results                 |
+| `PARTICIPATION` | Registrations with at least one attempt ÷ CONFIRMED registrations (1 dp). Absent = registered − appeared.                                                                                          | CONFIRMED registrations |
 
 These match the Organization Admin dashboard's top schools ranking and the School Admin
 dashboard, so every screen shows the same figure. Several attempts by one student at the same
@@ -72,16 +72,16 @@ results but no qualifiers shows **0** qualifiers, while a school with no results
 
 Base path: `/api/v1/organization-admin/school-performance`
 
-| Method & path                         | Description |
-| ------------------------------------- | ----------- |
-| `GET /options`                        | Schools (including inactive), categories, levels, the 200 most recent exams, metrics with labels, definitions and minimum samples, `compare: {min: 2, max: 10}`, `defaultPeriod`, `maxRangeDays`, and `filters.examCycle`. |
-| `GET /rankings`                       | `metric` (default `AVERAGE_SCORE`), shared filters, `page`, `pageSize`, and an optional `schoolId` that shows only that school's line (its rank is still among all schools). Returns `items[]` with `rank`, `status`, `school`, `value`, `sampleSize`, `minimumSample` and `figures`, plus `rankedSchools`, `participatingSchools` and `page`. |
-| `GET /section-performance`            | **Heatmap.** `examId` (**required**), `categoryId`, and `schoolIds` (1–100, comma-separated or repeated). Returns the exam, `sections[]` (names, from that exam's published results), `scale {0,100,PERCENT}`, an `organization` line and one line per school. By default every school with published results for the exam is listed, inactive schools included and flagged. |
-| `GET /comparison`                     | `schoolIds` (**2–10**, unique, all in the organization; otherwise 400 `schoolIds`) and the shared filters. Returns per school its `figures`, `ranks` for each metric (`rank`, `status`, `value`, `rankedSchools`), `qualifiersByLevel`, and `sections` only when `examId` is given. Otherwise `sectionsUnavailableReason: SELECT_ONE_EXAM`. |
-| `GET /schools/:schoolId`              | **Detail.** Figures, ranks, qualifiers per level (with the next level and its rate), organization figures over the active schools (rates from summed counts, and the mean of every best result rather than a mean of school means), each exam in scope, and the school's sections against the organization's for one `examId`. Returns **404** for a school outside the organization. |
-| `GET /schools/:schoolId/share-recipients` | The school's active School Admins with an email: `{id, name, email}`. |
-| `GET /exports`, `POST /exports`, `GET /exports/:id`, `GET /exports/:id/download` | See [Exports](#exports). |
-| `GET /shares`, `POST /shares`, `GET /shares/:id` | See [Sharing](#sharing). |
+| Method & path                                                                    | Description                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /options`                                                                   | Schools (including inactive), categories, levels, the 200 most recent exams, metrics with labels, definitions and minimum samples, `compare: {min: 2, max: 10}`, `defaultPeriod`, `maxRangeDays`, and `filters.examCycle`.                                                                                                                                                            |
+| `GET /rankings`                                                                  | `metric` (default `AVERAGE_SCORE`), shared filters, `page`, `pageSize`, and an optional `schoolId` that shows only that school's line (its rank is still among all schools). Returns `items[]` with `rank`, `status`, `school`, `value`, `sampleSize`, `minimumSample` and `figures`, plus `rankedSchools`, `participatingSchools` and `page`.                                        |
+| `GET /section-performance`                                                       | **Heatmap.** `examId` (**required**), `categoryId`, and `schoolIds` (1–100, comma-separated or repeated). Returns the exam, `sections[]` (names, from that exam's published results), `scale {0,100,PERCENT}`, an `organization` line and one line per school. By default every school with published results for the exam is listed, inactive schools included and flagged.          |
+| `GET /comparison`                                                                | `schoolIds` (**2–10**, unique, all in the organization; otherwise 400 `schoolIds`) and the shared filters. Returns per school its `figures`, `ranks` for each metric (`rank`, `status`, `value`, `rankedSchools`), `qualifiersByLevel`, and `sections` only when `examId` is given. Otherwise `sectionsUnavailableReason: SELECT_ONE_EXAM`.                                           |
+| `GET /schools/:schoolId`                                                         | **Detail.** Figures, ranks, qualifiers per level (with the next level and its rate), organization figures over the active schools (rates from summed counts, and the mean of every best result rather than a mean of school means), each exam in scope, and the school's sections against the organization's for one `examId`. Returns **404** for a school outside the organization. |
+| `GET /schools/:schoolId/share-recipients`                                        | The school's active School Admins with an email: `{id, name, email}`.                                                                                                                                                                                                                                                                                                                 |
+| `GET /exports`, `POST /exports`, `GET /exports/:id`, `GET /exports/:id/download` | See [Exports](#exports).                                                                                                                                                                                                                                                                                                                                                              |
+| `GET /shares`, `POST /shares`, `GET /shares/:id`                                 | See [Sharing](#sharing).                                                                                                                                                                                                                                                                                                                                                              |
 
 ### Section heatmap rules
 
@@ -133,7 +133,12 @@ is reused):
 `POST /shares` (201, or 200 when replayed):
 
 ```json
-{ "schoolId": "…", "requestId": "<uuid generated once per share dialog>", "filters": { "examId": "…" }, "message": "optional, ≤ 500" }
+{
+  "schoolId": "…",
+  "requestId": "<uuid generated once per share dialog>",
+  "filters": { "examId": "…" },
+  "message": "optional, ≤ 500"
+}
 ```
 
 1. The school must be in the organization (otherwise **404**) and active (otherwise **409**). It
@@ -159,9 +164,9 @@ delivery status and `viewedAt`. `/shares/:id` also includes the frozen `report`.
 
 Base path: `/api/v1/school-admin/shared-performance-reports`
 
-| Method & path | Description |
-| ------------- | ----------- |
-| `GET /`       | Reports shared with the caller's school, newest first (`page`, `pageSize`). |
+| Method & path | Description                                                                                                                                                                     |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /`       | Reports shared with the caller's school, newest first (`page`, `pageSize`).                                                                                                     |
 | `GET /:id`    | One report (the frozen snapshot). Returns **404** for a share made for another school. It records the caller's `viewedAt` and audits `school-performance.shared-report.viewed`. |
 
 A School Admin without a school in the session gets **403** `no-school-scope`.

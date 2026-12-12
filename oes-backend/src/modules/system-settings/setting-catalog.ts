@@ -1,5 +1,11 @@
 import type { AppConfig } from '../../config/index.js';
 
+import {
+  DEFAULT_PRACTICE_ANALYTICS_MIN_QUESTIONS,
+  DEFAULT_PRACTICE_DAILY_LIMIT,
+  DEFAULT_PRACTICE_VISITOR_DAILY_LIMIT,
+} from './known-settings.js';
+
 /**
  * The configuration catalog (ADR 0011): every setting the System Settings screen manages, with
  * its type, default, bounds, unit and rules. Values are stored per organization in
@@ -8,6 +14,7 @@ import type { AppConfig } from '../../config/index.js';
  */
 
 export const SETTING_CATEGORIES = [
+  'REGISTRATION',
   'PRACTICE',
   'AUTHENTICATION',
   'REATTEMPT',
@@ -17,7 +24,8 @@ export const SETTING_CATEGORIES = [
 ] as const;
 export type SettingCategory = (typeof SETTING_CATEGORIES)[number];
 
-export const SETTING_DATA_TYPES = ['NUMBER', 'BOOLEAN', 'ENUM', 'TEXT'] as const;
+/** DATE values are ISO calendar dates ("YYYY-MM-DD"); an empty string means "not set". */
+export const SETTING_DATA_TYPES = ['NUMBER', 'BOOLEAN', 'ENUM', 'TEXT', 'DATE'] as const;
 export type SettingDataType = (typeof SETTING_DATA_TYPES)[number];
 
 export type SettingValue = number | boolean | string;
@@ -53,7 +61,10 @@ const NOT_BUILT = (feature: string) => `Saved now; it takes effect when ${featur
 
 /** Setting keys read by other modules. */
 export const SETTING_KEYS = {
+  ageCutoffDate: 'registration.age-cutoff-date',
   dailyPracticeLimit: 'practice.daily-limit',
+  visitorPracticeLimit: 'practice.visitor-daily-limit',
+  analyticsMinQuestions: 'practice.analytics-min-questions',
   otpValiditySeconds: 'auth.otp-validity-seconds',
   lockoutMaxAttempts: 'auth.lockout.max-attempts',
   lockoutDurationMinutes: 'auth.lockout.duration-minutes',
@@ -109,20 +120,67 @@ export function settingCatalog(config: Pick<AppConfig, 'auth'>): readonly Settin
   const { otp, login } = config.auth;
   return [
     {
+      key: SETTING_KEYS.ageCutoffDate,
+      category: 'REGISTRATION',
+      label: 'Age cut-off date',
+      description:
+        'Student ages are counted on this date for registration, category assignment and the eligibility checker. Leave it empty to count ages on the day of registration.',
+      dataType: 'DATE',
+      defaultValue: '',
+      sensitive: true,
+      restricted: false,
+      editable: true,
+      inEffect: true,
+      effectNote:
+        'Applies to new registrations and to category re-evaluation when an admin changes a grade or date of birth. Existing categories are not recalculated when this date changes.',
+    },
+    {
       key: SETTING_KEYS.dailyPracticeLimit,
       category: 'PRACTICE',
       label: 'Daily practice limit',
-      description: 'How many practice attempts a student may start per day.',
+      description:
+        'How many practice tests a student may start per day (a category can override it on its exam configuration).',
       dataType: 'NUMBER',
-      defaultValue: 5,
+      defaultValue: DEFAULT_PRACTICE_DAILY_LIMIT,
       min: 1,
       max: 50,
       unit: 'attempts per day',
       sensitive: true,
       restricted: false,
       editable: true,
-      inEffect: false,
-      effectNote: NOT_BUILT('practice tests'),
+      inEffect: true,
+    },
+    {
+      key: SETTING_KEYS.analyticsMinQuestions,
+      category: 'PRACTICE',
+      label: 'Minimum questions to rate a practice topic',
+      description:
+        "How many questions of one topic a student's practice history must include before the analytics call the topic strong or weak. Below it the topic shows as not enough data.",
+      dataType: 'NUMBER',
+      defaultValue: DEFAULT_PRACTICE_ANALYTICS_MIN_QUESTIONS,
+      min: 1,
+      max: 100,
+      unit: 'questions',
+      sensitive: false,
+      restricted: false,
+      editable: true,
+      inEffect: true,
+    },
+    {
+      key: SETTING_KEYS.visitorPracticeLimit,
+      category: 'PRACTICE',
+      label: 'Daily practice limit for visitors',
+      description:
+        'How many practice tests a visitor without an account may start per day from one network address. 0 means no limit (the default). A school or office sharing one address shares this allowance.',
+      dataType: 'NUMBER',
+      defaultValue: DEFAULT_PRACTICE_VISITOR_DAILY_LIMIT,
+      min: 0,
+      max: 200,
+      unit: 'attempts per day',
+      sensitive: true,
+      restricted: false,
+      editable: true,
+      inEffect: true,
     },
     {
       key: SETTING_KEYS.otpValiditySeconds,
@@ -350,6 +408,17 @@ export function sanitizeText(value: string): string {
     .trim();
 }
 
+/** True for a real ISO calendar date such as "2027-06-01" (not "2027-02-30"). */
+export function isCalendarDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return (
+    date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+  );
+}
+
 /** Checks one value against its definition; returns the normalized value or an issue. */
 export function checkValue(
   definition: SettingDefinition,
@@ -375,6 +444,10 @@ export function checkValue(
         definition.options?.some((option) => option.value === value)
         ? { ok: true, value }
         : { ok: false, issue: 'Choose one of the listed options.' };
+    case 'DATE':
+      return typeof value === 'string' && (value === '' || isCalendarDate(value))
+        ? { ok: true, value }
+        : { ok: false, issue: 'Enter a date in the format YYYY-MM-DD, or leave it empty.' };
     case 'TEXT': {
       if (typeof value !== 'string') return { ok: false, issue: 'Must be text.' };
       const clean = sanitizeText(value);

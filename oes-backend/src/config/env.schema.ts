@@ -232,6 +232,14 @@ export const envSchema = z
     CONTACT_RATE_LIMIT_MAX: int(5, 1, 10_000),
     CONTACT_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
 
+    // Payments (docs/payments-api.md). `mock` never moves money and is refused in staging and
+    // production. With `razorpay`, the key id is the public checkout key; the key secret signs
+    // API calls and checkout callbacks; the webhook secret signs webhook deliveries.
+    PAYMENTS_PROVIDER: z.enum(['mock', 'razorpay']).default('mock'),
+    RAZORPAY_KEY_ID: z.string().min(1).max(100).optional(),
+    RAZORPAY_KEY_SECRET: z.string().min(1).max(200).optional(),
+    RAZORPAY_WEBHOOK_SECRET: z.string().min(1).max(200).optional(),
+
     // Auth module: password recovery (R3, R4) and change (R5).
     // Recovery methods offered (comma-separated: email = reset link, mobile = SMS code).
     AUTH_PASSWORD_RESET_METHODS: z
@@ -281,6 +289,28 @@ export const envSchema = z
     BULK_UPLOAD_CONFIRM_WITHIN_HOURS: int(72, 1, 720),
     BULK_UPLOAD_RETENTION_DAYS: int(90, 1, 3_650),
 
+    // Email templates and notifications (docs/email-notifications-api.md). Test emails are
+    // limited per client IP. A queued email is tried EMAIL_NOTIFICATIONS_MAX_ATTEMPTS times, with
+    // a delay that doubles from EMAIL_NOTIFICATIONS_RETRY_BASE_SECONDS. EMAIL_WEBHOOK_SECRET signs
+    // the provider's delivery callbacks; the webhook answers 503 while it is unset.
+    EMAIL_TEST_RATE_LIMIT_MAX: int(10, 1, 1_000),
+    EMAIL_TEST_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000, 86_400_000),
+    EMAIL_NOTIFICATIONS_MAX_ATTEMPTS: int(5, 1, 20),
+    EMAIL_NOTIFICATIONS_RETRY_BASE_SECONDS: int(60, 1, 3_600),
+    EMAIL_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+
+    // SMS and WhatsApp notifications (docs/messaging-api.md). A queued message is tried
+    // MESSAGING_MAX_ATTEMPTS times with a delay that doubles from MESSAGING_RETRY_BASE_SECONDS.
+    // MESSAGING_WEBHOOK_SECRET signs delivery callbacks (503 while unset). SMS_DLT_REQUIRED
+    // makes a DLT template ID mandatory before an SMS template is activated (India).
+    // WHATSAPP_INTEGRATION_ENABLED says whether this deployment has a WhatsApp provider at all.
+    MESSAGING_MAX_ATTEMPTS: int(3, 1, 20),
+    MESSAGING_RETRY_BASE_SECONDS: int(30, 1, 3_600),
+    MESSAGING_MANUAL_RETRY_LIMIT: int(3, 0, 20),
+    MESSAGING_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+    SMS_DLT_REQUIRED: flag(true),
+    WHATSAPP_INTEGRATION_ENABLED: flag(false),
+
     // Background jobs (bulk student uploads, report exports). Each API instance polls the job
     // tables; set JOBS_ENABLED=false on instances that must only serve HTTP.
     JOBS_ENABLED: flag(true),
@@ -313,10 +343,23 @@ export const envSchema = z
       fail('CAPTCHA_SECRET_KEY', `is required when CAPTCHA_PROVIDER is ${env.CAPTCHA_PROVIDER}`);
     }
 
+    if (env.PAYMENTS_PROVIDER === 'razorpay') {
+      for (const name of [
+        'RAZORPAY_KEY_ID',
+        'RAZORPAY_KEY_SECRET',
+        'RAZORPAY_WEBHOOK_SECRET',
+      ] as const) {
+        if (!env[name]) fail(name, 'is required when PAYMENTS_PROVIDER is razorpay');
+      }
+    }
+
     if (!DEPLOYED_ENVIRONMENTS.has(env.APP_ENV)) return;
 
     if (env.CAPTCHA_PROVIDER === 'mock') {
       fail('CAPTCHA_PROVIDER', 'must be a real provider in staging and production');
+    }
+    if (env.PAYMENTS_PROVIDER === 'mock') {
+      fail('PAYMENTS_PROVIDER', 'must be a real payment gateway in staging and production');
     }
 
     if (env.DATABASE_SSL_MODE !== 'verify-full') {

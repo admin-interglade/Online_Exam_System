@@ -290,7 +290,7 @@ describe('Payment reconciliation dashboard', () => {
     await renderAt('/app/payments/reconciliation');
 
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/unauthorized');
+      expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
     expect(fetchRuns).not.toHaveBeenCalled();
     expect(screen.queryByRole('link', { name: 'Payment reconciliation' })).toBeNull();

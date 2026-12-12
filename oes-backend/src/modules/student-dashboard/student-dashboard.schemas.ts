@@ -33,6 +33,11 @@ export const studentDashboardSchema = z
         startsInSeconds: z.int().nullable(),
         endsInSeconds: z.int().nullable(),
         canStart: z.boolean(),
+        /**
+         * The student's own registration for this exam (`exam_registrations.status`), or null when
+         * they have not enrolled. Lets the dashboard offer Enroll, Pay Now or nothing (M15).
+         */
+        registrationStatus: z.enum(['PENDING_PAYMENT', 'CONFIRMED', 'CANCELLED']).nullable(),
       })
       .nullable(),
     practice: z.object({

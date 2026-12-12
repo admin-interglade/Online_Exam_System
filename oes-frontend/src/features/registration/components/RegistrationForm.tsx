@@ -53,16 +53,16 @@ export function RegistrationForm({
   const validate = useMemo(() => buildRegistrationValidation(options), [options]);
 
   const syncDateIssue = useCallback((text: string) => {
-    const issue = getDateTextIssue(text);
+    const issue = getDateTextIssue(text, options);
     dateIssueRef.current = issue;
     setDateIssue(issue);
-  }, []);
+  }, [options]);
 
   const form = useForm<RegistrationFormValues>({
     initialValues: EMPTY_REGISTRATION_FORM,
     validate,
     validateForm: () => {
-      const message = dateTextIssueMessage(dateIssueRef.current);
+      const message = dateTextIssueMessage(dateIssueRef.current, options.ageRange);
       return message ? { dateOfBirth: message } : {};
     },
     onSubmit: async (values) => {

@@ -15,6 +15,7 @@ const BANNER_MESSAGE = 'maintenance.banner-message';
 const BANNER_ENABLED = 'maintenance.banner-enabled';
 
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
+  REGISTRATION: 'The date student ages are counted on for registration and categories.',
   PRACTICE: 'Limits for practice tests.',
   AUTHENTICATION: 'Verification codes and account lockout after failed sign-ins.',
   REATTEMPT: 'Whether and when students may attempt an exam again.',

@@ -14,6 +14,8 @@ declare module 'express-serve-static-core' {
     deps: AppDependencies;
     /** Set by `requireAuth`/`requireAccess`. `null` on routes that don't authenticate. */
     principal: Principal | null;
+    /** The exact request bytes. Set only on webhook routes, for signature verification. */
+    rawBody?: Buffer;
   }
 }
 

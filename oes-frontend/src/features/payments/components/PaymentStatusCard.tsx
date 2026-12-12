@@ -52,6 +52,8 @@ export interface PaymentStatusCardProps {
   couponForm: ReactNode;
   onPay: () => void;
   onCheckStatus: () => void;
+  /** Confirms replacing an open order priced with another coupon (see the open-order notice). */
+  onReplaceOpenOrder?: () => void;
   /** The competition being paid for; null when the dashboard has none to show. */
   competition: CompetitionSummary | null;
 }
@@ -90,7 +92,8 @@ export function PaymentStatusCard(props: PaymentStatusCardProps) {
   const failure = props.failure;
   const retryBlocked = view === 'failed' && failure?.retryAllowed === false;
   const action = mayPay && (view === 'due' || (view === 'failed' && !retryBlocked)) ? view : null;
-  const showCheck = view === 'confirming' || notice?.kind === 'unconfirmed';
+  const showCheck =
+    view === 'confirming' || notice?.kind === 'unconfirmed' || notice?.kind === 'open-order';
   const noticeText = notice ? checkoutNoticeText(notice) : null;
   const total = coupon && action ? coupon.totalAmount : fee.totalAmount;
 
@@ -148,7 +151,17 @@ export function PaymentStatusCard(props: PaymentStatusCardProps) {
             </Alert>
           )}
           {noticeText && (
-            <Alert status={noticeText.status} title={noticeText.title}>
+            <Alert
+              status={noticeText.status}
+              title={noticeText.title}
+              action={
+                notice?.kind === 'open-order' && props.onReplaceOpenOrder ? (
+                  <Button variant="link" disabled={busy} onClick={props.onReplaceOpenOrder}>
+                    Start a new payment
+                  </Button>
+                ) : undefined
+              }
+            >
               {noticeText.body}
             </Alert>
           )}

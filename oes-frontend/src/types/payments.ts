@@ -36,6 +36,25 @@ export interface RegistrationFee {
   paymentId: string | null;
   /** The exam cycle the fee applies to, when the backend includes it (sent with coupons). */
   examCycleId: string | null;
+  /**
+   * The student's unfinished payment attempt, wherever it was started (another tab or device).
+   * Pay Now continues it with its idempotency key instead of creating a second order (M16).
+   * Null when there is none, or when the backend does not send it.
+   */
+  openOrder: OpenPaymentOrder | null;
+}
+
+/** An unfinished payment attempt the backend holds for the student. */
+export interface OpenPaymentOrder {
+  paymentId: string;
+  /** The key create-order was called with; reusing it returns the same order. */
+  idempotencyKey: string;
+  /** The coupon the order was priced with (normalized), or null. */
+  couponCode: string | null;
+  amount: number;
+  currency: string;
+  /** True once a gateway order exists, so a checkout may already have been opened. */
+  gatewayOrderCreated: boolean;
 }
 
 /** `POST /student/registration-fee/validate-coupon`: the backend's revised amounts. */

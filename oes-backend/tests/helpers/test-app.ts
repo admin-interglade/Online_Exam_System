@@ -61,6 +61,8 @@ export interface InjectResponse {
   readonly statusCode: number;
   readonly headers: http.IncomingHttpHeaders;
   readonly body: string;
+  /** The body as received, for binary responses (`body` is UTF-8 decoded). */
+  readonly rawBody: Buffer;
   readonly cookies: readonly ResponseCookie[];
   /** Parses the body; `T` is an unchecked assertion for test readability. */
   // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
@@ -130,11 +132,13 @@ function request(port: number, options: InjectOptions): Promise<InjectResponse> 
         res.on('data', (chunk: Buffer) => chunks.push(chunk));
         res.on('error', reject);
         res.on('end', () => {
-          const text = Buffer.concat(chunks).toString('utf8');
+          const raw = Buffer.concat(chunks);
+          const text = raw.toString('utf8');
           resolve({
             statusCode: res.statusCode ?? 0,
             headers: res.headers,
             body: text,
+            rawBody: raw,
             cookies: (res.headers['set-cookie'] ?? []).map(parseSetCookie),
             // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters
             json: <T>() => JSON.parse(text) as T,

@@ -1,7 +1,7 @@
 import type { BackgroundJob } from '../../common/jobs/polling-worker.js';
 import { uniqueViolationConstraint } from '../../database/errors.js';
 import { withTransaction } from '../../database/transaction.js';
-import { todayInTimeZone } from '../auth/index.js';
+import { readAgeCutoffDate, todayInTimeZone } from '../auth/index.js';
 import {
   checkStudentFields,
   type CreatedStudent,
@@ -100,10 +100,12 @@ export class BulkUploadProcessor implements BackgroundJob {
       actorId,
     };
 
+    // Read once per job: every row of one upload is aged on the same cut-off date.
+    const cutoff = await readAgeCutoffDate(this.deps.db, job.organization_id);
     for (;;) {
       const rows = await repository.pendingRows(job.id, this.options.batchSize);
       if (rows.length === 0) break;
-      for (const row of rows) await this.processRow(context, job.id, row);
+      for (const row of rows) await this.processRow(context, job.id, row, cutoff);
       await repository.refreshCounts(job.id);
     }
     await this.sendOutstandingActivations(context, job.id);
@@ -132,6 +134,7 @@ export class BulkUploadProcessor implements BackgroundJob {
     context: SchoolContext,
     uploadId: string,
     row: UploadRowRecord,
+    cutoff: string | null,
   ): Promise<void> {
     const repository = new BulkUploadsRepository(this.deps.db);
     const at = this.registrar.now();
@@ -145,7 +148,8 @@ export class BulkUploadProcessor implements BackgroundJob {
       return;
     }
     // Checked again: time has passed since the preview (ages, today's date).
-    const checked = checkStudentFields(toFieldInput(row.data), todayInTimeZone(at));
+    const today = todayInTimeZone(at);
+    const checked = checkStudentFields(toFieldInput(row.data), today, cutoff ?? today);
     if (!checked.ok) {
       await repository.markRow(uploadId, row.row_number, {
         status: 'FAILED',

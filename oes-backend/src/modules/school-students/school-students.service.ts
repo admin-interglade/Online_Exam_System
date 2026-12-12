@@ -19,6 +19,7 @@ import {
   GENDERS,
   GRADES,
   normalizeMobile,
+  resolveAgeAsOf,
   todayInTimeZone,
 } from '../auth/index.js';
 import { StudentCategoriesService } from '../student-categories/index.js';
@@ -162,6 +163,7 @@ export class SchoolStudentsService {
       grades: GRADES.map((grade) => ({ value: grade, label: `Grade ${String(grade)}` })),
       genders: GENDERS.map((gender) => ({ value: gender, label: GENDER_LABELS[gender] })),
       ageRange: { min: AGE_RANGE.min, max: AGE_RANGE.max },
+      ageAsOf: await this.ageAsOf(context.organizationId),
       categories,
       statuses: [...SCHOOL_STUDENT_STATUSES],
       consent: { requiredBelowAge: CONSENT_AGE_THRESHOLD, capturedAt: 'FIRST_LOGIN' as const },
@@ -175,7 +177,11 @@ export class SchoolStudentsService {
   /** The category registration would assign (display only; registration decides again). */
   async categoryPreview(principal: Principal, query: { dateOfBirth: string; grade: number }) {
     const context = await this.context(principal);
-    const dob = checkDateOfBirth(query.dateOfBirth, this.today());
+    const dob = checkDateOfBirth(
+      query.dateOfBirth,
+      this.today(),
+      await this.ageAsOf(context.organizationId),
+    );
     if (!dob.ok) {
       return {
         age: null,
@@ -219,7 +225,11 @@ export class SchoolStudentsService {
       if (existing) return this.replayed(context, existing);
     }
 
-    const dob = checkDateOfBirth(body.dateOfBirth, this.today());
+    const dob = checkDateOfBirth(
+      body.dateOfBirth,
+      this.today(),
+      await this.ageAsOf(context.organizationId),
+    );
     if (!dob.ok) {
       throw AppError.validation([
         { field: 'body.dateOfBirth', issue: DATE_OF_BIRTH_MESSAGES[dob.issue] },
@@ -647,6 +657,11 @@ export class SchoolStudentsService {
 
   private today(): string {
     return todayInTimeZone(this.now());
+  }
+
+  /** The date ages are counted on: the age cut-off date, or today when none is set. */
+  private ageAsOf(organizationId: string): Promise<string> {
+    return resolveAgeAsOf(this.deps.db, organizationId, this.today());
   }
 
   private now(): Date {

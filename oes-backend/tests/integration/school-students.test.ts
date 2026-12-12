@@ -213,8 +213,8 @@ describe.skipIf(!url)('School student registration and management (PostgreSQL)',
           .returning('id')
           .executeTakeFirstOrThrow()
       ).id;
-    ids.junior = await category('JUNIOR', 4, 13, 1);
-    ids.senior = await category('SENIOR', 14, 20, 2);
+    ids.junior = await category('JUNIOR', 5, 13, 1);
+    ids.senior = await category('SENIOR', 14, 18, 2);
 
     principals.set('adminA1', await createUser(ROLES.SCHOOL_ADMIN, orgA, id('a1')));
     principals.set('adminA2', await createUser(ROLES.SCHOOL_ADMIN, orgA, id('a2')));
@@ -333,14 +333,14 @@ describe.skipIf(!url)('School student registration and management (PostgreSQL)',
 
   it('marks consent as not required for adults and leaves unmatched categories for review', async () => {
     const adult = data<{ student: Detail }>(
-      await send('POST', 'adminA1', '/', studentBody({ dateOfBirth: bornYearsAgo(19), grade: 12 })),
+      await send('POST', 'adminA1', '/', studentBody({ dateOfBirth: bornYearsAgo(18), grade: 12 })),
       201,
     ).student;
     expect(adult.consent).toBe('NOT_REQUIRED');
     expect(adult.category.status).toBe('ASSIGNED');
 
     const unmatched = data<{ student: Detail }>(
-      await send('POST', 'adminA1', '/', studentBody({ dateOfBirth: bornYearsAgo(23), grade: 12 })),
+      await send('POST', 'adminA1', '/', studentBody({ dateOfBirth: bornYearsAgo(4), grade: 1 })),
       201,
     ).student;
     expect(unmatched.category).toMatchObject({
@@ -363,7 +363,7 @@ describe.skipIf(!url)('School student registration and management (PostgreSQL)',
       await get('adminA1', `/category-preview?dateOfBirth=${bornYearsAgo(40)}&grade=5`),
     );
     expect(tooOld.age).toBeNull();
-    expect(tooOld.ageIssue).toContain('25 years old or younger');
+    expect(tooOld.ageIssue).toContain('18 years old or younger');
   });
 
   it('replays a retried submission with the same request id instead of failing as a duplicate', async () => {
