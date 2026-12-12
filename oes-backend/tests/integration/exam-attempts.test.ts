@@ -879,6 +879,72 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
     expect(await attemptsOf(examId, id)).toHaveLength(1);
   });
 
+  it('stores the device fingerprint, ip and the concurrent-session policy on the attempt', async () => {
+    const fingerprint = 'ab'.repeat(32);
+    const startWith = (who: string, examId: string, headers: Record<string, string>) =>
+      app.inject({
+        method: 'POST',
+        url: `${BASE}/${examId}/start`,
+        headers: { origin: ALLOWED_ORIGIN, 'x-test-user': who, ...headers },
+        payload: { consentConfirmed: true },
+      });
+    const stored = (attemptId: string) =>
+      database.db
+        .selectFrom('exam_attempts')
+        .select(['device_fingerprint', 'concurrent_session_policy', 'ip', 'user_agent'])
+        .where('id', '=', attemptId)
+        .executeTakeFirstOrThrow();
+
+    // Default policy BLOCK_NEW; the fingerprint is stored lower-cased, a malformed one is ignored.
+    const first = await createExam({ durationMinutes: 45 });
+    await readyStudent('fpOne', first);
+    data(await consent('fpOne', first));
+    const created = data<Started>(
+      await startWith('fpOne', first, {
+        'x-device-fingerprint': fingerprint.toUpperCase(),
+        'user-agent': 'Vitest Browser',
+      }),
+      201,
+    );
+    expect(await stored(created.attemptId)).toMatchObject({
+      device_fingerprint: fingerprint,
+      concurrent_session_policy: 'BLOCK_NEW',
+      user_agent: 'Vitest Browser',
+    });
+    expect((await stored(created.attemptId)).ip).toEqual(expect.any(String));
+
+    const second = await createExam({ durationMinutes: 45 });
+    await readyStudent('fpTwo', second);
+    data(await consent('fpTwo', second));
+    const bad = data<Started>(
+      await startWith('fpTwo', second, { 'x-device-fingerprint': 'not-a-hash' }),
+      201,
+    );
+    expect((await stored(bad.attemptId)).device_fingerprint).toBeNull();
+
+    // The organization setting is captured when the attempt starts, never changed afterwards.
+    await sql`
+      insert into system_settings (scope, organization_id, key, value)
+      values ('ORGANIZATION', ${orgA}, 'exams.concurrent-session-policy',
+              '"TERMINATE_PREVIOUS"'::jsonb)
+    `.execute(database.db);
+    try {
+      const third = await createExam({ durationMinutes: 45 });
+      await readyStudent('fpThree', third);
+      data(await consent('fpThree', third));
+      const terminating = data<Started>(await start('fpThree', third), 201);
+      expect((await stored(terminating.attemptId)).concurrent_session_policy).toBe(
+        'TERMINATE_PREVIOUS',
+      );
+      expect((await stored(created.attemptId)).concurrent_session_policy).toBe('BLOCK_NEW');
+    } finally {
+      await sql`
+        delete from system_settings
+        where organization_id = ${orgA} and key = 'exams.concurrent-session-policy'
+      `.execute(database.db);
+    }
+  });
+
   it('freezes the exam questions into the attempt and refuses an exam without any', async () => {
     const examId = await createExam();
     const id = await readyStudent('snapshot', examId);

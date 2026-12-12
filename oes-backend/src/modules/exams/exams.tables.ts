@@ -117,18 +117,37 @@ export interface ExamAttemptsTable {
   /** Answer recovery (migration 202612130001): resume policy captured at start and its use. */
   resume_count: Generated<number>;
   max_resumes: number | null;
-  resume_policy: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
+  resume_policy: ColumnType<
+    Record<string, unknown> | null,
+    string | null | undefined,
+    string | null
+  >;
   last_resumed_at: Date | null;
   active_session_id: string | null;
   /** Exam submission (migration 202612140001): proctoring policy captured at start, forced submit. */
-  proctoring_policy: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
+  proctoring_policy: ColumnType<
+    Record<string, unknown> | null,
+    string | null | undefined,
+    string | null
+  >;
   forced_reason: string | null;
   forced_by: string | null;
   forced_at: Date | null;
   /** The rules captured at start (migration 202612160001, docs/level-eligibility-api.md). */
+<<<<<<< Updated upstream
   rules_snapshot: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
   /** The immutable paper the attempt uses (migration 202612170001); null for older attempts. */
   paper_snapshot_id: Generated<string | null>;
+=======
+  rules_snapshot: ColumnType<
+    Record<string, unknown> | null,
+    string | null | undefined,
+    string | null
+  >;
+  /** Single exam session (migration 202612190001): policy captured at start, starting device. */
+  concurrent_session_policy: Generated<string | null>;
+  device_fingerprint: Generated<string | null>;
+>>>>>>> Stashed changes
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

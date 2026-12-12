@@ -13,6 +13,18 @@ export const adminExamsModule: AppModule = {
   routes: adminExamsController,
 };
 
+export {
+  type ConcurrentSessionEventType,
+  DEVICE_FINGERPRINT_HEADER,
+  deviceFingerprintOf,
+  deviceFingerprintSchema,
+  type DeviceOrigin,
+  enforceSingleSessionOnSignIn,
+  LIVE_SIGN_IN_MS,
+  recordConcurrentSessionEvent,
+  resolveConcurrentSessionPolicy,
+  type SignInDecision,
+} from './concurrent-exam-session.js';
 export { activeExamAttemptDeadline } from './exam-session-policy.js';
 export { type PublicScheduleFilter } from './exams.repository.js';
 export { ExamsService, type PublicExamRef, type PublicExamSchedule } from './exams.service.js';

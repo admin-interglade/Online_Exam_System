@@ -9,6 +9,7 @@ import {
   standardErrorResponses,
 } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
+import { deviceFingerprintOf } from '../exams/index.js';
 
 import {
   consentBodySchema,
@@ -217,6 +218,7 @@ export function examAttemptsController(api: ApiRouter, deps: AppDependencies): v
         {
           ip: request.ip ?? null,
           userAgent: request.headers['user-agent'] ?? null,
+          fingerprint: deviceFingerprintOf(request.headers),
         },
         request.body,
       );

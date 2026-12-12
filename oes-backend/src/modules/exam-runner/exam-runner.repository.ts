@@ -24,6 +24,8 @@ export interface AttemptRow {
   resume_policy: Record<string, unknown> | null;
   active_session_id: string | null;
   proctoring_policy: Record<string, unknown> | null;
+  /** Single exam session: the policy captured at start (null for older attempts). */
+  concurrent_session_policy: string | null;
   /** The rules captured at start (docs/level-eligibility-api.md); null for older attempts. */
   rules_snapshot: Record<string, unknown> | null;
   student_id: string;
@@ -80,11 +82,19 @@ export interface SessionRow {
   session_id: string;
   status: 'ACTIVE' | 'ENDED' | 'REPLACED';
   last_heartbeat_at: Date;
+  /** The sign-in behind the session (single exam session); null for older rows. */
+  auth_session_id: string | null;
+  device_fingerprint: string | null;
 }
 
 /** Data access of the exam runner. Every read is scoped by the attempt (and its owner). */
 export class ExamRunnerRepository {
   constructor(private readonly db: DbExecutor) {}
+
+  /** The executor this repository runs on (so a caller can join its transaction). */
+  get executor(): DbExecutor {
+    return this.db;
+  }
 
   /** The student's own attempt with what the pages show; `lock` takes a row lock on the attempt. */
   async findOwned(
@@ -111,6 +121,7 @@ export class ExamRunnerRepository {
         'a.resume_policy',
         'a.active_session_id',
         'a.proctoring_policy',
+        'a.concurrent_session_policy',
         'a.rules_snapshot',
         'a.student_id',
         'a.exam_id',
@@ -535,7 +546,7 @@ export class ExamRunnerRepository {
 
   async sessionsOf(attemptId: string): Promise<SessionRow[]> {
     const result = await sql<SessionRow>`
-      select session_id, status, last_heartbeat_at
+      select session_id, status, last_heartbeat_at, auth_session_id, device_fingerprint
       from exam_attempt_sessions where attempt_id = ${attemptId}
     `.execute(this.db);
     return result.rows;
@@ -548,16 +559,22 @@ export class ExamRunnerRepository {
     now: Date;
     ip: string | null;
     userAgent: string | null;
+    fingerprint: string | null;
+    authSessionId: string | null;
   }): Promise<void> {
     // An id used before (a replaced tab taking its window back) becomes the active one again.
     await sql`
       insert into exam_attempt_sessions
-        (attempt_id, student_id, session_id, status, started_at, last_heartbeat_at, ip, user_agent)
+        (attempt_id, student_id, session_id, status, started_at, last_heartbeat_at, ip, user_agent,
+         device_fingerprint, auth_session_id)
       values (${values.attemptId}, ${values.studentId}, ${values.sessionId}, 'ACTIVE', ${values.now},
-              ${values.now}, ${values.ip}, ${values.userAgent?.slice(0, 512) ?? null})
+              ${values.now}, ${values.ip}, ${values.userAgent?.slice(0, 512) ?? null},
+              ${values.fingerprint}, ${values.authSessionId})
       on conflict (attempt_id, session_id) do update set
         status = 'ACTIVE', ended_at = null, last_heartbeat_at = excluded.last_heartbeat_at,
-        ip = excluded.ip, user_agent = excluded.user_agent
+        ip = excluded.ip, user_agent = excluded.user_agent,
+        device_fingerprint = excluded.device_fingerprint,
+        auth_session_id = excluded.auth_session_id
     `.execute(this.db);
   }
 
@@ -571,6 +588,22 @@ export class ExamRunnerRepository {
       update exam_attempt_sessions set status = ${status}, ended_at = ${now}
       where attempt_id = ${attemptId} and session_id = ${sessionId} and status = 'ACTIVE'
     `.execute(this.db);
+  }
+
+  /**
+   * Signs the student out everywhere but in the sign-in that took the exam over (single exam
+   * session, TERMINATE_PREVIOUS). Returns how many sign-ins were ended.
+   */
+  async revokeOtherSignIns(
+    studentId: string,
+    exceptAuthSessionId: string,
+    now: Date,
+  ): Promise<number> {
+    const result = await sql`
+      update auth_sessions set revoked_at = ${now}, revoked_reason = 'EXAM_SESSION_REPLACED'
+      where user_id = ${studentId} and revoked_at is null and id <> ${exceptAuthSessionId}
+    `.execute(this.db);
+    return Number(result.numAffectedRows ?? 0);
   }
 
   async heartbeat(attemptId: string, sessionId: string, now: Date): Promise<void> {

@@ -12,6 +12,7 @@ import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
 import { getCorrelationId } from '../../observability/request-context.js';
+import { enforceSingleSessionOnSignIn } from '../exams/index.js';
 
 import { canSignIn, primaryRole, supportedRoles, tenantFor } from './access.js';
 import { AccessRepository } from './access.repository.js';
@@ -31,6 +32,8 @@ import type {
 export interface LoginContext {
   readonly ip: string | null;
   readonly userAgent: string | null;
+  /** Browser device hash (X-Device-Fingerprint), when the browser sent one. */
+  readonly fingerprint?: string | null;
   /** Tokens of a session this browser already holds; it is revoked (rotation on login). */
   readonly existing: PresentedTokens;
 }
@@ -56,7 +59,15 @@ export interface LoginServiceDeps {
 }
 
 type Attempt =
-  | { ok: true; userId: string; role: Role; session: AuthSessionDto; tokens: IssuedTokens }
+  | {
+      ok: true;
+      userId: string;
+      role: Role;
+      session: AuthSessionDto;
+      tokens: IssuedTokens;
+      /** Sign-ins of the student ended because this one replaced them (running exam). */
+      revokedSessions: number;
+    }
   | { ok: false; userId: string | null; reason: LoginFailureReason; lockedUntil?: Date | null };
 
 /**
@@ -101,7 +112,14 @@ export class LoginService {
       metadata: {
         identifierType,
         rememberMe: input.rememberMe,
-        ...(attempt.ok ? { role: attempt.role } : { reason: attempt.reason }),
+        ...(attempt.ok
+          ? {
+              role: attempt.role,
+              ...(attempt.revokedSessions > 0
+                ? { examSessionsReplaced: attempt.revokedSessions }
+                : {}),
+            }
+          : { reason: attempt.reason }),
       },
     });
 
@@ -183,6 +201,26 @@ export class LoginService {
       }
     }
 
+    // One active exam session: a student with a running exam signing in from a second device.
+    let revokedSessions = 0;
+    if (role === ROLES.STUDENT) {
+      const decision = await enforceSingleSessionOnSignIn(trx, {
+        userId: account.id,
+        now,
+        existingSessionId: await this.deps.sessions.presentedSessionId(trx, context.existing),
+        origin: {
+          ip: context.ip,
+          userAgent: context.userAgent,
+          fingerprint: context.fingerprint ?? null,
+        },
+      });
+      if (decision.kind === 'blocked') {
+        await repository.clearFailures(account.id);
+        return { ok: false, userId: account.id, reason: 'ACTIVE_EXAM_SESSION' };
+      }
+      if (decision.kind === 'terminated') revokedSessions = decision.revokedSessions;
+    }
+
     await repository.recordSuccess(account.id, now);
     if (this.deps.passwordHasher.needsRehash(account.password_hash)) {
       await trx
@@ -200,6 +238,7 @@ export class LoginService {
       existing: context.existing,
       ip: context.ip,
       userAgent: context.userAgent,
+      fingerprint: context.fingerprint ?? null,
       now,
     });
     const summary = await this.deps.sessions.summaryOfNew(trx, issued.record, policy);
@@ -207,6 +246,7 @@ export class LoginService {
       ok: true,
       userId: account.id,
       role,
+      revokedSessions,
       tokens: issued.tokens,
       session: this.toSessionDto(access, roles, summary),
     };
@@ -285,6 +325,8 @@ export class LoginService {
           ...(seconds ? { headers: { [HEADERS.RETRY_AFTER]: String(seconds) } } : {}),
         });
       }
+      case 'ACTIVE_EXAM_SESSION':
+        return new AppError('ACTIVE_EXAM_SESSION');
       case 'ACCOUNT_DISABLED':
       case 'NO_ROLE':
         return new AppError('ACCOUNT_DISABLED');

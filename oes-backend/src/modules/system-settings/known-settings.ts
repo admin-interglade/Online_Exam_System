@@ -210,6 +210,22 @@ export const EXAM_PROCTORING_POLICY_SETTING = {
 } as const;
 
 /**
+ * What happens when a student signs in or opens a running exam from a second device
+ * (docs/exam-single-session-api.md). BLOCK_NEW refuses the newcomer; TERMINATE_PREVIOUS signs the
+ * first device out and lets the newcomer in. Organization default (exams.concurrent-session-policy);
+ * the effective policy is captured on the attempt when it starts.
+ */
+export const CONCURRENT_SESSION_POLICIES = ['BLOCK_NEW', 'TERMINATE_PREVIOUS'] as const;
+export const concurrentSessionPolicySchema = z.enum(CONCURRENT_SESSION_POLICIES);
+export type ConcurrentSessionPolicy = z.infer<typeof concurrentSessionPolicySchema>;
+export const DEFAULT_CONCURRENT_SESSION_POLICY: ConcurrentSessionPolicy = 'BLOCK_NEW';
+
+export const EXAM_CONCURRENT_SESSION_POLICY_SETTING = {
+  key: 'exams.concurrent-session-policy',
+  schema: concurrentSessionPolicySchema,
+} as const;
+
+/**
  * How an attempt is scored (docs/exam-evaluation-api.md): the per-template scoring configuration.
  * Null on a template version = these defaults. The configuration used is copied into each
  * evaluation (`config_snapshot`), so editing a template never rewrites history.
@@ -286,5 +302,9 @@ export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodT
   [EXAM_SYSTEM_REQUIREMENTS_SETTING.key, EXAM_SYSTEM_REQUIREMENTS_SETTING.schema],
   [EXAM_RESUME_POLICY_SETTING.key, EXAM_RESUME_POLICY_SETTING.schema],
   [EXAM_PROCTORING_POLICY_SETTING.key, EXAM_PROCTORING_POLICY_SETTING.schema],
+<<<<<<< Updated upstream
   [RESULT_DOWNLOAD_SETTING.key, RESULT_DOWNLOAD_SETTING.schema],
+=======
+  [EXAM_CONCURRENT_SESSION_POLICY_SETTING.key, EXAM_CONCURRENT_SESSION_POLICY_SETTING.schema],
+>>>>>>> Stashed changes
 ]);

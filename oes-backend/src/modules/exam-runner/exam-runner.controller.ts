@@ -12,6 +12,7 @@ import {
   standardErrorResponses,
 } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
+import { deviceFingerprintOf } from '../exams/index.js';
 
 import {
   answerBodySchema,
@@ -273,6 +274,7 @@ export function examRunnerController(api: ApiRouter, deps: AppDependencies): voi
         await service.resume(await authenticate(request), request.params.attemptId, request.body, {
           ip: request.ip ?? null,
           userAgent: request.headers['user-agent'] ?? null,
+          fingerprint: deviceFingerprintOf(request.headers),
         }),
       );
     },

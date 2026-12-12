@@ -20,6 +20,7 @@ import { WelcomeHeader } from './sections/WelcomeHeader';
 import { isEnrolledInExam } from './student-dashboard-model';
 import { STUDENT_DESTINATIONS } from './student-destinations';
 import { LevelInvitationCard } from './widgets/LevelInvitationCard';
+import { LevelThreeCard } from './widgets/LevelThreeCard';
 import { NotificationsCard } from './widgets/NotificationsCard';
 import { StudyMaterialsCard } from './widgets/StudyMaterialsCard';
 
@@ -125,6 +126,7 @@ export function StudentDashboardPage() {
         onWindowChange={onWindowChange}
       />
       <LevelInvitationCard />
+      <LevelThreeCard />
       <PracticeSection practice={data.practice} level={data.level} />
       <ChallengeSection />
       {updates}

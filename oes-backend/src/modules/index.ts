@@ -19,6 +19,13 @@ import { examTemplatesModule } from './exam-templates/index.js';
 import { adminExamsModule } from './exams/index.js';
 import { financialReportsModule } from './financial-reports/index.js';
 import { levelEligibilityModule } from './level-eligibility/index.js';
+import { level3AdminModule, level3PublicModule, level3StudentModule } from './level3/index.js';
+import {
+  certificateVerificationModule,
+  level3ResultsAdminModule,
+  level3ResultsPublicModule,
+  level3ResultsStudentModule,
+} from './level3-results/index.js';
 import {
   messageNotificationsModule,
   messagingWebhookModule,
@@ -106,6 +113,13 @@ export const appModules: readonly AppModule[] = [
   configurationModule,
   maintenanceModule,
   studentCategoriesAdminModule,
+  level3AdminModule,
+  level3StudentModule,
+  level3PublicModule,
+  level3ResultsAdminModule,
+  level3ResultsStudentModule,
+  level3ResultsPublicModule,
+  certificateVerificationModule,
   adminExamsModule,
   questionImportModule,
   practiceInfoModule,

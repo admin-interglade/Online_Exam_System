@@ -181,6 +181,59 @@ export const EMAIL_EVENTS = {
       },
     ],
   },
+  LEVEL3_UPDATE: {
+    label: 'Level 3 exam update (student)',
+    description:
+      'Sent to a student about the in-person Level 3 exam: shortlist, venue, changes, admit card.',
+    placeholders: [
+      studentName(true),
+      {
+        name: 'title',
+        description: 'The update headline',
+        required: true,
+        sample: 'Your Level 3 venue is allocated',
+      },
+      {
+        name: 'message',
+        description: 'The update text with the venue, date and time where relevant',
+        required: true,
+        sample: 'Venue: ABC Public School. Date: 15 December 2026. Reporting 8:30 am.',
+      },
+      examName(false),
+      {
+        name: 'link',
+        description: 'The link to the Level 3 page',
+        required: false,
+        sample: 'https://example.org/app/student/level-3',
+      },
+    ],
+  },
+  LEVEL3_SCHOOL_UPDATE: {
+    label: 'Level 3 exam update (school)',
+    description:
+      'Sent to the school administrators about their students in the in-person Level 3 exam.',
+    placeholders: [
+      {
+        name: 'schoolName',
+        description: 'The school',
+        required: true,
+        sample: 'Sample Public School',
+      },
+      {
+        name: 'title',
+        description: 'The update headline',
+        required: true,
+        sample: '12 students shortlisted for Level 3',
+      },
+      {
+        name: 'message',
+        description: 'The update text',
+        required: true,
+        sample: '12 students of your school were shortlisted for the Level 3 exam.',
+      },
+      examName(false),
+    ],
+  },
   BROADCAST_ANNOUNCEMENT: {
     label: 'Broadcast announcement',
     description: 'Sent when an administrator broadcasts an announcement to students.',

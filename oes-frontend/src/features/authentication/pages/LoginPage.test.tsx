@@ -114,6 +114,18 @@ describe('Login page', () => {
     expect(within(form).getByRole('link', { name: 'Contact support' })).toBeInTheDocument();
   });
 
+  it('tells a student whose exam is open on another device to continue there', async () => {
+    vi.spyOn(authService, 'login').mockRejectedValue(
+      new ApiError('conflict', { status: 409, code: 'ACTIVE_EXAM_SESSION' }),
+    );
+    const user = userEvent.setup();
+    const form = await renderLogin();
+    await fill(user, form, 'asha@example.com', 'correct horse');
+    await submit(user, form);
+    expect(await screen.findByText('Exam in progress on another device')).toBeInTheDocument();
+    expect(screen.getByText(LOGIN_MESSAGES.examActive)).toBeInTheDocument();
+  });
+
   it('sends an unverified student to contact verification', async () => {
     vi.spyOn(authService, 'login').mockRejectedValue(
       new ApiError('forbidden', { status: 403, code: 'CONTACT_VERIFICATION_REQUIRED' }),

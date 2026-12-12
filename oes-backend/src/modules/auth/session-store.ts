@@ -59,7 +59,7 @@ export class DbSessionStore implements SessionStore {
 
   async create(
     record: Omit<SessionRecord, 'revokedAt' | 'previousRefreshTokenHash' | 'refreshedAt'>,
-    context: { ip?: string | null; userAgent?: string | null } = {},
+    context: { ip?: string | null; userAgent?: string | null; fingerprint?: string | null } = {},
   ): Promise<void> {
     await this.db
       .insertInto('auth_sessions')
@@ -76,6 +76,7 @@ export class DbSessionStore implements SessionStore {
         expires_at: record.expiresAt,
         ip: context.ip?.slice(0, 64) ?? null,
         user_agent: context.userAgent?.slice(0, 512) ?? null,
+        device_fingerprint: context.fingerprint ?? null,
       })
       .execute();
   }

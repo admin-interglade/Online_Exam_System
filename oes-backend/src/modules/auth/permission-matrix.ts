@@ -104,6 +104,11 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     description: 'Force-submit a running exam attempt (proctoring action)',
     roles: CENTRAL,
   },
+  {
+    code: 'level3:correct',
+    description: 'Correct finalized Level 3 attendance and results',
+    roles: CENTRAL,
+  },
   { code: 'results:read', description: 'View results and performance', roles: EVERYONE },
   { code: 'results:publish', description: 'Compute, override and publish results', roles: CENTRAL },
   // Payments

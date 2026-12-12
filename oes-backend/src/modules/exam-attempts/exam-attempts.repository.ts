@@ -301,6 +301,10 @@ export class ExamAttemptsRepository {
     expiresAt: Date;
     ip: string | null;
     userAgent: string | null;
+    /** The browser device hash of the starting device (single exam session). */
+    deviceFingerprint: string | null;
+    /** The concurrent-session policy in force, captured like the resume policy. */
+    concurrentSessionPolicy: string;
     /** The resume policy in force, captured so later changes never touch this attempt. */
     resumePolicy: ResumePolicy;
     /** The proctoring policy in force, captured the same way (docs/exam-submission-api.md). */
@@ -327,6 +331,8 @@ export class ExamAttemptsRepository {
         last_activity_at: null,
         ip: values.ip,
         user_agent: values.userAgent?.slice(0, 512) ?? null,
+        device_fingerprint: values.deviceFingerprint,
+        concurrent_session_policy: values.concurrentSessionPolicy,
         resume_policy: JSON.stringify(values.resumePolicy),
         max_resumes: values.resumePolicy.maxResumes,
         proctoring_policy: JSON.stringify(values.proctoringPolicy),

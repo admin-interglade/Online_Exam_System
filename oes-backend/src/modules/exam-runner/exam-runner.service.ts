@@ -14,6 +14,7 @@ import {
   mergeRequirements,
 } from '../exam-attempts/exam-attempts.rules.js';
 import { readRulesSnapshot } from '../exam-attempts/rules-snapshot.js';
+import { recordConcurrentSessionEvent } from '../exams/index.js';
 import {
   DEFAULT_PROCTORING_POLICY,
   DEFAULT_RESUME_POLICY,
@@ -137,6 +138,8 @@ const statusOf = (row: QuestionRow) =>
 export interface RequestOrigin {
   readonly ip: string | null;
   readonly userAgent: string | null;
+  /** Browser device hash (X-Device-Fingerprint), when the browser sent one. */
+  readonly fingerprint: string | null;
 }
 
 /** The per-item failures a bulk sync reports instead of failing the whole request. */
@@ -922,6 +925,8 @@ export class ExamRunnerService {
               now,
               ip: origin.ip,
               userAgent: origin.userAgent,
+              fingerprint: origin.fingerprint,
+              authSessionId: principal.sessionId,
             });
           };
 
@@ -954,8 +959,24 @@ export class ExamRunnerService {
           const fresh =
             active !== undefined &&
             now.getTime() - active.last_heartbeat_at.getTime() < SESSION_STALE_MS;
+<<<<<<< Updated upstream
+=======
+          // A running session opened under another sign-in is a second device, not a second tab
+          // (docs/exam-single-session-api.md): the concurrent-session policy decides, not the tab rules.
+          const secondDevice =
+            fresh &&
+            active.auth_session_id != null &&
+            active.auth_session_id !== principal.sessionId;
+          const terminate =
+            secondDevice && attempt.concurrent_session_policy === 'TERMINATE_PREVIOUS';
+          if (secondDevice && !terminate) {
+            throw new AppError('ACTIVE_EXAM_SESSION');
+          }
+>>>>>>> Stashed changes
           if (!policy.enabled) throw new AppError('RESUME_NOT_ALLOWED');
-          if (fresh && !policy.allowNewTabResume) throw new AppError('SESSION_ACTIVE_ELSEWHERE');
+          if (fresh && !terminate && !policy.allowNewTabResume) {
+            throw new AppError('SESSION_ACTIVE_ELSEWHERE');
+          }
           if (!fresh && !policy.allowBrowserRestart) throw new AppError('RESUME_NOT_ALLOWED');
           if (attempt.resume_count + 1 > max) throw new AppError('MAX_RESUMES_EXCEEDED');
 
@@ -966,6 +987,28 @@ export class ExamRunnerService {
               sessionId: active.session_id,
               type: 'SESSION_ENDED',
               details: { reason: 'REPLACED' },
+            });
+          }
+          if (terminate) {
+            const revoked = await repository.revokeOtherSignIns(
+              principal.userId,
+              principal.sessionId,
+              now,
+            );
+            await recordConcurrentSessionEvent(repository.executor, {
+              organizationId: attempt.organization_id,
+              attemptId: attempt.id,
+              type: 'CONCURRENT_SESSION_TERMINATED',
+              now,
+              origin,
+              sessionId: active.session_id,
+              details: {
+                policy: 'TERMINATE_PREVIOUS',
+                source: 'EXAM_RESUME',
+                otherSessions: revoked,
+                sameFingerprint:
+                  origin.fingerprint !== null && origin.fingerprint === active.device_fingerprint,
+              },
             });
           }
           await open();
@@ -1031,7 +1074,8 @@ export class ExamRunnerService {
         error instanceof AppError &&
         (error.code === 'MAX_RESUMES_EXCEEDED' ||
           error.code === 'RESUME_NOT_ALLOWED' ||
-          error.code === 'SESSION_ACTIVE_ELSEWHERE')
+          error.code === 'SESSION_ACTIVE_ELSEWHERE' ||
+          error.code === 'ACTIVE_EXAM_SESSION')
       ) {
         refusedAttempt = await new ExamRunnerRepository(this.deps.db).findOwned(
           attemptId,
@@ -1043,6 +1087,18 @@ export class ExamRunnerService {
           resource: { type: 'exam-attempt', id: attemptId },
           metadata: { code: error.code },
         });
+        if (refusedAttempt && error.code === 'ACTIVE_EXAM_SESSION') {
+          // The rolled-back transaction wrote nothing, so the incident is stored here.
+          await recordConcurrentSessionEvent(this.deps.db, {
+            organizationId: refusedAttempt.organization_id,
+            attemptId: refusedAttempt.id,
+            type: 'CONCURRENT_SESSION_BLOCKED',
+            now: this.now(),
+            origin,
+            sessionId: body.sessionId,
+            details: { policy: 'BLOCK_NEW', source: 'EXAM_RESUME' },
+          });
+        }
         if (
           refusedAttempt &&
           (error.code === 'MAX_RESUMES_EXCEEDED' || error.code === 'RESUME_NOT_ALLOWED')

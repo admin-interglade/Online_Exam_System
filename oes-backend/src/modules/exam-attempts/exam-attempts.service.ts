@@ -10,6 +10,7 @@ import { withTransaction } from '../../database/transaction.js';
 import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
 import { consumeSnapshot, takePaperForAttempt } from '../exam-runner/exam-paper.js';
 import { finalizeExamAttempt, recordAudit } from '../exam-runner/exam-submission.js';
+import { resolveConcurrentSessionPolicy } from '../exams/index.js';
 import { LevelEligibilityService, targetExamState } from '../level-eligibility/index.js';
 import {
   DEFAULT_PROCTORING_POLICY,
@@ -87,6 +88,8 @@ export interface ExamAttemptsDeps {
 export interface RequestMeta {
   readonly ip: string | null;
   readonly userAgent: string | null;
+  /** Browser device hash (X-Device-Fingerprint), when the browser sent one. */
+  readonly fingerprint?: string | null;
 }
 
 type Student = NonNullable<Awaited<ReturnType<ExamAttemptsRepository['findStudent']>>>;
@@ -797,6 +800,10 @@ export class ExamAttemptsService {
 
     // The policies in force are captured on the attempt: later edits never change a running exam.
     const { resumePolicy, proctoringPolicy } = await this.policiesOf(reader, student, exam);
+    const concurrentSessionPolicy = await resolveConcurrentSessionPolicy(this.deps.settings, {
+      organizationId: student.organization_id,
+      schoolId: student.school_id,
+    });
     const closed: AuditInput[] = [];
 
     let outcome;
@@ -854,6 +861,8 @@ export class ExamAttemptsService {
           expiresAt,
           ip: meta.ip,
           userAgent: meta.userAgent,
+          deviceFingerprint: meta.fingerprint ?? null,
+          concurrentSessionPolicy,
           resumePolicy,
           proctoringPolicy,
           rulesSnapshot: buildRulesSnapshot({

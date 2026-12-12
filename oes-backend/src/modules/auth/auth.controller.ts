@@ -17,6 +17,7 @@ import {
 import { authenticate, requireAuth } from '../../middleware/auth.js';
 import { createRateLimiter } from '../../middleware/security.js';
 import { getRequestContext } from '../../observability/request-context.js';
+import { deviceFingerprintOf } from '../exams/index.js';
 
 import {
   registerStudentBodySchema,
@@ -280,6 +281,7 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
         body: loginBodySchema,
         response: {
           200: dataResponseSchema(authSessionSchema),
+          409: errorResponseSchema,
           423: errorResponseSchema,
           ...standardErrorResponses,
         },
@@ -289,6 +291,7 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
       const outcome = await login.login(request.body, {
         ip: request.ip ?? null,
         userAgent: request.headers['user-agent'] ?? null,
+        fingerprint: deviceFingerprintOf(request.headers),
         existing: presented(request),
       });
       if (outcome.kind === 'verification-required') {

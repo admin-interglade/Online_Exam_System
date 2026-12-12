@@ -107,9 +107,18 @@ describe('recovery errors', () => {
     expect(mapRunnerError(withCode('SESSION_REPLACED', 409, 'conflict')).kind).toBe(
       'sessionReplaced',
     );
-    for (const code of ['MAX_RESUMES_EXCEEDED', 'RESUME_NOT_ALLOWED', 'SESSION_ACTIVE_ELSEWHERE']) {
+    for (const code of [
+      'MAX_RESUMES_EXCEEDED',
+      'RESUME_NOT_ALLOWED',
+      'SESSION_ACTIVE_ELSEWHERE',
+      'ACTIVE_EXAM_SESSION',
+    ]) {
       const mapped = mapRunnerError(
-        withCode(code, code === 'SESSION_ACTIVE_ELSEWHERE' ? 409 : 403, 'forbidden'),
+        withCode(
+          code,
+          code === 'SESSION_ACTIVE_ELSEWHERE' || code === 'ACTIVE_EXAM_SESSION' ? 409 : 403,
+          'forbidden',
+        ),
       );
       expect(mapped.kind).toBe('resumeBlocked');
       expect(mapped.message.length).toBeGreaterThan(20);

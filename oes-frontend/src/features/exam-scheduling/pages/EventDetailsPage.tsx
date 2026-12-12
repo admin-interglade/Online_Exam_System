@@ -4,6 +4,8 @@ import {
   ArrowLeft,
   CalendarClock,
   ClipboardCheck,
+  ClipboardList,
+  MapPin,
   Pencil,
   UserPlus,
   Users,
@@ -19,10 +21,12 @@ import { Tabs } from '@/components/common/Tabs';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
 import { EXAM_EVALUATION_PATHS, EXAM_EVALUATION_READ } from '@/features/exam-evaluation/access';
+import { LEVEL_3_PATHS, LEVEL_3_READ } from '@/features/level-3/access';
 import {
   LEVEL_ELIGIBILITY_PATHS,
   LEVEL_ELIGIBILITY_READ,
 } from '@/features/level-eligibility/access';
+import { LEVEL_3_RESULTS_PATHS } from '@/features/level3-results/access';
 import { useAccess } from '@/hooks/use-access';
 import { useExamEvent, useSchedulingOptions } from '@/hooks/use-exam-scheduling';
 import { type ExamEventDetail, type SchedulingOptions } from '@/types/exam-scheduling';
@@ -167,6 +171,11 @@ function Details({
     can(EXAM_EVALUATION_READ) && event.phase !== 'DRAFT' && event.phase !== 'CANCELLED';
   const eligibility =
     can(LEVEL_ELIGIBILITY_READ) && event.phase !== 'DRAFT' && event.phase !== 'CANCELLED';
+  const level3 =
+    can(LEVEL_3_READ) &&
+    event.level.sequence >= 3 &&
+    event.phase !== 'DRAFT' &&
+    event.phase !== 'CANCELLED';
 
   const actions = (
     <div className={styles.actions}>
@@ -208,6 +217,26 @@ function Details({
           leadingIcon={<Users aria-hidden="true" />}
         >
           Eligibility
+        </CtaLink>
+      )}
+      {level3 && (
+        <CtaLink
+          to={LEVEL_3_PATHS.admin(event.id)}
+          variant="secondary"
+          size="md"
+          leadingIcon={<MapPin aria-hidden="true" />}
+        >
+          Level 3
+        </CtaLink>
+      )}
+      {level3 && (
+        <CtaLink
+          to={LEVEL_3_RESULTS_PATHS.admin(event.id)}
+          variant="secondary"
+          size="md"
+          leadingIcon={<ClipboardList aria-hidden="true" />}
+        >
+          Level 3 results
         </CtaLink>
       )}
       {evaluation && (

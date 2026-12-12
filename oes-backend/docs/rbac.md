@@ -54,6 +54,7 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `attempts:take`                     | Start and submit exam attempts                                             |           |              |              | ✓       |         |
 | `attempts:read`                     | View exam attempts                                                         | ✓         | ✓            | ✓            | ✓       |         |
 | `attempts:force-submit`             | Force-submit a running exam attempt (proctoring action)                    | ✓         | ✓            |              |         |         |
+| `level3:correct`                    | Correct finalized Level 3 attendance and results                           | ✓         | ✓            |              |         |         |
 | `results:read`                      | View results and performance                                               | ✓         | ✓            | ✓            | ✓       |         |
 | `results:publish`                   | Compute, override and publish results                                      | ✓         | ✓            |              |         |         |
 | `payments:create`                   | Pay registration and exam fees                                             |           |              |              | ✓       |         |
@@ -89,6 +90,10 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `system-settings:manage`            | Create, change and delete system settings                                  | ✓         |              |              |         |         |
 | `queues:read`                       | View queue depth, consumers and dead-lettered messages                     | ✓         |              |              |         |         |
 | `queues:manage`                     | Replay or resolve dead-lettered messages                                   | ✓         |              |              |         |         |
+
+### Level 3 (in-person exam, docs/level3-api.md)
+
+Level 3 adds no permission code. `/api/v1/admin/exams/level-3/**`: every change needs `exams:read` + `exams:manage` and the Portal or Organization Admin role; reads (shortlist, allocations, admit card list and download) also accept a School Admin, confined to their own school's students. `/api/v1/student/exams/level-3/**` is the signed-in student's own data (`exams:read`, `attempts:take` for the attendance confirmation); no student id is ever sent. `GET /api/v1/exams/level-3/admit-cards/verify/:token` is public (rate limited, signed token, minimum data).
 
 ## How a protected request is authorized
 

@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
 import { z } from 'zod';
@@ -190,6 +191,12 @@ export interface AppConfig {
     /** Whether this process polls the background job tables. */
     readonly enabled: boolean;
     readonly pollIntervalMs: number;
+  };
+  readonly admitCards: {
+    /** HMAC key of the QR verification token. */
+    readonly signingSecret: string;
+    /** Web app base URL (no trailing slash) the QR code points at. */
+    readonly publicBaseUrl: string;
   };
   readonly evaluation: {
     /** Whether this process runs the exam evaluation worker (needs jobs.enabled too). */
@@ -494,6 +501,16 @@ export function loadConfig(
     jobs: {
       enabled: env.JOBS_ENABLED,
       pollIntervalMs: env.JOBS_POLL_INTERVAL_MS,
+    },
+    admitCards: {
+      signingSecret:
+        env.ADMIT_CARD_SIGNING_SECRET ??
+        createHmac('sha256', env.COOKIE_SECRET).update('admit-card-signing').digest('hex'),
+      publicBaseUrl: (
+        env.PUBLIC_APP_URL ??
+        env.CORS_ALLOWED_ORIGINS[0] ??
+        'http://localhost:5173'
+      ).replace(/\/+$/, ''),
     },
     evaluation: {
       workerEnabled: env.EVALUATION_WORKER_ENABLED,

@@ -34,6 +34,11 @@ export {
 export { FEE_CONFIGURATION_ENDPOINTS } from './fee-configuration-endpoints';
 export { FINANCIAL_REPORT_ENDPOINTS } from './financial-report-endpoints';
 export {
+  LEVEL_3_ADMIN_ENDPOINTS,
+  LEVEL_3_PUBLIC_ENDPOINTS,
+  LEVEL_3_STUDENT_ENDPOINTS,
+} from './level-3-endpoints';
+export {
   MESSAGE_NOTIFICATION_ENDPOINTS,
   NOTIFICATION_CHANNEL_ENDPOINTS,
   SMS_TEMPLATE_ENDPOINTS,

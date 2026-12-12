@@ -121,6 +121,7 @@ export const ERROR_CODES = {
   RESUME_NOT_ALLOWED: 'RESUME_NOT_ALLOWED',
   SESSION_ACTIVE_ELSEWHERE: 'SESSION_ACTIVE_ELSEWHERE',
   SESSION_REPLACED: 'SESSION_REPLACED',
+  ACTIVE_EXAM_SESSION: 'ACTIVE_EXAM_SESSION',
   // Exam submission (docs/exam-submission-api.md)
   IDEMPOTENCY_KEY_REUSED: 'IDEMPOTENCY_KEY_REUSED',
   THRESHOLD_NOT_REACHED: 'THRESHOLD_NOT_REACHED',
@@ -135,6 +136,7 @@ export const ERROR_CODES = {
   // Next-level eligibility (docs/level-eligibility-api.md)
   ALREADY_ELIGIBLE: 'ALREADY_ELIGIBLE',
   ELIGIBILITY_LOCKED: 'ELIGIBILITY_LOCKED',
+<<<<<<< Updated upstream
   // Study material library (docs/study-materials-api.md)
   STUDY_MATERIAL_NOT_FOUND: 'STUDY_MATERIAL_NOT_FOUND',
   STUDY_MATERIAL_CONFLICT: 'STUDY_MATERIAL_CONFLICT',
@@ -148,6 +150,36 @@ export const ERROR_CODES = {
   // Message queue (docs/message-queue.md)
   DEAD_LETTER_ALREADY_HANDLED: 'DEAD_LETTER_ALREADY_HANDLED',
   DEAD_LETTER_NOT_REPLAYABLE: 'DEAD_LETTER_NOT_REPLAYABLE',
+=======
+  // Level 3 (docs/level3-api.md)
+  LEVEL2_NOT_PUBLISHED: 'LEVEL2_NOT_PUBLISHED',
+  VENUE_HAS_ALLOCATIONS: 'VENUE_HAS_ALLOCATIONS',
+  CAPACITY_BELOW_ALLOCATED: 'CAPACITY_BELOW_ALLOCATED',
+  ATTENDANCE_NOT_CONFIRMED: 'ATTENDANCE_NOT_CONFIRMED',
+  CONFIRMATION_CLOSED: 'CONFIRMATION_CLOSED',
+  SLOT_OVERLAP: 'SLOT_OVERLAP',
+  VENUE_INACTIVE: 'VENUE_INACTIVE',
+  // Level 3 attendance and results (docs/level3-results-api.md)
+  ATTENDANCE_ALREADY_MARKED: 'ATTENDANCE_ALREADY_MARKED',
+  CORRECTION_REQUIRED: 'CORRECTION_REQUIRED',
+  WRONG_SLOT: 'WRONG_SLOT',
+  WRONG_EXAM: 'WRONG_EXAM',
+  ADMIT_CARD_INVALID: 'ADMIT_CARD_INVALID',
+  OUTSIDE_SCAN_WINDOW: 'OUTSIDE_SCAN_WINDOW',
+  SLOT_NOT_COMPLETED: 'SLOT_NOT_COMPLETED',
+  PENDING_ATTENDANCE: 'PENDING_ATTENDANCE',
+  NOT_PRESENT: 'NOT_PRESENT',
+  RESULT_ENTRY_CLOSED: 'RESULT_ENTRY_CLOSED',
+  RESULT_FINALIZED: 'RESULT_FINALIZED',
+  RESULT_PUBLISHED: 'RESULT_PUBLISHED',
+  RESULTS_INCOMPLETE: 'RESULTS_INCOMPLETE',
+  ATTENDANCE_NOT_FINALIZED: 'ATTENDANCE_NOT_FINALIZED',
+  IMPORT_HAS_ERRORS: 'IMPORT_HAS_ERRORS',
+  IMPORT_IN_PROGRESS: 'IMPORT_IN_PROGRESS',
+  RESULTS_NOT_FINALIZED: 'RESULTS_NOT_FINALIZED',
+  RANKING_NOT_READY: 'RANKING_NOT_READY',
+  LEADERBOARD_HIDDEN: 'LEADERBOARD_HIDDEN',
+>>>>>>> Stashed changes
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -252,6 +284,7 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   RESUME_NOT_ALLOWED: 403,
   SESSION_ACTIVE_ELSEWHERE: 409,
   SESSION_REPLACED: 409,
+  ACTIVE_EXAM_SESSION: 409,
   IDEMPOTENCY_KEY_REUSED: 409,
   THRESHOLD_NOT_REACHED: 409,
   ANSWER_KEY_VERSION_CONFLICT: 409,
@@ -262,6 +295,7 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   EVALUATION_IN_PROGRESS: 409,
   ALREADY_ELIGIBLE: 409,
   ELIGIBILITY_LOCKED: 409,
+<<<<<<< Updated upstream
   STUDY_MATERIAL_NOT_FOUND: 404,
   STUDY_MATERIAL_CONFLICT: 409,
   STUDY_MATERIAL_ARCHIVED: 409,
@@ -273,6 +307,34 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   STUDY_MATERIAL_DOWNLOAD_NOT_ALLOWED: 403,
   DEAD_LETTER_ALREADY_HANDLED: 409,
   DEAD_LETTER_NOT_REPLAYABLE: 422,
+=======
+  LEVEL2_NOT_PUBLISHED: 409,
+  VENUE_HAS_ALLOCATIONS: 409,
+  CAPACITY_BELOW_ALLOCATED: 409,
+  ATTENDANCE_NOT_CONFIRMED: 409,
+  CONFIRMATION_CLOSED: 409,
+  SLOT_OVERLAP: 409,
+  VENUE_INACTIVE: 409,
+  ATTENDANCE_ALREADY_MARKED: 409,
+  CORRECTION_REQUIRED: 403,
+  WRONG_SLOT: 409,
+  WRONG_EXAM: 409,
+  ADMIT_CARD_INVALID: 409,
+  OUTSIDE_SCAN_WINDOW: 409,
+  SLOT_NOT_COMPLETED: 409,
+  PENDING_ATTENDANCE: 409,
+  NOT_PRESENT: 409,
+  RESULT_ENTRY_CLOSED: 409,
+  RESULT_FINALIZED: 409,
+  RESULT_PUBLISHED: 409,
+  RESULTS_INCOMPLETE: 409,
+  ATTENDANCE_NOT_FINALIZED: 409,
+  IMPORT_HAS_ERRORS: 409,
+  IMPORT_IN_PROGRESS: 409,
+  RESULTS_NOT_FINALIZED: 409,
+  RANKING_NOT_READY: 409,
+  LEADERBOARD_HIDDEN: 403,
+>>>>>>> Stashed changes
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -394,6 +456,8 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   SESSION_ACTIVE_ELSEWHERE: 'This exam is open in another window.',
   SESSION_REPLACED:
     'This exam is open in another window. Continue there, or reload to take it over.',
+  ACTIVE_EXAM_SESSION:
+    'You have an exam in progress on another device. Continue it there, or ask your administrator for help.',
   IDEMPOTENCY_KEY_REUSED: 'This request key was already used for a different request.',
   THRESHOLD_NOT_REACHED: 'The proctoring violation threshold has not been reached.',
   ANSWER_KEY_VERSION_CONFLICT: 'The answer key version is not the next one for this exam.',
@@ -404,6 +468,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   EVALUATION_IN_PROGRESS: 'Evaluations of this exam are still in progress.',
   ALREADY_ELIGIBLE: 'This student is already eligible for this exam.',
   ELIGIBILITY_LOCKED: 'This eligibility has already been used and cannot be changed.',
+<<<<<<< Updated upstream
   STUDY_MATERIAL_NOT_FOUND: 'This study material was not found.',
   STUDY_MATERIAL_CONFLICT:
     'This study material was changed by someone else. Reload it and try again.',
@@ -419,6 +484,35 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   DEAD_LETTER_ALREADY_HANDLED: 'This message has already been replayed or resolved.',
   DEAD_LETTER_NOT_REPLAYABLE:
     'This message cannot be replayed: it is not a valid message of a supported type and version.',
+=======
+  LEVEL2_NOT_PUBLISHED: 'The Level 2 results are not published yet.',
+  VENUE_HAS_ALLOCATIONS: 'Students are allocated to this venue. Reallocate them first.',
+  CAPACITY_BELOW_ALLOCATED:
+    'The capacity cannot be lower than the number of students already allocated.',
+  ATTENDANCE_NOT_CONFIRMED: 'Confirm your attendance before downloading the admit card.',
+  CONFIRMATION_CLOSED: 'Attendance confirmation is not open.',
+  SLOT_OVERLAP: 'This slot overlaps another slot of the venue.',
+  VENUE_INACTIVE: 'This venue is not active.',
+  ATTENDANCE_ALREADY_MARKED: 'Attendance has already been marked for this student.',
+  CORRECTION_REQUIRED: 'This change needs the correction permission (level3:correct).',
+  WRONG_SLOT: 'This admit card is for a different venue slot.',
+  WRONG_EXAM: 'This admit card is for a different exam.',
+  ADMIT_CARD_INVALID: 'This admit card is not valid.',
+  OUTSIDE_SCAN_WINDOW: 'Attendance cannot be recorded outside the slot time.',
+  SLOT_NOT_COMPLETED: 'The slot has not finished yet.',
+  PENDING_ATTENDANCE: 'Some students still have pending attendance.',
+  NOT_PRESENT: 'The student was not marked present.',
+  RESULT_ENTRY_CLOSED: 'Result entry is not open.',
+  RESULT_FINALIZED: 'The result is finalized and cannot be changed this way.',
+  RESULT_PUBLISHED: 'The result is published and cannot be corrected.',
+  RESULTS_INCOMPLETE: 'Some present students have no result yet.',
+  ATTENDANCE_NOT_FINALIZED: 'Finalize the attendance first.',
+  IMPORT_HAS_ERRORS: 'The import has invalid rows.',
+  IMPORT_IN_PROGRESS: 'A result import is still being processed.',
+  RESULTS_NOT_FINALIZED: 'Finalize the results first.',
+  RANKING_NOT_READY: 'Calculate the ranking from the finalized results first.',
+  LEADERBOARD_HIDDEN: 'The leaderboard is not available.',
+>>>>>>> Stashed changes
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

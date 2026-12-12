@@ -183,6 +183,8 @@ export const RESUME_BLOCK_MESSAGES: Readonly<Record<string, string>> = {
   RESUME_NOT_ALLOWED: 'This exam cannot be resumed after it was left. You cannot continue it here.',
   SESSION_ACTIVE_ELSEWHERE:
     'This exam is open in another window and resuming from another window is not allowed. Close the other window or tab first, then try again.',
+  ACTIVE_EXAM_SESSION:
+    'This exam is already open on another device signed in to your account. Only one device can take the exam at a time, so you cannot continue it here. Continue on the other device, or ask your invigilator for help.',
 };
 
 const FINISHED_CODES = new Set([
@@ -242,7 +244,12 @@ export function mapRunnerError(error: unknown): RunnerError {
     return { kind: 'missing', code, message: 'This exam attempt could not be found.' };
   }
   if (api.kind === 'unauthorized') {
-    return { kind: 'signedOut', code, message: 'Please sign in again to continue your exam.' };
+    return {
+      kind: 'signedOut',
+      code,
+      message:
+        'You were signed out. If you signed in on another device, it took over your exam. Sign in again to continue; your exam time is not paused.',
+    };
   }
   if (api.kind === 'validation') {
     return { kind: 'invalid', code, message: 'That request was not accepted.' };

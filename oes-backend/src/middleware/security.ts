@@ -126,6 +126,8 @@ export function registerSecurity(app: Express, config: AppConfig): void {
         'X-Practice-Token',
         // The exam session of a running attempt (exam-runner module).
         'X-Exam-Session-Id',
+        // Non-reversible device hash for the single-exam-session policy (exam-single-session-api.md).
+        'X-Device-Fingerprint',
       ],
       exposedHeaders: ['X-Request-Id', 'Retry-After', 'Idempotent-Replay'],
       maxAge: 600,

@@ -2,7 +2,11 @@ import { apiClient } from '@/services/api/api-client';
 import { createQueryClient } from '@/services/api/query-client';
 import { authService, SESSION_QUERY_KEY } from '@/services/auth/auth-service';
 import { broadcastSession } from '@/services/auth/session-channel';
-import { installAuthInterceptor, installLoggingInterceptor } from '@/services/interceptors';
+import {
+  installAuthInterceptor,
+  installDeviceFingerprintInterceptor,
+  installLoggingInterceptor,
+} from '@/services/interceptors';
 import { store } from '@/store';
 import { sessionCleared, sessionExpired, sessionRefreshed } from '@/store/slices/auth-slice';
 import { notificationAdded, notificationsCleared } from '@/store/slices/notifications-slice';
@@ -73,4 +77,5 @@ function handleUnauthorized(): void {
 }
 
 installLoggingInterceptor(apiClient);
+installDeviceFingerprintInterceptor(apiClient);
 installAuthInterceptor(apiClient, { refresh: refreshSession, onUnauthorized: handleUnauthorized });

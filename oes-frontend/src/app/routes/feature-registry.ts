@@ -2,6 +2,7 @@ import { LayoutDashboard } from 'lucide-react';
 
 import { accountModule } from '@/features/account/routes';
 import { adminUsersModule } from '@/features/admin-users/routes';
+import { admitCardVerificationModule } from '@/features/admit-card-verification/routes';
 import { authenticationModule } from '@/features/authentication/routes';
 import { broadcastsModule } from '@/features/broadcasts/routes';
 import { competitionRegistrationModule } from '@/features/competition-registration/routes';
@@ -14,7 +15,9 @@ import { examTemplatesModule } from '@/features/exam-templates/routes';
 import { feeConfigurationModule } from '@/features/fee-configuration/routes';
 import { financialReportsModule } from '@/features/financial-reports/routes';
 import { guardianConsentModule } from '@/features/guardian-consent/routes';
+import { level3Module } from '@/features/level-3/routes';
 import { levelEligibilityModule } from '@/features/level-eligibility/routes';
+import { level3ResultsModule } from '@/features/level3-results/routes';
 import { messageNotificationsModule } from '@/features/message-notifications/routes';
 import { notificationChannelsModule } from '@/features/notification-channels/routes';
 import { notificationPreferencesModule } from '@/features/notification-preferences/routes';
@@ -40,6 +43,7 @@ import { studentExamResultModule } from '@/features/student-exam-result/routes';
 import { studentExamRunnerModule } from '@/features/student-exam-runner/routes';
 import { studentExamStartModule } from '@/features/student-exam-start/routes';
 import { studentLevel2Module } from '@/features/student-level-2/routes';
+import { studentLevel3Module } from '@/features/student-level-3/routes';
 import { studentProfileModule } from '@/features/student-profile/routes';
 import { studentResultsModule } from '@/features/student-results/routes';
 import { studentStudyMaterialsModule } from '@/features/student-study-materials/routes';
@@ -82,9 +86,13 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   examSchedulingModule,
   examEvaluationModule,
   levelEligibilityModule,
+  level3Module,
+  level3ResultsModule,
   studentExamEventsModule,
   studentExamStartModule,
   studentLevel2Module,
+  studentLevel3Module,
+  admitCardVerificationModule,
   studentExamRunnerModule,
   studentExamResultModule,
   guardianConsentModule,
