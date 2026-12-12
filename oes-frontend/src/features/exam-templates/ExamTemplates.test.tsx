@@ -16,6 +16,7 @@ import {
   type ExamTemplateOptions,
   type ExamTemplatePage,
   type ExamTemplateSummary,
+  type TemplateConfiguration,
   type TemplateValidation,
 } from '@/types/exam-templates';
 
@@ -89,6 +90,9 @@ const template = (overrides: Partial<ExamTemplate> = {}): ExamTemplate => ({
   negativeMarking: { enabled: false, marksPerWrongAnswer: null },
   passing: { overallPercentage: 40 },
   progression: { type: 'NONE', value: null },
+  resumePolicy: null,
+  proctoringPolicy: null,
+  scoringConfig: null,
   sections: [
     {
       id: 's1',
@@ -632,6 +636,29 @@ describe('new exam template', () => {
       negativeMarking: { enabled: false, marksPerWrongAnswer: null },
       passing: { overallPercentage: null },
       progression: { type: 'NONE', value: null },
+      resumePolicy: {
+        enabled: true,
+        maxResumes: 5,
+        allowNewTabResume: true,
+        allowBrowserRestart: true,
+        timerContinuesWhileOffline: true,
+      },
+      proctoringPolicy: {
+        enabled: true,
+        maxViolations: 5,
+        flagAfter: 3,
+        action: 'FLAG_FOR_REVIEW',
+      },
+      scoringConfig: {
+        scorePrecision: 2,
+        percentagePrecision: 2,
+        allowNegativeScores: false,
+        multipleChoice: null,
+        sectionMinimumPercentage: null,
+        tieBreakers: [],
+        qualification: { nextLevel: null },
+        sections: [],
+      },
       sections: [
         {
           name: 'Reasoning',
@@ -787,6 +814,135 @@ describe('draft exam template', () => {
       await screen.findByRole('heading', { name: 'Junior Level 1 (2027)', level: 1 }),
     ).toBeInTheDocument();
     expect(button('Save draft')).toBeDisabled();
+  });
+
+  it('shows the default resume policy and saves a changed limit with the configuration', async () => {
+    const user = userEvent.setup();
+    updateSpy.mockResolvedValue(template({ updatedAt: '2026-12-02T09:00:00.000Z' }));
+    await openDraft();
+    const policy = region('Resume policy');
+    const limit = within(policy).getByRole('textbox', { name: /Maximum number of resumes/ });
+    expect(limit).toHaveValue('5');
+    expect(within(policy).getByRole('switch', { name: /new tab or window/ })).toBeChecked();
+    expect(
+      within(policy).getByText(/timer keeps running while a student is offline/),
+    ).toBeInTheDocument();
+    await user.clear(limit);
+    await user.type(limit, '2');
+    await user.click(within(policy).getByRole('switch', { name: /browser was closed or crashed/ }));
+    await user.click(button('Save draft'));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(updateSpy).toHaveBeenCalledWith(
+      ID,
+      expect.objectContaining({
+        resumePolicy: {
+          enabled: true,
+          maxResumes: 2,
+          allowNewTabResume: true,
+          allowBrowserRestart: false,
+          timerContinuesWhileOffline: true,
+        },
+      }),
+      SAVED_AT,
+    );
+  });
+
+  it('refuses a resume limit above 20 and sends nothing', async () => {
+    const user = userEvent.setup();
+    await openDraft();
+    const policy = region('Resume policy');
+    const limit = within(policy).getByRole('textbox', { name: /Maximum number of resumes/ });
+    await user.clear(limit);
+    await user.type(limit, '21');
+    await user.click(button('Save draft'));
+    expect(await screen.findAllByText(/from 0 to 20/i)).not.toHaveLength(0);
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('shows the default proctoring policy and saves a changed one with the configuration', async () => {
+    const user = userEvent.setup();
+    updateSpy.mockResolvedValue(template({ updatedAt: '2026-12-02T09:00:00.000Z' }));
+    await openDraft();
+    const policy = region('Proctoring policy');
+    const limit = within(policy).getByRole('textbox', { name: /Violation limit/ });
+    const flag = within(policy).getByRole('textbox', { name: /Flag for review after/ });
+    expect(limit).toHaveValue('5');
+    expect(flag).toHaveValue('3');
+    expect(
+      within(policy).getByRole('radio', { name: /Flag the attempt for review/ }),
+    ).toBeChecked();
+    await user.clear(limit);
+    await user.type(limit, '4');
+    await user.click(within(policy).getByRole('radio', { name: /Submit the exam automatically/ }));
+    await user.click(button('Save draft'));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+    expect(updateSpy).toHaveBeenCalledWith(
+      ID,
+      expect.objectContaining({
+        proctoringPolicy: { enabled: true, maxViolations: 4, flagAfter: 3, action: 'FORCE_SUBMIT' },
+      }),
+      SAVED_AT,
+    );
+  });
+
+  it('shows the default scoring and saves tie-breakers in the order chosen', async () => {
+    const user = userEvent.setup();
+    updateSpy.mockResolvedValue(template({ updatedAt: '2026-12-02T09:00:00.000Z' }));
+    await openDraft();
+    const scoring = region('Scoring configuration');
+    expect(
+      within(scoring).getByRole('textbox', { name: /Decimals kept in the score/ }),
+    ).toHaveValue('2');
+    expect(
+      within(scoring).getByText(/Students with the same score share the same rank/),
+    ).toBeInTheDocument();
+    await user.click(within(scoring).getByRole('button', { name: /Earlier submission/ }));
+    await user.click(within(scoring).getByRole('button', { name: /More correct answers/ }));
+    await user.click(
+      within(scoring).getByRole('button', { name: /Move "More correct answers" up/ }),
+    );
+    await user.type(within(scoring).getByRole('textbox', { name: /Next level/ }), 'level 2');
+    await user.click(within(scoring).getByRole('radio', { name: /Partial marking/ }));
+    await user.click(button('Save draft'));
+    await waitFor(() => {
+      expect(updateSpy).toHaveBeenCalledTimes(1);
+    });
+    const [id, sent, readAt] = updateSpy.mock.calls[0] as [string, TemplateConfiguration, string];
+    expect(id).toBe(ID);
+    expect(readAt).toBe(SAVED_AT);
+    expect(sent.scoringConfig).toMatchObject({
+      tieBreakers: ['MORE_CORRECT', 'EARLIER_SUBMISSION'],
+      multipleChoice: 'PARTIAL_MARKING',
+      qualification: { nextLevel: 'LEVEL_2' },
+    });
+  });
+
+  it('refuses a score precision above 4 and sends nothing', async () => {
+    const user = userEvent.setup();
+    await openDraft();
+    const scoring = region('Scoring configuration');
+    const precision = within(scoring).getByRole('textbox', { name: /Decimals kept in the score/ });
+    await user.clear(precision);
+    await user.type(precision, '7');
+    await user.click(button('Save draft'));
+    expect(await screen.findAllByText(/from 0 to 4/i)).not.toHaveLength(0);
+    expect(updateSpy).not.toHaveBeenCalled();
+  });
+
+  it('refuses flagging after the limit and sends nothing', async () => {
+    const user = userEvent.setup();
+    await openDraft();
+    const policy = region('Proctoring policy');
+    const flag = within(policy).getByRole('textbox', { name: /Flag for review after/ });
+    await user.clear(flag);
+    await user.type(flag, '9');
+    await user.click(button('Save draft'));
+    expect(await screen.findAllByText(/cannot start after the limit/i)).not.toHaveLength(0);
+    expect(updateSpy).not.toHaveBeenCalled();
   });
 
   it('stops on a 409: keeps the entries and asks to load the latest version', async () => {
@@ -946,6 +1102,10 @@ describe('published exam template', () => {
       ...screen.getAllByRole('radio'),
       ...screen.getAllByRole('combobox'),
       screen.getByRole('switch', { name: /Negative marking/ }),
+      screen.getByRole('switch', { name: /Allow students to resume/ }),
+      screen.getByRole('switch', { name: /new tab or window/ }),
+      screen.getByRole('switch', { name: /browser was closed or crashed/ }),
+      screen.getByRole('switch', { name: /Allow negative scores/ }),
     ]) {
       expect(control).toBeDisabled();
     }

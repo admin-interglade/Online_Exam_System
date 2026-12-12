@@ -112,7 +112,13 @@ export function instructions(overrides: Partial<ExamInstructions> = {}): ExamIns
     submissionRules: ['The exam is submitted automatically when the time ends.'],
     instructions: ['Read each question carefully.', 'Do not refresh the browser.'],
     technicalRequirements: REQUIREMENTS,
-    proctoring: { enabled: true, summary: 'Your webcam and microphone must stay on.' },
+    proctoring: {
+      enabled: true,
+      summary: 'Your webcam and microphone must stay on.',
+      maxViolations: null,
+    },
+    fullscreenRequired: false,
+    resumePolicy: null,
     declaration: { version: '1.0', text: 'I have read and understood the exam instructions.' },
     eligibility: eligibility(),
     ...overrides,
@@ -134,7 +140,7 @@ export function minimalInstructions(overrides: Partial<ExamInstructions> = {}): 
     passingPercentage: null,
     submissionRules: [],
     instructions: [],
-    proctoring: { enabled: false, summary: '' },
+    proctoring: { enabled: false, summary: '', maxViolations: null },
     ...overrides,
   });
 }

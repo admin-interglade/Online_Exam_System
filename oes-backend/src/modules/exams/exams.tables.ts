@@ -50,6 +50,10 @@ export interface ExamsTable {
   age_max: Generated<number | null>;
   /** The exam template version this exam follows (migration 202612090001); null when none. */
   template_version_id: Generated<string | null>;
+  /** Bumped by a re-evaluation (migration 202612150001): part of the evaluation job key. */
+  answer_key_version: Generated<number>;
+  /** An exam of level 2+ may charge an exam fee before the first attempt (migration 202612160001). */
+  fee_required_for_first_attempt: Generated<boolean>;
   /** Exam scheduling (migration 202612090002, ADR 0021). */
   allocation_mode: Generated<'ADMIN_ASSIGNED' | 'SELF_SELECT'>;
   cancelled_at: Generated<Date | null>;
@@ -75,6 +79,7 @@ export const EXAM_ATTEMPT_STATUSES = [
   'IN_PROGRESS',
   'SUBMITTED',
   'AUTO_SUBMITTED',
+  'FORCED_SUBMITTED',
   'ABANDONED',
   'DISQUALIFIED',
 ] as const;
@@ -99,6 +104,23 @@ export interface ExamAttemptsTable {
   ip: string | null;
   user_agent: string | null;
   disqualified_reason: string | null;
+  /** Exam runner (migration 202612120001): highest section entered, activity, how submitted. */
+  current_section_position: Generated<number>;
+  last_activity_at: Date | null;
+  submission_type: 'MANUAL' | 'TIMEOUT' | 'PROCTOR_FORCED' | null;
+  /** Answer recovery (migration 202612130001): resume policy captured at start and its use. */
+  resume_count: Generated<number>;
+  max_resumes: number | null;
+  resume_policy: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
+  last_resumed_at: Date | null;
+  active_session_id: string | null;
+  /** Exam submission (migration 202612140001): proctoring policy captured at start, forced submit. */
+  proctoring_policy: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
+  forced_reason: string | null;
+  forced_by: string | null;
+  forced_at: Date | null;
+  /** The rules captured at start (migration 202612160001, docs/level-eligibility-api.md). */
+  rules_snapshot: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

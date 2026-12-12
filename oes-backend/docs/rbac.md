@@ -53,6 +53,7 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `questions:manage`                  | Create and change questions                                                | ✓         | ✓            |              |         |         |
 | `attempts:take`                     | Start and submit exam attempts                                             |           |              |              | ✓       |         |
 | `attempts:read`                     | View exam attempts                                                         | ✓         | ✓            | ✓            | ✓       |         |
+| `attempts:force-submit`             | Force-submit a running exam attempt (proctoring action)                    | ✓         | ✓            |              |         |         |
 | `results:read`                      | View results and performance                                               | ✓         | ✓            | ✓            | ✓       |         |
 | `results:publish`                   | Compute, override and publish results                                      | ✓         | ✓            |              |         |         |
 | `payments:create`                   | Pay registration and exam fees                                             |           |              |              | ✓       |         |

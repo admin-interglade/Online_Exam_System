@@ -313,6 +313,13 @@ export const envSchema = z
     JOBS_ENABLED: flag(true),
     JOBS_POLL_INTERVAL_MS: int(2_000, 200, 60_000),
 
+    // Exam evaluation (docs/exam-evaluation-api.md): a worker claims queued evaluation jobs with
+    // FOR UPDATE SKIP LOCKED, so any number of instances can run it. Concurrency is the number of
+    // attempts one instance evaluates in parallel (keep it below the database pool size).
+    EVALUATION_WORKER_ENABLED: flag(true),
+    EVALUATION_WORKER_CONCURRENCY: int(4, 1, 64),
+    EVALUATION_WORKER_BATCH_SIZE: int(25, 1, 500),
+
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   })

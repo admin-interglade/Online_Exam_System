@@ -57,6 +57,107 @@ export interface TemplateSection extends TemplateSectionInput {
   readonly position: number;
 }
 
+/**
+ * What a student may do when an attempt is interrupted (docs/exam-recovery-api.md). Captured per
+ * attempt when it starts. The clock never pauses while a student is offline, so
+ * `timerContinuesWhileOffline` is always true.
+ */
+export interface ResumePolicy {
+  readonly enabled: boolean;
+  readonly maxResumes: number;
+  readonly allowNewTabResume: boolean;
+  readonly allowBrowserRestart: boolean;
+  readonly timerContinuesWhileOffline: true;
+}
+
+export const MAX_RESUMES_LIMIT = 20;
+
+/** The built-in policy, used when a template has none and the organization sets none. */
+export const DEFAULT_RESUME_POLICY: ResumePolicy = {
+  enabled: true,
+  maxResumes: 5,
+  allowNewTabResume: true,
+  allowBrowserRestart: true,
+  timerContinuesWhileOffline: true,
+};
+
+/** What a proctoring violation count leads to (docs/exam-submission-api.md). */
+export type ProctoringAction = 'WARN' | 'FLAG_FOR_REVIEW' | 'FORCE_SUBMIT';
+
+/**
+ * When violations are flagged for review or end the attempt. The server counts the violations
+ * from the events it stored, never from the browser. Captured per attempt when it starts.
+ */
+export interface ProctoringPolicy {
+  readonly enabled: boolean;
+  readonly maxViolations: number;
+  readonly flagAfter: number;
+  readonly action: ProctoringAction;
+}
+
+export const PROCTORING_ACTIONS: readonly ProctoringAction[] = [
+  'WARN',
+  'FLAG_FOR_REVIEW',
+  'FORCE_SUBMIT',
+];
+export const MAX_VIOLATIONS_LIMIT = 50;
+
+/** The built-in policy, used when a template has none and the organization sets none. */
+export const DEFAULT_PROCTORING_POLICY: ProctoringPolicy = {
+  enabled: true,
+  maxViolations: 5,
+  flagAfter: 3,
+  action: 'FLAG_FOR_REVIEW',
+};
+
+/** How ties in the ranking are broken (docs/exam-evaluation-api.md); empty = ties share a rank. */
+export type TieBreaker =
+  'MORE_CORRECT' | 'FEWER_INCORRECT' | 'HIGHER_SECTION_SCORE' | 'EARLIER_SUBMISSION';
+
+export const TIE_BREAKERS: readonly TieBreaker[] = [
+  'MORE_CORRECT',
+  'FEWER_INCORRECT',
+  'HIGHER_SECTION_SCORE',
+  'EARLIER_SUBMISSION',
+];
+
+export type MultipleChoiceScoring = 'ALL_OR_NOTHING' | 'PARTIAL_MARKING';
+export const MULTIPLE_CHOICE_SCORING: readonly MultipleChoiceScoring[] = [
+  'ALL_OR_NOTHING',
+  'PARTIAL_MARKING',
+];
+
+/**
+ * How the evaluation workers score the exam (docs/exam-evaluation-api.md). Rounding happens only
+ * when scores and percentages are stored. `sections` (per-section marking overrides) is kept as
+ * the server sent it: this form does not edit it, but saving never drops it.
+ */
+export interface ScoringConfig {
+  readonly scorePrecision: number;
+  readonly percentagePrecision: number;
+  readonly allowNegativeScores: boolean;
+  readonly multipleChoice: MultipleChoiceScoring | null;
+  readonly sectionMinimumPercentage: number | null;
+  readonly tieBreakers: readonly TieBreaker[];
+  readonly qualification: { readonly nextLevel: string | null };
+  readonly sections: readonly Readonly<Record<string, unknown>>[];
+}
+
+export const MAX_PRECISION = 4;
+export const NEXT_LEVEL_MAX_LENGTH = 40;
+
+/** The built-in scoring, used when a template has none. */
+export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
+  scorePrecision: 2,
+  percentagePrecision: 2,
+  allowNegativeScores: false,
+  multipleChoice: null,
+  sectionMinimumPercentage: null,
+  tieBreakers: [],
+  qualification: { nextLevel: null },
+  sections: [],
+};
+
 /** The whole configuration of a draft version (POST and PUT body). */
 export interface TemplateConfiguration {
   readonly name: string;
@@ -71,6 +172,9 @@ export interface TemplateConfiguration {
   };
   readonly passing: { readonly overallPercentage: number | null };
   readonly progression: { readonly type: ProgressionType; readonly value: number | null };
+  readonly resumePolicy: ResumePolicy;
+  readonly proctoringPolicy: ProctoringPolicy;
+  readonly scoringConfig: ScoringConfig;
   readonly sections: readonly TemplateSectionInput[];
 }
 
@@ -138,6 +242,12 @@ export interface ExamTemplate {
   readonly negativeMarking: TemplateConfiguration['negativeMarking'];
   readonly passing: TemplateConfiguration['passing'];
   readonly progression: TemplateConfiguration['progression'];
+  /** Null: the template sets none, the organization setting or the built-in policy applies. */
+  readonly resumePolicy: ResumePolicy | null;
+  /** Null: the template sets none, the organization setting or the built-in policy applies. */
+  readonly proctoringPolicy: ProctoringPolicy | null;
+  /** Null: the template sets none, the built-in scoring applies. */
+  readonly scoringConfig: ScoringConfig | null;
   readonly sections: readonly TemplateSection[];
   readonly totalQuestions: number;
   readonly totalMarks: number;

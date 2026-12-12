@@ -51,6 +51,11 @@ export class ApiError extends Error {
   readonly code: string | undefined;
   /** Field-level details from the backend error body; empty when there were none. */
   readonly fieldErrors: readonly ApiFieldError[];
+  /**
+   * The backend `error` object as sent, for the few errors that carry extra data (for example the
+   * server's current answer on a stale write). Never shown to the user.
+   */
+  readonly errorBody: Readonly<Record<string, unknown>> | undefined;
   /** Seconds from the `Retry-After` response header (429, 423, 503), when present. */
   readonly retryAfterSeconds: number | undefined;
   /** Safe, user-facing message. */
@@ -67,6 +72,7 @@ export class ApiError extends Error {
       code?: string;
       fieldErrors?: readonly ApiFieldError[];
       retryAfterSeconds?: number;
+      errorBody?: Readonly<Record<string, unknown>>;
     } = {},
   ) {
     super(API_ERROR_MESSAGES[kind], { cause: options.cause });
@@ -78,6 +84,7 @@ export class ApiError extends Error {
     this.code = options.code;
     this.fieldErrors = options.fieldErrors ?? [];
     this.retryAfterSeconds = options.retryAfterSeconds;
+    this.errorBody = options.errorBody;
   }
 
   /** Errors the user can't fix by retrying the same request. */
@@ -119,7 +126,11 @@ const FIELD_LOCATION_PREFIX = /^(body|query|params|headers)\./;
  * `{ "error": { "code", "message", "correlationId", "details"?: [{ "field"?, "issue" }] } }`.
  * Anything else yields no code and no field errors. `message` is deliberately ignored.
  */
-function readErrorBody(data: unknown): { code?: string; fieldErrors: ApiFieldError[] } {
+function readErrorBody(data: unknown): {
+  code?: string;
+  fieldErrors: ApiFieldError[];
+  errorBody?: UnknownRecord;
+} {
   const error = isRecord(data) ? data.error : undefined;
   if (!isRecord(error)) return { fieldErrors: [] };
   const code = typeof error.code === 'string' ? error.code : undefined;
@@ -129,7 +140,7 @@ function readErrorBody(data: unknown): { code?: string; fieldErrors: ApiFieldErr
     const issue = typeof detail.issue === 'string' ? detail.issue : '';
     return [{ field: detail.field.replace(FIELD_LOCATION_PREFIX, ''), issue }];
   });
-  return { code, fieldErrors };
+  return { code, fieldErrors, errorBody: error };
 }
 
 /** Converts anything thrown during a request into an ApiError. */

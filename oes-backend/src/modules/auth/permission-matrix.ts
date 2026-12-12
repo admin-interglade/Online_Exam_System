@@ -99,6 +99,11 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
   { code: 'questions:manage', description: 'Create and change questions', roles: CENTRAL },
   { code: 'attempts:take', description: 'Start and submit exam attempts', roles: [STUDENT] },
   { code: 'attempts:read', description: 'View exam attempts', roles: EVERYONE },
+  {
+    code: 'attempts:force-submit',
+    description: 'Force-submit a running exam attempt (proctoring action)',
+    roles: CENTRAL,
+  },
   { code: 'results:read', description: 'View results and performance', roles: EVERYONE },
   { code: 'results:publish', description: 'Compute, override and publish results', roles: CENTRAL },
   // Payments

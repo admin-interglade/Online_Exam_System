@@ -589,12 +589,9 @@ describe('starting the exam', () => {
       finish(STARTED);
       await Promise.resolve();
     });
-    expect(
-      await screen.findByText('The exam screen is not available in this version yet.'),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(ATTEMPT_URL);
-    expect(screen.getByText('Attempt started')).toBeInTheDocument();
-    expect(screen.getByRole('timer')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(ATTEMPT_URL);
+    });
   });
 
   it('stays on the page, shows every returned reason and re-reads the eligibility when refused', async () => {
@@ -674,64 +671,5 @@ describe('loading and errors', () => {
       expect(router.state.location.pathname).toBe('/app/unauthorized');
     });
     expect(instructionsSpy).not.toHaveBeenCalled();
-  });
-});
-
-describe('exam started page', () => {
-  it('confirms the attempt with the server times and counts down from the server clock', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-10T09:10:00.000Z'));
-    await renderAt(ATTEMPT_URL, { attempt: STARTED, offsetMs: 0 });
-    expect(
-      await screen.findByText('The exam screen is not available in this version yet.'),
-    ).toBeInTheDocument();
-    expect(screen.getByText('Attempt started')).toBeInTheDocument();
-    expect(screen.getByText('Started (server time)')).toBeInTheDocument();
-    expect(screen.getByText('Ends (server time)')).toBeInTheDocument();
-    expect(screen.getByRole('timer')).toHaveTextContent('35 min 00 sec');
-    const backLinks = screen.getAllByRole('link', { name: 'Back to the exam page' });
-    expect(backLinks.length).toBeGreaterThan(0);
-    for (const link of backLinks) expect(link).toHaveAttribute('href', EXAM_URL);
-    expect(screen.getByRole('link', { name: 'Go to the exam schedule' })).toBeInTheDocument();
-    // It never shows questions or answers.
-    expect(screen.queryByRole('radio')).toBeNull();
-    expect(instructionsSpy).not.toHaveBeenCalled();
-  });
-
-  it('shows when the time is up', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-10T10:00:00.000Z'));
-    await renderAt(ATTEMPT_URL, { attempt: STARTED, offsetMs: 0 });
-    expect(await screen.findByRole('timer')).toHaveTextContent('Time is up');
-  });
-
-  it('finds the running attempt again after a reload, from the server', async () => {
-    instructionsSpy.mockResolvedValue(
-      instructions({
-        eligibility: eligibility({
-          attempt: {
-            number: 1,
-            used: 0,
-            max: 1,
-            existing: {
-              attemptId: STARTED.attemptId,
-              status: 'IN_PROGRESS',
-              startedAt: STARTED.startedAt,
-              expiresAt: STARTED.expiresAt,
-            },
-          },
-        }),
-      }),
-    );
-    await renderAt(ATTEMPT_URL);
-    expect(await screen.findByText('Attempt in progress')).toBeInTheDocument();
-    expect(screen.getByRole('timer')).toBeInTheDocument();
-    expect(instructionsSpy).toHaveBeenCalledTimes(1);
-  });
-
-  it('says so when no running attempt has this reference', async () => {
-    await renderAt(ATTEMPT_URL);
-    expect(await screen.findByText('No running attempt found')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to the exam schedule' })).toBeInTheDocument();
   });
 });

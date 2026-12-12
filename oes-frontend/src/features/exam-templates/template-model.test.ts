@@ -10,6 +10,7 @@ import {
   emptyTemplate,
   fieldLabel,
   levelDefault,
+  normalizeLevelCode,
   orderedErrors,
   sameValues,
   sectionTotals,
@@ -17,6 +18,7 @@ import {
   serverErrors,
   type TemplateValues,
   toConfiguration,
+  toFormField,
   validateTemplate,
 } from './template-model';
 
@@ -166,6 +168,29 @@ describe('exam template model', () => {
       negativeMarking: { enabled: true, marksPerWrongAnswer: 0.25 },
       passing: { overallPercentage: 40 },
       progression: { type: 'PERCENTILE', value: 90 },
+      resumePolicy: {
+        enabled: true,
+        maxResumes: 5,
+        allowNewTabResume: true,
+        allowBrowserRestart: true,
+        timerContinuesWhileOffline: true,
+      },
+      proctoringPolicy: {
+        enabled: true,
+        maxViolations: 5,
+        flagAfter: 3,
+        action: 'FLAG_FOR_REVIEW',
+      },
+      scoringConfig: {
+        scorePrecision: 2,
+        percentagePrecision: 2,
+        allowNegativeScores: false,
+        multipleChoice: null,
+        sectionMinimumPercentage: null,
+        tieBreakers: [],
+        qualification: { nextLevel: null },
+        sections: [],
+      },
       sections: [
         {
           name: 'Arithmetic',
@@ -284,5 +309,179 @@ describe('exam template model', () => {
       ),
     ).toEqual(DEFAULT_QUERY);
     expect(hasFilters(DEFAULT_QUERY)).toBe(false);
+  });
+});
+
+describe('resume policy', () => {
+  it('starts with the default policy and sends it with the configuration', () => {
+    const values = valid();
+    expect(values).toMatchObject({
+      resumeEnabled: true,
+      maxResumes: '5',
+      allowNewTabResume: true,
+      allowBrowserRestart: true,
+    });
+    expect(toConfiguration(values).resumePolicy).toEqual({
+      enabled: true,
+      maxResumes: 5,
+      allowNewTabResume: true,
+      allowBrowserRestart: true,
+      timerContinuesWhileOffline: true,
+    });
+  });
+
+  it('accepts 0 to 20 whole resumes and refuses anything else while resuming is on', () => {
+    const limit = (maxResumes: string) => validateTemplate(valid({ maxResumes })).maxResumes;
+    expect(limit('0')).toBeUndefined();
+    expect(limit('20')).toBeUndefined();
+    expect(limit('21')).toMatch(/0 to 20/);
+    expect(limit('-1')).toMatch(/0 to 20/);
+    expect(limit('2.5')).toMatch(/0 to 20/);
+    expect(limit('')).toMatch(/Enter how many/);
+  });
+
+  it('ignores the limit and sends 0 when resuming is off', () => {
+    const off = valid({ resumeEnabled: false, maxResumes: 'abc' });
+    expect(validateTemplate(off).maxResumes).toBeUndefined();
+    expect(toConfiguration(off).resumePolicy).toMatchObject({ enabled: false, maxResumes: 0 });
+  });
+
+  it('maps a backend error on the policy to the limit field', () => {
+    expect(toFormField('resumePolicy.maxResumes')).toBe('maxResumes');
+  });
+});
+
+describe('proctoring policy', () => {
+  it('starts with the default policy and sends it with the configuration', () => {
+    const values = valid();
+    expect(values).toMatchObject({
+      proctorEnabled: true,
+      maxViolations: '5',
+      flagAfter: '3',
+      proctorAction: 'FLAG_FOR_REVIEW',
+    });
+    expect(toConfiguration(values).proctoringPolicy).toEqual({
+      enabled: true,
+      maxViolations: 5,
+      flagAfter: 3,
+      action: 'FLAG_FOR_REVIEW',
+    });
+  });
+
+  it('accepts 1 to 50 whole violations and refuses anything else', () => {
+    const limit = (maxViolations: string) =>
+      validateTemplate(valid({ maxViolations })).maxViolations;
+    expect(limit('1')).toBeUndefined();
+    expect(limit('50')).toBeUndefined();
+    expect(limit('0')).toMatch(/1 to 50/);
+    expect(limit('51')).toMatch(/1 to 50/);
+    expect(limit('2.5')).toMatch(/1 to 50/);
+    expect(limit('')).toMatch(/Enter the number/);
+  });
+
+  it('does not let flagging start after the limit', () => {
+    const errors = validateTemplate(valid({ maxViolations: '4', flagAfter: '5' }));
+    expect(errors.flagAfter).toMatch(/cannot start after the limit/);
+    expect(
+      validateTemplate(valid({ maxViolations: '4', flagAfter: '4' })).flagAfter,
+    ).toBeUndefined();
+  });
+
+  it('ignores the numbers when the policy is off', () => {
+    const off = valid({ proctorEnabled: false, maxViolations: 'abc', flagAfter: '' });
+    expect(validateTemplate(off).maxViolations).toBeUndefined();
+    expect(toConfiguration(off).proctoringPolicy).toMatchObject({ enabled: false });
+  });
+
+  it('maps backend errors on the policy to its fields', () => {
+    expect(toFormField('proctoringPolicy.maxViolations')).toBe('maxViolations');
+    expect(toFormField('proctoringPolicy.flagAfter')).toBe('flagAfter');
+  });
+});
+
+describe('scoring configuration', () => {
+  it('starts with the default scoring and sends it with the configuration', () => {
+    const values = valid();
+    expect(values).toMatchObject({
+      scorePrecision: '2',
+      percentagePrecision: '2',
+      allowNegativeScores: false,
+      multipleChoice: '',
+      sectionMinPercent: '',
+      tieBreakers: [],
+      nextLevel: '',
+    });
+    expect(toConfiguration(values).scoringConfig).toEqual({
+      scorePrecision: 2,
+      percentagePrecision: 2,
+      allowNegativeScores: false,
+      multipleChoice: null,
+      sectionMinimumPercentage: null,
+      tieBreakers: [],
+      qualification: { nextLevel: null },
+      sections: [],
+    });
+  });
+
+  it('accepts 0 to 4 decimals and refuses anything else', () => {
+    const score = (scorePrecision: string) =>
+      validateTemplate(valid({ scorePrecision })).scorePrecision;
+    expect(score('0')).toBeUndefined();
+    expect(score('4')).toBeUndefined();
+    expect(score('5')).toMatch(/0 to 4/);
+    expect(score('1.5')).toMatch(/0 to 4/);
+    expect(score('')).toMatch(/Enter the decimals/);
+    expect(validateTemplate(valid({ percentagePrecision: '9' })).percentagePrecision).toMatch(
+      /0 to 4/,
+    );
+  });
+
+  it('keeps the section minimum percentage between 0 and 100, and optional', () => {
+    const minimum = (sectionMinPercent: string) =>
+      validateTemplate(valid({ sectionMinPercent })).sectionMinPercent;
+    expect(minimum('')).toBeUndefined();
+    expect(minimum('40')).toBeUndefined();
+    expect(minimum('100')).toBeUndefined();
+    expect(minimum('101')).toMatch(/0 to 100/);
+    expect(minimum('abc')).toMatch(/0 to 100/);
+    expect(
+      toConfiguration(valid({ sectionMinPercent: '40' })).scoringConfig.sectionMinimumPercentage,
+    ).toBe(40);
+  });
+
+  it('writes the next level as the backend stores level codes', () => {
+    expect(normalizeLevelCode(' level 2 ')).toBe('LEVEL_2');
+    expect(normalizeLevelCode('Level-3')).toBe('LEVEL_3');
+    expect(toConfiguration(valid({ nextLevel: 'level 2' })).scoringConfig.qualification).toEqual({
+      nextLevel: 'LEVEL_2',
+    });
+    expect(validateTemplate(valid({ nextLevel: '2nd' })).nextLevel).toMatch(
+      /starting with a letter/,
+    );
+    expect(validateTemplate(valid({ nextLevel: 'Level 2' })).nextLevel).toBeUndefined();
+    expect(validateTemplate(valid({ nextLevel: 'A'.repeat(41) })).nextLevel).toBeDefined();
+  });
+
+  it('sends the tie-breakers in the order chosen and keeps the section overrides untouched', () => {
+    const overrides = [{ position: 2, negativeMarks: 0.5 }];
+    const config = toConfiguration(
+      valid({
+        tieBreakers: ['EARLIER_SUBMISSION', 'MORE_CORRECT'],
+        multipleChoice: 'PARTIAL_MARKING',
+        allowNegativeScores: true,
+        scoringSections: overrides,
+      }),
+    ).scoringConfig;
+    expect(config.tieBreakers).toEqual(['EARLIER_SUBMISSION', 'MORE_CORRECT']);
+    expect(config.multipleChoice).toBe('PARTIAL_MARKING');
+    expect(config.allowNegativeScores).toBe(true);
+    expect(config.sections).toEqual(overrides);
+  });
+
+  it('maps backend errors on the scoring configuration to its fields', () => {
+    expect(toFormField('scoringConfig.scorePrecision')).toBe('scorePrecision');
+    expect(toFormField('scoringConfig.sectionMinimumPercentage')).toBe('sectionMinPercent');
+    expect(toFormField('scoringConfig.qualification.nextLevel')).toBe('nextLevel');
+    expect(toFormField('scoringConfig.tieBreakers.0')).toBe('tieBreakers');
   });
 });

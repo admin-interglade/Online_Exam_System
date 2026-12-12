@@ -2,6 +2,7 @@ import { Card } from '@/components/common/Card';
 import {
   type ExamInstructions,
   type RequirementLevel,
+  type ResumePolicy,
   type TechnicalRequirements,
 } from '@/types/exam-eligibility';
 
@@ -14,6 +15,26 @@ const REQUIREMENT_TEXT: Readonly<Record<RequirementLevel, string>> = {
 };
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
+
+/** What happens if the connection or the browser is lost. The server enforces every limit. */
+function ResumeRules({ policy }: { policy: ResumePolicy }) {
+  if (!policy.enabled) {
+    return <li>If you leave the exam page you cannot come back to it.</li>;
+  }
+  return (
+    <>
+      <li>
+        You can come back to your exam up to {String(policy.maxResumes)}{' '}
+        {plural(policy.maxResumes, 'time', 'times')} if your connection or browser fails. The timer
+        keeps running while you are away.
+      </li>
+      {!policy.allowNewTabResume && <li>Do not open the exam in a second window.</li>}
+      {!policy.allowBrowserRestart && (
+        <li>If your browser closes, you cannot continue the exam.</li>
+      )}
+    </>
+  );
+}
 
 function Facts({ data }: { data: ExamInstructions }) {
   const marking = data.markingScheme;
@@ -164,6 +185,24 @@ export function InstructionsPanel({ data }: { data: ExamInstructions }) {
               Proctoring: {data.proctoring.enabled ? 'on' : 'off'}
             </h3>
             {data.proctoring.summary !== '' && <p>{data.proctoring.summary}</p>}
+            {data.proctoring.maxViolations !== null && (
+              <p>
+                Leaving the exam screen too many times (more than{' '}
+                {String(data.proctoring.maxViolations)}) can end your exam automatically.
+              </p>
+            )}
+          </section>
+        )}
+
+        {(data.fullscreenRequired || data.resumePolicy !== null) && (
+          <section aria-labelledby="rules-of-attempt-heading" className={styles.block}>
+            <h3 id="rules-of-attempt-heading" className={styles.blockTitle}>
+              During the exam
+            </h3>
+            <ul className={styles.plainList}>
+              {data.fullscreenRequired && <li>The exam runs in full screen. Do not leave it.</li>}
+              {data.resumePolicy !== null && <ResumeRules policy={data.resumePolicy} />}
+            </ul>
           </section>
         )}
 

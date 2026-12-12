@@ -121,6 +121,19 @@ function versionValues(body: TemplateConfigurationBody) {
     overall_pass_percentage: body.passing.overallPercentage,
     progression_type: body.progression.type,
     progression_value: body.progression.value,
+    // undefined = leave as is (update) / no policy (create); null clears it.
+    resume_policy:
+      body.resumePolicy === undefined || body.resumePolicy === null
+        ? body.resumePolicy
+        : JSON.stringify(body.resumePolicy),
+    proctoring_policy:
+      body.proctoringPolicy === undefined || body.proctoringPolicy === null
+        ? body.proctoringPolicy
+        : JSON.stringify(body.proctoringPolicy),
+    scoring_config:
+      body.scoringConfig === undefined || body.scoringConfig === null
+        ? body.scoringConfig
+        : JSON.stringify(body.scoringConfig),
   };
 }
 
@@ -198,6 +211,9 @@ function toDto(
     negativeMarking: config.negativeMarking,
     passing: config.passing,
     progression: config.progression,
+    resumePolicy: version.resume_policy,
+    proctoringPolicy: version.proctoring_policy,
+    scoringConfig: version.scoring_config,
     sections: sections.map((row) => ({
       id: row.id,
       position: row.position,
@@ -434,7 +450,18 @@ export class ExamTemplatesService {
       action: 'exam-templates.template.updated',
       outcome: 'success',
       resource: { type: 'exam-template', id },
-      metadata: { version: updated.version },
+      metadata: {
+        version: updated.version,
+        ...(configuration.resumePolicy === undefined
+          ? {}
+          : { resumePolicy: JSON.stringify(configuration.resumePolicy) }),
+        ...(configuration.proctoringPolicy === undefined
+          ? {}
+          : { proctoringPolicy: JSON.stringify(configuration.proctoringPolicy) }),
+        ...(configuration.scoringConfig === undefined
+          ? {}
+          : { scoringConfig: JSON.stringify(configuration.scoringConfig) }),
+      },
     });
     return updated;
   }
@@ -607,6 +634,11 @@ export class ExamTemplatesService {
           overall_pass_percentage: source.overall_pass_percentage,
           progression_type: source.progression_type,
           progression_value: source.progression_value,
+          resume_policy: source.resume_policy === null ? null : JSON.stringify(source.resume_policy),
+          proctoring_policy:
+            source.proctoring_policy === null ? null : JSON.stringify(source.proctoring_policy),
+          scoring_config:
+            source.scoring_config === null ? null : JSON.stringify(source.scoring_config),
           validation: null,
           validated_at: null,
           published_at: null,

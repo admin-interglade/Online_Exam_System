@@ -34,7 +34,6 @@ import {
   type FailureView,
   loadFailure,
   modeLabel,
-  serverOffsetMs,
   startFailure,
 } from '../exam-start-model';
 import { STUDENT_EXAM_START_PATHS } from '../paths';
@@ -184,17 +183,11 @@ function OnlineExamView({ examId, data, refreshing, onRefresh }: OnlineProps): R
   const onStart = () => {
     if (start.isPending || !canStart) return;
     setFailure(null);
-    const sentAt = Date.now();
     start.mutate(undefined, {
       onSuccess: (attempt) => {
-        // The server confirmed the attempt: only now does the next screen open. Its clock offset
-        // is learned from the attempt's own server-set start time.
-        void navigate(STUDENT_EXAM_START_PATHS.attempt(examId, attempt.attemptId), {
-          state: {
-            attempt,
-            offsetMs: serverOffsetMs(attempt.startedAt, Math.max(sentAt, Date.now())),
-          },
-        });
+        // The server confirmed the attempt: only now does the exam screen open. It reads the
+        // attempt and the server clock from the server itself.
+        void navigate(STUDENT_EXAM_START_PATHS.attempt(examId, attempt.attemptId));
       },
       onError: (error) => {
         setFailure(startFailure(normalizeApiError(error)));

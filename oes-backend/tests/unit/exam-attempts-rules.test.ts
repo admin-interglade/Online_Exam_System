@@ -8,6 +8,8 @@ import {
   type Checks,
   computeExpiresAt,
   consentCheck,
+  examFeeCheck,
+  examFeeRequired,
   failedCodes,
   failedDetails,
   feeCheck,
@@ -98,7 +100,43 @@ describe('category', () => {
   });
 });
 
+describe('exam fee', () => {
+  it('is due only for level 2+, when the exam asks for it, before the first attempt', () => {
+    const due = {
+      sequence: 2,
+      flag: true,
+      feeAmount: 500,
+      completedAttempts: 0,
+      running: false,
+    };
+    expect(examFeeRequired(due)).toBe(true);
+    expect(examFeeRequired({ ...due, sequence: 1 })).toBe(false);
+    expect(examFeeRequired({ ...due, flag: false })).toBe(false);
+    expect(examFeeRequired({ ...due, feeAmount: 0 })).toBe(false);
+    expect(examFeeRequired({ ...due, completedAttempts: 1 })).toBe(false);
+    expect(examFeeRequired({ ...due, running: true })).toBe(false);
+    expect(examFeeCheck({ required: false, paid: false })).toMatchObject({ passed: true });
+    expect(examFeeCheck({ required: true, paid: true })).toMatchObject({ passed: true });
+    expect(examFeeCheck({ required: true, paid: false })).toEqual({
+      passed: false,
+      code: 'EXAM_FEE_UNPAID',
+      message: 'The exam fee must be paid before starting this exam.',
+    });
+  });
+});
+
 describe('level progression', () => {
+  it('reports an expired or withdrawn eligibility', () => {
+    expect(levelCheck({ sequence: 2, prerequisite: 'QUALIFIED', eligibility: 'EXPIRED' })).toEqual({
+      passed: false,
+      code: 'ELIGIBILITY_EXPIRED',
+      message: 'Your eligibility for this exam has expired.',
+    });
+    expect(
+      levelCheck({ sequence: 2, prerequisite: 'QUALIFIED', eligibility: 'NOT_ELIGIBLE' }).code,
+    ).toBe('ELIGIBILITY_REVOKED');
+  });
+
   it('maps a level code to LEVEL_n and the level to a mode', () => {
     expect(levelKey('Level 1')).toBe('LEVEL_1');
     expect(levelKey(' level-2 ')).toBe('LEVEL_2');
@@ -110,7 +148,7 @@ describe('level progression', () => {
   });
 
   it('has no prerequisite for level 1', () => {
-    expect(levelCheck({ sequence: 1, prerequisite: 'NONE' })).toEqual({
+    expect(levelCheck({ sequence: 1, prerequisite: 'NONE', eligibility: null })).toEqual({
       passed: true,
       code: null,
       message: 'Student is eligible for this exam level.',
@@ -145,27 +183,36 @@ describe('level progression', () => {
 
   it('asks for Level 1 before Level 2 with the exact message', () => {
     for (const prerequisite of ['NONE', 'NOT_QUALIFIED'] as const) {
-      expect(levelCheck({ sequence: 2, prerequisite })).toEqual({
+      expect(levelCheck({ sequence: 2, prerequisite, eligibility: null })).toEqual({
         passed: false,
         code: 'LEVEL_NOT_QUALIFIED',
         message: 'You must qualify Level 1 before starting Level 2.',
       });
     }
-    expect(levelCheck({ sequence: 2, prerequisite: 'QUALIFIED' }).passed).toBe(true);
-    expect(levelCheck({ sequence: 2, prerequisite: 'PENDING' })).toMatchObject({
+    // A qualified result alone is not enough: the exam needs its eligibility record.
+    expect(levelCheck({ sequence: 2, prerequisite: 'QUALIFIED', eligibility: null }).passed).toBe(
+      false,
+    );
+    expect(levelCheck({ sequence: 2, prerequisite: 'NONE', eligibility: 'ELIGIBLE' }).passed).toBe(
+      true,
+    );
+    expect(levelCheck({ sequence: 2, prerequisite: 'NONE', eligibility: 'USED' }).passed).toBe(true);
+    expect(levelCheck({ sequence: 2, prerequisite: 'PENDING', eligibility: null })).toMatchObject({
       code: 'LEVEL_RESULT_PENDING',
       message: 'Your Level 1 result has not been finalised yet.',
     });
   });
 
   it('asks for Level 2 before Level 3 and never starts Level 3 online', () => {
-    expect(levelCheck({ sequence: 3, prerequisite: 'NONE' })).toEqual({
+    expect(levelCheck({ sequence: 3, prerequisite: 'NONE', eligibility: null })).toEqual({
       passed: false,
       code: 'LEVEL_NOT_QUALIFIED',
       message: 'You must qualify Level 2 before appearing for Level 3.',
     });
-    expect(levelCheck({ sequence: 3, prerequisite: 'PENDING' }).code).toBe('LEVEL_RESULT_PENDING');
-    expect(levelCheck({ sequence: 3, prerequisite: 'QUALIFIED' })).toEqual({
+    expect(levelCheck({ sequence: 3, prerequisite: 'PENDING', eligibility: null }).code).toBe(
+      'LEVEL_RESULT_PENDING',
+    );
+    expect(levelCheck({ sequence: 3, prerequisite: 'QUALIFIED', eligibility: 'ELIGIBLE' })).toEqual({
       passed: false,
       code: 'IN_PERSON_EXAM',
       message: 'Level 3 is an in-person exam and cannot be started online.',

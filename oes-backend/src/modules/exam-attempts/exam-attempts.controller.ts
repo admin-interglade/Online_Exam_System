@@ -15,6 +15,7 @@ import {
   eligibilitySchema,
   examParamsSchema,
   instructionsSchema,
+  levelInvitationSchema,
   startBodySchema,
   startResultSchema,
   systemCheckBodySchema,
@@ -31,11 +32,32 @@ export function examAttemptsController(api: ApiRouter, deps: AppDependencies): v
     db: deps.db,
     audit: deps.audit,
     settings: deps.tenantSettings,
+    timeZone: deps.config.publicSite.timeZone,
   });
   const tags = ['exam-attempts'];
   const security = [{ sessionCookie: [] }];
   const canView = requireAccess({ allPermissions: ['exams:read'], anyRole: [ROLES.STUDENT] });
   const canTake = requireAccess({ allPermissions: ['attempts:take'], anyRole: [ROLES.STUDENT] });
+
+  // Registered before the `/:examId/...` routes (a fixed path never reads as an exam id).
+  api.get(
+    '/level-2',
+    {
+      preHandler: canView,
+      schema: {
+        tags,
+        security,
+        summary: 'The Level 2 invitation: eligibility, the exam and its schedule, or why not',
+        description:
+          'Always 200. Only the signed-in student’s own eligibility is read. Starting still re-checks everything (`POST /:examId/start`).',
+        response: { 200: dataResponseSchema(levelInvitationSchema), ...standardErrorResponses },
+      },
+    },
+    async (request, response) => {
+      response.setHeader('Cache-Control', 'private, no-store');
+      return ok(await service.levelInvitation(await authenticate(request), 2));
+    },
+  );
 
   api.get(
     '/:examId/eligibility',
@@ -169,6 +191,7 @@ export function examAttemptsController(api: ApiRouter, deps: AppDependencies): v
           ip: request.ip ?? null,
           userAgent: request.headers['user-agent'] ?? null,
         },
+        request.body,
       );
       response.status(created ? 201 : 200);
       return ok(attempt);

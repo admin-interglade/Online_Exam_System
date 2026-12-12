@@ -3,7 +3,7 @@ import { CircleCheck, CircleX } from 'lucide-react';
 import { Badge } from '@/components/common/Badge';
 import { type EligibilityCheck } from '@/types/exam-eligibility';
 
-import { checkLabel, checkStatusText } from '../exam-start-model';
+import { checkHint, checkLabel, checkStatusText } from '../exam-start-model';
 
 import styles from '../ExamStart.module.css';
 
@@ -33,6 +33,9 @@ export function CheckList({ checks }: { checks: readonly EligibilityCheck[] }) {
               </Badge>
             </div>
             <span className={styles.checkMessage}>{check.message}</span>
+            {!check.passed && checkHint(check.code) !== null && (
+              <span className={styles.checkHint}>{checkHint(check.code)}</span>
+            )}
           </div>
         </li>
       ))}

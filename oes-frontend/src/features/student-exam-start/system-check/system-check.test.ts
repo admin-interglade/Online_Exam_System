@@ -1,11 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { fakeEnvironment,REQUIREMENTS } from '../test-support';
+import { fakeEnvironment, REQUIREMENTS } from '../test-support';
 import { summarize } from './aggregate';
 import { evaluateBrowser, parseUserAgent, readBrowser } from './browser';
 import { checkMediaDevice } from './devices';
 import { evaluateFullscreen } from './fullscreen';
-import { classifyLatency, evaluateInternet, median,megabitsPerSecond } from './internet';
+import { classifyLatency, evaluateInternet, median, megabitsPerSecond } from './internet';
 import { buildLog, cleanDetails, newCheckSessionId } from './log';
 import { evaluateResolution } from './resolution';
 import { runCheck } from './run-checks';

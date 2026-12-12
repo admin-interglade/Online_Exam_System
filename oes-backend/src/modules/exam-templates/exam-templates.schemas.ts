@@ -2,6 +2,11 @@ import { z } from 'zod';
 
 import { paginationQuerySchema, sortQuerySchema } from '../../common/http/pagination.js';
 import { text } from '../../common/validation/schemas.js';
+import {
+  proctoringPolicySchema,
+  resumePolicySchema,
+  scoringConfigSchema,
+} from '../system-settings/index.js';
 
 import {
   DIFFICULTIES,
@@ -76,6 +81,23 @@ const configurationShape = {
     /** RANK: lowest qualifying rank. PERCENTILE: minimum percentile. NONE: null. */
     value: z.number().positive().max(TEMPLATE_LIMITS.maxRank).multipleOf(0.01).nullable(),
   }),
+  /**
+   * What happens when a student comes back to a running exam (resume limit, new tab, browser
+   * restart). Omitted on create: the organization default applies. Omitted on update: unchanged;
+   * null clears it. Attempts capture the policy when they start.
+   */
+  resumePolicy: resumePolicySchema.nullable().optional(),
+  /**
+   * What the server does with a student's proctoring violations (flag, force a submission).
+   * Omitted on create: the organization default applies. Omitted on update: unchanged; null
+   * clears it. Attempts capture the policy when they start.
+   */
+  proctoringPolicy: proctoringPolicySchema.nullable().optional(),
+  /**
+   * How attempts are scored (precision, negative scores, tie-breakers, next level, section
+   * overrides). Omitted on create: defaults. Omitted on update: unchanged; null clears it.
+   */
+  scoringConfig: scoringConfigSchema.nullable().optional(),
   /** In display order: the first section is section 1. */
   sections: z.array(sectionBodySchema).min(1).max(TEMPLATE_LIMITS.maxSections),
 };
@@ -186,6 +208,12 @@ export const templateSchema = z
     }),
     passing: z.object({ overallPercentage: z.number().nullable() }),
     progression: z.object({ type: z.enum(PROGRESSION_TYPES), value: z.number().nullable() }),
+    /** Null: the organization setting `exams.resume-policy` (or the built-in default) applies. */
+    resumePolicy: resumePolicySchema.nullable(),
+    /** Null: the organization setting `exams.proctoring-policy` (or the built-in default) applies. */
+    proctoringPolicy: proctoringPolicySchema.nullable(),
+    /** Null: the default scoring configuration applies. */
+    scoringConfig: scoringConfigSchema.nullable(),
     sections: z.array(
       z.object({
         id: z.uuid(),

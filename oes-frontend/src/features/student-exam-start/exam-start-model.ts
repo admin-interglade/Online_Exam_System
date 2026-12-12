@@ -5,6 +5,7 @@ import { type EligibilityCheck, type ExamEligibility } from '@/types/exam-eligib
 const CHECK_LABELS: Readonly<Record<string, string>> = {
   registrationFee: 'Registration fee',
   registration: 'Exam registration',
+  examFee: 'Exam fee',
   category: 'Category',
   levelProgression: 'Level progression',
   schedule: 'Schedule',
@@ -23,6 +24,18 @@ function humanize(key: string): string {
     .toLowerCase();
   return words === '' ? 'Check' : capitalize(words);
 }
+
+/** What the student can do about a refused check, by the backend's machine code. */
+const CODE_HINTS: Readonly<Record<string, string>> = {
+  LEVEL_NOT_QUALIFIED: 'Complete and pass the previous level to unlock this exam.',
+  LEVEL_RESULT_PENDING: 'Your previous level result must be published first.',
+  ELIGIBILITY_EXPIRED: 'Contact the organizer if you think this is a mistake.',
+  ELIGIBILITY_REVOKED: 'Contact the organizer to find out why.',
+  EXAM_FEE_UNPAID: 'Pay the exam fee, then come back to start.',
+};
+
+export const checkHint = (code: string | null): string | null =>
+  code === null ? null : (CODE_HINTS[code] ?? null);
 
 export const checkLabel = (key: string): string => CHECK_LABELS[key] ?? humanize(key);
 

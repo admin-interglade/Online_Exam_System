@@ -8,11 +8,13 @@ import { competitionRegistrationModule } from '@/features/competition-registrati
 import { dashboardsModule } from '@/features/dashboards/routes';
 import { emailNotificationsModule } from '@/features/email-notifications/routes';
 import { emailTemplatesModule } from '@/features/email-templates/routes';
+import { examEvaluationModule } from '@/features/exam-evaluation/routes';
 import { examSchedulingModule } from '@/features/exam-scheduling/routes';
 import { examTemplatesModule } from '@/features/exam-templates/routes';
 import { feeConfigurationModule } from '@/features/fee-configuration/routes';
 import { financialReportsModule } from '@/features/financial-reports/routes';
 import { guardianConsentModule } from '@/features/guardian-consent/routes';
+import { levelEligibilityModule } from '@/features/level-eligibility/routes';
 import { messageNotificationsModule } from '@/features/message-notifications/routes';
 import { notificationChannelsModule } from '@/features/notification-channels/routes';
 import { notificationPreferencesModule } from '@/features/notification-preferences/routes';
@@ -34,7 +36,9 @@ import { schoolsModule } from '@/features/schools/routes';
 import { smsTemplatesModule } from '@/features/sms-templates/routes';
 import { studentCategoriesModule } from '@/features/student-categories/routes';
 import { studentExamEventsModule } from '@/features/student-exam-events/routes';
+import { studentExamRunnerModule } from '@/features/student-exam-runner/routes';
 import { studentExamStartModule } from '@/features/student-exam-start/routes';
+import { studentLevel2Module } from '@/features/student-level-2/routes';
 import { studentProfileModule } from '@/features/student-profile/routes';
 import { studentResultsModule } from '@/features/student-results/routes';
 import { studentsModule } from '@/features/students/routes';
@@ -73,8 +77,12 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   studentProfileModule,
   studentResultsModule,
   examSchedulingModule,
+  examEvaluationModule,
+  levelEligibilityModule,
   studentExamEventsModule,
   studentExamStartModule,
+  studentLevel2Module,
+  studentExamRunnerModule,
   guardianConsentModule,
   notificationsModule,
   competitionRegistrationModule,

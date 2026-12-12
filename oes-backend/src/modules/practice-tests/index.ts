@@ -29,3 +29,4 @@ export const studentResultsModule: AppModule = {
 
 export { PracticeTestsRepository } from './practice-tests.repository.js';
 export { effectiveDailyLimit, limitState } from './practice-tests.rules.js';
+export { isNumericCorrect, isNumericKey, parseNumeric } from './practice-tests.rules.js';

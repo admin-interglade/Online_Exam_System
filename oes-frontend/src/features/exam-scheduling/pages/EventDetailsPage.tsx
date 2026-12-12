@@ -1,6 +1,14 @@
 import { type ReactNode, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router';
-import { ArrowLeft, CalendarClock, Pencil, UserPlus, XCircle } from 'lucide-react';
+import {
+  ArrowLeft,
+  CalendarClock,
+  ClipboardCheck,
+  Pencil,
+  UserPlus,
+  Users,
+  XCircle,
+} from 'lucide-react';
 
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
@@ -10,6 +18,11 @@ import { PageHeader } from '@/components/common/PageHeader';
 import { Tabs } from '@/components/common/Tabs';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
+import { EXAM_EVALUATION_PATHS, EXAM_EVALUATION_READ } from '@/features/exam-evaluation/access';
+import {
+  LEVEL_ELIGIBILITY_PATHS,
+  LEVEL_ELIGIBILITY_READ,
+} from '@/features/level-eligibility/access';
 import { useAccess } from '@/hooks/use-access';
 import { useExamEvent, useSchedulingOptions } from '@/hooks/use-exam-scheduling';
 import { type ExamEventDetail, type SchedulingOptions } from '@/types/exam-scheduling';
@@ -150,6 +163,10 @@ function Details({
   const allowed = event.allowedActions;
   const manage = can(EXAM_SCHEDULING_MANAGE);
   const assign = can(EXAM_SCHEDULING_ASSIGN) && allowed?.assign === true;
+  const evaluation =
+    can(EXAM_EVALUATION_READ) && event.phase !== 'DRAFT' && event.phase !== 'CANCELLED';
+  const eligibility =
+    can(LEVEL_ELIGIBILITY_READ) && event.phase !== 'DRAFT' && event.phase !== 'CANCELLED';
 
   const actions = (
     <div className={styles.actions}>
@@ -182,6 +199,26 @@ function Details({
         >
           Reschedule
         </Button>
+      )}
+      {eligibility && (
+        <CtaLink
+          to={LEVEL_ELIGIBILITY_PATHS.eligibility(event.id)}
+          variant="secondary"
+          size="md"
+          leadingIcon={<Users aria-hidden="true" />}
+        >
+          Eligibility
+        </CtaLink>
+      )}
+      {evaluation && (
+        <CtaLink
+          to={EXAM_EVALUATION_PATHS.evaluation(event.id)}
+          variant="secondary"
+          size="md"
+          leadingIcon={<ClipboardCheck aria-hidden="true" />}
+        >
+          Evaluation
+        </CtaLink>
       )}
       {assign && (
         <CtaLink

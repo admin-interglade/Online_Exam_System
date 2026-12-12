@@ -6,8 +6,17 @@ import type { TenantSettingsProvider } from '../../config/settings.js';
 import { uniqueViolationConstraint } from '../../database/errors.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
-import type { Auditor } from '../../observability/audit/audit-service.js';
-import { EXAM_SYSTEM_REQUIREMENTS_SETTING } from '../system-settings/index.js';
+import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
+import { composeAttemptQuestions } from '../exam-runner/exam-runner.composer.js';
+import { finalizeExamAttempt, recordAudit } from '../exam-runner/exam-submission.js';
+import { LevelEligibilityService, targetExamState } from '../level-eligibility/index.js';
+import {
+  DEFAULT_PROCTORING_POLICY,
+  DEFAULT_RESUME_POLICY,
+  EXAM_PROCTORING_POLICY_SETTING,
+  EXAM_RESUME_POLICY_SETTING,
+  EXAM_SYSTEM_REQUIREMENTS_SETTING,
+} from '../system-settings/index.js';
 
 import { ExamAttemptsRepository } from './exam-attempts.repository.js';
 import type { AttemptSummary, NavigationModeName } from './exam-attempts.rules.js';
@@ -21,6 +30,8 @@ import {
   DECLARATION_TEXT,
   defaultRequirements,
   EXAM_CONSENT_VERSION,
+  examFeeCheck,
+  examFeeRequired,
   failedCodes,
   failedDetails,
   feeCheck,
@@ -49,16 +60,21 @@ import type {
   ConsentResultDto,
   EligibilityDto,
   InstructionsDto,
+  LevelInvitationDto,
+  StartBody,
   StartResultDto,
   SystemCheckBody,
   SystemCheckResultDto,
 } from './exam-attempts.schemas.js';
+import { buildRulesSnapshot } from './rules-snapshot.js';
 
 export interface ExamAttemptsDeps {
   readonly db: Kysely<Database>;
   readonly audit: Auditor;
   /** Reads the organization's override of the technical requirements. */
   readonly settings: TenantSettingsProvider;
+  /** The organization time zone (the receipt email of an attempt closed here shows it). */
+  readonly timeZone: string;
   readonly now?: () => Date;
 }
 
@@ -87,7 +103,17 @@ interface Facts {
  * database. The signed-in session decides whose eligibility this is.
  */
 export class ExamAttemptsService {
-  constructor(private readonly deps: ExamAttemptsDeps) {}
+  /** Creates the missing next-level eligibility of a student (self-healing, docs/level-eligibility-api.md). */
+  private readonly levels: LevelEligibilityService;
+
+  constructor(private readonly deps: ExamAttemptsDeps) {
+    this.levels = new LevelEligibilityService({
+      db: deps.db,
+      audit: deps.audit,
+      timeZone: deps.timeZone,
+      ...(deps.now ? { now: deps.now } : {}),
+    });
+  }
 
   private now(): Date {
     return this.deps.now ? this.deps.now() : new Date();
@@ -132,6 +158,24 @@ export class ExamAttemptsService {
             await repository.resultsOfLevel(student.organization_id, student.user_id, sequence - 1),
           )
         : 'NONE';
+    // A level above the first needs an eligibility record for this exam. When the student is
+    // entitled to one that was not created yet (a failed hook, a late-scheduled exam), it is
+    // created now, in this same transaction, so the check never depends on timing.
+    let eligibility = sequence > 1
+      ? await repository.findLevelEligibility(student.user_id, exam.id, now)
+      : null;
+    if (sequence > 1 && eligibility === null) {
+      const healed = await this.levels.ensureForStudent(
+        repository.db,
+        {
+          userId: student.user_id,
+          organizationId: student.organization_id,
+          categoryId: student.category_id,
+        },
+        { examId: exam.id, levelCode: exam.level_code },
+      );
+      if (healed) eligibility = await repository.findLevelEligibility(student.user_id, exam.id, now);
+    }
 
     const summary = summarizeAttempts(attempts, now);
     const feeRequired = reattemptFeeRequired(Number(exam.fee_amount));
@@ -146,15 +190,26 @@ export class ExamAttemptsService {
         ? await repository.hasExamFeePaidAfter(registration.id, summary.lastCompletedAt)
         : false;
 
+    const examFeeDue = examFeeRequired({
+      sequence,
+      flag: exam.fee_required_for_first_attempt,
+      feeAmount: Number(exam.fee_amount),
+      completedAttempts: summary.completed,
+      running: summary.running !== null,
+    });
+    const examFeePaid =
+      examFeeDue && registration ? await repository.hasVerifiedExamFee(registration.id) : false;
+
     const checks: Checks = {
       registrationFee: feeCheck(feePaid),
       registration: registrationCheck(registration?.status ?? null),
+      examFee: examFeeCheck({ required: examFeeDue, paid: examFeePaid }),
       category: categoryCheck({
         studentCategoryId: student.category_id,
         categoryStatus: student.category_status,
         examCategoryId: exam.category_id,
       }),
-      levelProgression: levelCheck({ sequence, prerequisite }),
+      levelProgression: levelCheck({ sequence, prerequisite, eligibility }),
       schedule: scheduleCheck({
         examStatus: exam.status,
         startsAt: exam.starts_at,
@@ -231,7 +286,7 @@ export class ExamAttemptsService {
     const repository = new ExamAttemptsRepository(this.deps.db);
     const { student, exam } = await this.load(repository, principal, examId);
     const now = this.now();
-    const [eligibility, template, override] = await Promise.all([
+    const [eligibility, template, override, policies] = await Promise.all([
       this.buildEligibility(repository, student, exam, now),
       exam.template_version_id ? repository.templateOf(exam.template_version_id) : undefined,
       this.deps.settings.get(
@@ -239,7 +294,9 @@ export class ExamAttemptsService {
         EXAM_SYSTEM_REQUIREMENTS_SETTING.key,
         EXAM_SYSTEM_REQUIREMENTS_SETTING.schema,
       ),
+      this.policiesOf(repository, student, exam),
     ]);
+    const requirements = mergeRequirements(defaultRequirements(exam.proctoring_enabled), override);
 
     const sections = (template?.sections ?? []).map((section) => ({
       position: section.position,
@@ -298,13 +355,22 @@ export class ExamAttemptsService {
         ...markingInstructions(negativeMarking, marksPerWrong),
         ...GENERAL_INSTRUCTIONS,
       ],
-      technicalRequirements: mergeRequirements(
-        defaultRequirements(exam.proctoring_enabled),
-        override,
-      ),
+      technicalRequirements: requirements,
+      fullscreenRequired: requirements.fullscreen === 'REQUIRED',
+      resumePolicy: {
+        enabled: policies.resumePolicy.enabled,
+        maxResumes: policies.resumePolicy.maxResumes,
+        allowNewTabResume: policies.resumePolicy.allowNewTabResume,
+        allowBrowserRestart: policies.resumePolicy.allowBrowserRestart,
+      },
       proctoring: {
         enabled: exam.proctoring_enabled,
         summary: proctoringSummary(exam.proctoring_enabled),
+        policy: {
+          maxViolations: policies.proctoringPolicy.enabled
+            ? policies.proctoringPolicy.maxViolations
+            : null,
+        },
       },
       declaration: { version: EXAM_CONSENT_VERSION, text: DECLARATION_TEXT },
       eligibility,
@@ -342,7 +408,7 @@ export class ExamAttemptsService {
         ],
       });
     }
-    const { acceptedAt, created } = await repository.recordConsent({
+    const { id: consentId, acceptedAt, created } = await repository.recordConsent({
       organizationId: student.organization_id,
       studentId: student.user_id,
       examId: exam.id,
@@ -360,6 +426,7 @@ export class ExamAttemptsService {
     return {
       consentRecorded: true,
       consentVersion: EXAM_CONSENT_VERSION,
+      consentId,
       recordedAt: acceptedAt.toISOString(),
       acceptedAt: acceptedAt.toISOString(),
     };
@@ -436,6 +503,147 @@ export class ExamAttemptsService {
     };
   }
 
+  /** The resume and proctoring policies in force for the exam, as they are captured at start. */
+  private async policiesOf(repository: ExamAttemptsRepository, student: Student, exam: Exam) {
+    const scope = { organizationId: student.organization_id, schoolId: student.school_id };
+    const [templateResume, organizationResume, templateProctoring, organizationProctoring] =
+      await Promise.all([
+        exam.template_version_id ? repository.templateResumePolicy(exam.template_version_id) : null,
+        this.deps.settings.get(
+          scope,
+          EXAM_RESUME_POLICY_SETTING.key,
+          EXAM_RESUME_POLICY_SETTING.schema,
+        ),
+        exam.template_version_id
+          ? repository.templateProctoringPolicy(exam.template_version_id)
+          : null,
+        this.deps.settings.get(
+          scope,
+          EXAM_PROCTORING_POLICY_SETTING.key,
+          EXAM_PROCTORING_POLICY_SETTING.schema,
+        ),
+      ]);
+    return {
+      resumePolicy: templateResume ?? organizationResume ?? DEFAULT_RESUME_POLICY,
+      proctoringPolicy:
+        templateProctoring ?? organizationProctoring ?? DEFAULT_PROCTORING_POLICY,
+    };
+  }
+
+  /**
+   * The optional `consentId` and `systemCheckId` of a start request: when sent they must be this
+   * student's for this exam, and a FAILED system check refuses the start (the check is otherwise
+   * advisory and never required).
+   */
+  private async checkReferences(
+    repository: ExamAttemptsRepository,
+    student: Student,
+    exam: Exam,
+    body: StartBody,
+  ): Promise<void> {
+    const details: { field: string; issue: string }[] = [];
+    if (
+      body.consentId !== undefined &&
+      !(await repository.consentBelongsTo(body.consentId, student.user_id, exam.id))
+    ) {
+      details.push({
+        field: 'consentId',
+        issue: 'This consent was not recorded for you and this exam.',
+      });
+    }
+    if (body.systemCheckId !== undefined) {
+      const check = await repository.findSystemCheck(student.user_id, exam.id, body.systemCheckId);
+      if (!check) {
+        details.push({
+          field: 'systemCheckId',
+          issue: 'This system check was not recorded for you and this exam.',
+        });
+      } else if (check.overall_status === 'FAILED') {
+        throw new AppError('EXAM_NOT_ELIGIBLE', {
+          details: [
+            {
+              field: 'SYSTEM_CHECK',
+              issue: 'Your system check failed. Fix the issues and run the check again.',
+            },
+          ],
+        });
+      }
+    }
+    if (details.length > 0) throw AppError.validation(details);
+  }
+
+  /**
+   * `GET /student/exams/level-N`: the invitation to the exam of the next level, or why there is
+   * none (docs/level-eligibility-api.md, decision 8). Only the student's own data is read.
+   */
+  async levelInvitation(principal: Principal, sequence: number): Promise<LevelInvitationDto> {
+    const repository = new ExamAttemptsRepository(this.deps.db);
+    const student = await repository.findStudent(principal.userId);
+    if (!student) throw AppError.forbidden();
+    const invitation = await this.levels.invitationForLevel(principal.userId, sequence);
+    if (invitation.kind === 'NOT_ELIGIBLE') {
+      return { eligible: false, reason: invitation.reason, message: invitation.message };
+    }
+    const exam = await repository.findVisibleExam(student.organization_id, invitation.examId);
+    if (!exam) {
+      return {
+        eligible: false,
+        reason: 'NO_EXAM_SCHEDULED',
+        message: 'You are qualified. No exam for this level is scheduled yet.',
+      };
+    }
+    const now = this.now();
+    const [eligibility, registration, hasSlots] = await Promise.all([
+      this.buildEligibility(repository, student, exam, now),
+      repository.findRegistration(student.user_id, exam.id),
+      repository.hasOpenSlots(exam.id),
+    ]);
+    const slot = registration?.slotId ? await repository.findSlot(registration.slotId) : undefined;
+    const feeRequired =
+      exam.level_sequence >= 2 &&
+      exam.fee_required_for_first_attempt &&
+      Number(exam.fee_amount) > 0;
+    const feePaid =
+      !feeRequired || (registration ? await repository.hasVerifiedExamFee(registration.id) : false);
+    return {
+      eligible: true,
+      status: invitation.status,
+      level: levelKey(exam.level_code),
+      levelName: exam.level_name,
+      eligibilityId: invitation.eligibilityId,
+      qualifiedAt: invitation.qualifiedAt?.toISOString() ?? null,
+      expiresAt: invitation.expiresAt?.toISOString() ?? null,
+      exam: {
+        examId: exam.id,
+        level: levelKey(exam.level_code),
+        levelName: exam.level_name,
+        name: exam.title,
+        status: targetExamState(
+          { status: exam.status, startsAt: exam.starts_at, endsAt: exam.ends_at },
+          now,
+        ),
+        startAt: exam.starts_at?.toISOString() ?? null,
+        endAt: exam.ends_at?.toISOString() ?? null,
+        durationMinutes: exam.duration_minutes,
+        mode: modeOfLevel(exam.level_sequence),
+        slot: slot
+          ? {
+              slotId: slot.id,
+              startsAt: slot.starts_at.toISOString(),
+              endsAt: slot.ends_at.toISOString(),
+              label: slot.label,
+            }
+          : null,
+        feeAmount: Number(exam.fee_amount).toFixed(2),
+        feeRequired,
+        feePaid,
+        registrationStatus: registration?.status ?? null,
+        needsSlot: hasSlots && !registration?.slotId,
+      },
+      eligibility,
+    };
+  }
+
   /**
    * `POST /start`: re-checks everything under a per-student-and-exam lock, then creates the
    * attempt (201) or returns the running one (200). A failed check is a 403 with every failed
@@ -445,11 +653,13 @@ export class ExamAttemptsService {
     principal: Principal,
     examId: string,
     meta: RequestMeta,
+    body: StartBody = { consentConfirmed: true },
   ): Promise<{ attempt: StartResultDto; created: boolean }> {
     const reader = new ExamAttemptsRepository(this.deps.db);
     const { student, exam } = await this.load(reader, principal, examId);
     const now = this.now();
     const level = levelKey(exam.level_code);
+    await this.checkReferences(reader, student, exam, body);
 
     const toDto = (
       attempt: { id: string; attemptNumber: number; startedAt: Date; expiresAt: Date },
@@ -465,14 +675,28 @@ export class ExamAttemptsService {
       resumed,
     });
 
+    // The policies in force are captured on the attempt: later edits never change a running exam.
+    const { resumePolicy, proctoringPolicy } = await this.policiesOf(reader, student, exam);
+    const closed: AuditInput[] = [];
+
     let outcome;
     try {
       outcome = await withTransaction(this.deps.db, async (trx) => {
         const repository = new ExamAttemptsRepository(trx);
         await repository.lockStart(student.user_id, exam.id);
         const facts = await this.gather(repository, student, exam, now, true);
-        // A running attempt past its deadline is closed by the server whatever happens next.
-        await repository.closeExpired(facts.summary.expiredIds);
+        // A running attempt past its deadline is closed by the server whatever happens next, by
+        // the same finalization flow as everything else (submission, receipt, evaluation).
+        for (const expiredId of facts.summary.expiredIds) {
+          const finalized = await finalizeExamAttempt(trx, {
+            attemptId: expiredId,
+            submissionType: 'TIMEOUT',
+            actor: { type: 'SYSTEM', id: null },
+            now,
+            timeZone: this.deps.timeZone,
+          });
+          if (finalized?.created) closed.push(...finalized.audit);
+        }
         if (!isEligible(facts.checks)) return { kind: 'refused' as const, checks: facts.checks };
         if (facts.summary.running) {
           return { kind: 'resumed' as const, running: facts.summary.running };
@@ -487,6 +711,14 @@ export class ExamAttemptsService {
           examEndsAt: exam.ends_at,
           slotEndsAt: facts.slotEndsAt,
         });
+        const composed = await composeAttemptQuestions(trx, {
+          organizationId: student.organization_id,
+          examId: exam.id,
+          categoryId: exam.category_id,
+          examLevelId: exam.exam_level_id,
+          templateVersionId: exam.template_version_id,
+        });
+        if (!composed || composed.length === 0) throw new AppError('EXAM_NOT_READY');
         const inserted = await repository.insertAttempt({
           organizationId: student.organization_id,
           schoolId: student.school_id,
@@ -498,7 +730,20 @@ export class ExamAttemptsService {
           expiresAt,
           ip: meta.ip,
           userAgent: meta.userAgent,
+          resumePolicy,
+          proctoringPolicy,
+          rulesSnapshot: buildRulesSnapshot({
+            template: exam.template_version_id
+              ? ((await repository.templateForSnapshot(exam.template_version_id)) ?? null)
+              : null,
+            durationMinutes: exam.duration_minutes,
+            answerKeyVersion: exam.answer_key_version,
+            proctoringPolicy,
+            resumePolicy,
+            now,
+          }),
         });
+        await repository.insertAttemptQuestions(inserted.id, composed);
         return {
           kind: 'started' as const,
           attempt: { ...inserted, attemptNumber: facts.summary.nextNumber },
@@ -515,6 +760,8 @@ export class ExamAttemptsService {
       }
       throw error;
     }
+
+    await recordAudit(this.deps.audit, closed);
 
     if (outcome.kind === 'refused') {
       await this.deps.audit.record({

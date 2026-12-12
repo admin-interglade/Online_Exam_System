@@ -145,6 +145,127 @@ export const EXAM_SYSTEM_REQUIREMENTS_SETTING = {
 
 export type SystemRequirementsOverride = z.infer<typeof EXAM_SYSTEM_REQUIREMENTS_SETTING.schema>;
 
+/**
+ * What happens when a student comes back to a running exam (docs/exam-recovery-api.md): the
+ * resume policy. Used as the per-template policy and as the organization default
+ * (exams.resume-policy); the effective policy is captured on the attempt when it starts.
+ * Every field has a default, so a partial object is valid. The exam clock never pauses while
+ * the student is offline, so timerContinuesWhileOffline can only be true.
+ */
+export const resumePolicySchema = z.strictObject({
+  enabled: z.boolean().default(true),
+  maxResumes: z.number().int().min(0).max(20).default(5),
+  allowNewTabResume: z.boolean().default(true),
+  allowBrowserRestart: z.boolean().default(true),
+  timerContinuesWhileOffline: z
+    .literal(true, { error: 'Pausing the exam clock while offline is not supported' })
+    .default(true),
+});
+export type ResumePolicy = z.infer<typeof resumePolicySchema>;
+
+export const DEFAULT_RESUME_POLICY: ResumePolicy = {
+  enabled: true,
+  maxResumes: 5,
+  allowNewTabResume: true,
+  allowBrowserRestart: true,
+  timerContinuesWhileOffline: true,
+};
+
+export const EXAM_RESUME_POLICY_SETTING = {
+  key: 'exams.resume-policy',
+  schema: resumePolicySchema,
+} as const;
+
+/**
+ * What the server does when a student's proctoring violations pile up (docs/exam-submission-api.md):
+ * the proctoring policy. Used as the per-template policy and as the organization default
+ * (exams.proctoring-policy); the effective policy is captured on the attempt when it starts.
+ * The server counts the violations from the stored events. From `flagAfter` violations the events
+ * are flagged for review; from `maxViolations` the `action` applies (FORCE_SUBMIT ends the exam).
+ */
+export const PROCTORING_ACTIONS = ['WARN', 'FLAG_FOR_REVIEW', 'FORCE_SUBMIT'] as const;
+export const proctoringPolicySchema = z
+  .strictObject({
+    enabled: z.boolean().default(true),
+    maxViolations: z.number().int().min(1).max(50).default(5),
+    flagAfter: z.number().int().min(1).max(50).default(3),
+    action: z.enum(PROCTORING_ACTIONS).default('FLAG_FOR_REVIEW'),
+  })
+  .refine((policy) => policy.flagAfter <= policy.maxViolations, {
+    path: ['flagAfter'],
+    error: 'Flag-after cannot be higher than the maximum number of violations',
+  });
+export type ProctoringPolicy = z.infer<typeof proctoringPolicySchema>;
+
+export const DEFAULT_PROCTORING_POLICY: ProctoringPolicy = {
+  enabled: true,
+  maxViolations: 5,
+  flagAfter: 3,
+  action: 'FLAG_FOR_REVIEW',
+};
+
+export const EXAM_PROCTORING_POLICY_SETTING = {
+  key: 'exams.proctoring-policy',
+  schema: proctoringPolicySchema,
+} as const;
+
+/**
+ * How an attempt is scored (docs/exam-evaluation-api.md): the per-template scoring configuration.
+ * Null on a template version = these defaults. The configuration used is copied into each
+ * evaluation (`config_snapshot`), so editing a template never rewrites history.
+ */
+export const TIE_BREAKERS = [
+  'MORE_CORRECT',
+  'FEWER_INCORRECT',
+  'HIGHER_SECTION_SCORE',
+  'EARLIER_SUBMISSION',
+] as const;
+export const MULTIPLE_CHOICE_STRATEGIES = ['ALL_OR_NOTHING', 'PARTIAL_MARKING'] as const;
+export const scoringConfigSchema = z.strictObject({
+  scorePrecision: z.number().int().min(0).max(4).default(2),
+  percentagePrecision: z.number().int().min(0).max(4).default(2),
+  allowNegativeScores: z.boolean().default(false),
+  multipleChoice: z.enum(MULTIPLE_CHOICE_STRATEGIES).nullable().default(null),
+  sectionMinimumPercentage: z.number().min(0).max(100).nullable().default(null),
+  tieBreakers: z
+    .array(z.enum(TIE_BREAKERS))
+    .max(TIE_BREAKERS.length)
+    .refine((list) => new Set(list).size === list.length, 'Each tie-breaker can be used once')
+    .default([]),
+  qualification: z
+    .strictObject({
+      nextLevel: z
+        .string()
+        .trim()
+        .regex(/^[A-Za-z0-9_ -]{1,50}$/, 'Use letters, digits, spaces, hyphens or underscores')
+        .nullable()
+        .default(null),
+    })
+    .default({ nextLevel: null }),
+  sections: z
+    .array(
+      z.strictObject({
+        position: z.number().int().min(1).max(30),
+        marksPerQuestion: z.number().positive().max(1000).optional(),
+        negativeMarks: z.number().min(0).max(1000).optional(),
+      }),
+    )
+    .max(30)
+    .default([]),
+});
+export type ScoringConfig = z.infer<typeof scoringConfigSchema>;
+
+export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
+  scorePrecision: 2,
+  percentagePrecision: 2,
+  allowNegativeScores: false,
+  multipleChoice: null,
+  sectionMinimumPercentage: null,
+  tieBreakers: [],
+  qualification: { nextLevel: null },
+  sections: [],
+};
+
 export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodType>([
   [REGISTRATION_FEE_SETTING.key, REGISTRATION_FEE_SETTING.schema],
   [PRACTICE_DAILY_LIMIT_SETTING.key, PRACTICE_DAILY_LIMIT_SETTING.schema],
@@ -152,4 +273,6 @@ export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodT
   [PRACTICE_ANALYTICS_MIN_QUESTIONS_SETTING.key, PRACTICE_ANALYTICS_MIN_QUESTIONS_SETTING.schema],
   [SESSION_POLICY_SETTING.key, SESSION_POLICY_SETTING.schema],
   [EXAM_SYSTEM_REQUIREMENTS_SETTING.key, EXAM_SYSTEM_REQUIREMENTS_SETTING.schema],
+  [EXAM_RESUME_POLICY_SETTING.key, EXAM_RESUME_POLICY_SETTING.schema],
+  [EXAM_PROCTORING_POLICY_SETTING.key, EXAM_PROCTORING_POLICY_SETTING.schema],
 ]);

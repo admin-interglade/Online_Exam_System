@@ -55,6 +55,7 @@ function toDto(row: Row): ExamConfigurationDto {
     durationMinutes: row.duration_minutes,
     totalMarks: Number(row.total_marks),
     passMarks: row.pass_marks === null ? null : Number(row.pass_marks),
+    feeRequiredForFirstAttempt: row.fee_required_for_first_attempt,
     practiceDailyLimit: row.practice_daily_limit,
     practiceLimitEnabled: row.practice_limit_enabled ?? false,
     templateVersion:
@@ -339,6 +340,9 @@ export class AdminExamsService {
           ...(body.totalMarks !== undefined ? { total_marks: body.totalMarks } : {}),
           ...(body.passMarks !== undefined ? { pass_marks: body.passMarks } : {}),
           ...(versionChanged ? { template_version_id: versionId } : {}),
+          ...(body.feeRequiredForFirstAttempt !== undefined
+            ? { fee_required_for_first_attempt: body.feeRequiredForFirstAttempt }
+            : {}),
           updated_by: principal.userId,
         });
       }

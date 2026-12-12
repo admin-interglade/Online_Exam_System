@@ -38,6 +38,29 @@ interface Template {
   sections: { position: number; name: string; questionCount: number; topics: string[] }[];
   totalQuestions: number;
   totalMarks: number;
+  resumePolicy: {
+    enabled: boolean;
+    maxResumes: number;
+    allowNewTabResume: boolean;
+    allowBrowserRestart: boolean;
+    timerContinuesWhileOffline: boolean;
+  } | null;
+  proctoringPolicy: {
+    enabled: boolean;
+    maxViolations: number;
+    flagAfter: number;
+    action: string;
+  } | null;
+  scoringConfig: {
+    scorePrecision: number;
+    percentagePrecision: number;
+    allowNegativeScores: boolean;
+    multipleChoice: string | null;
+    sectionMinimumPercentage: number | null;
+    tieBreakers: string[];
+    qualification: { nextLevel: string | null };
+    sections: { position: number; marksPerQuestion?: number; negativeMarks?: number }[];
+  } | null;
   validation: {
     status: 'PASSED' | 'FAILED';
     publishable: boolean;
@@ -531,5 +554,254 @@ describe.skipIf(!url)('exam templates API (PostgreSQL)', () => {
     expect(validated.validation?.status).toBe('FAILED');
     expect(validated.validation?.sections.map((item) => item.missingCount)).toEqual([0, 0]);
     expect(validated.validation?.errors[0]?.message).toContain('only 6');
+  });
+
+  it('stores a validated resume policy per version, keeps it on updates and copies it forward', async () => {
+    const none = await create();
+    expect(none.resumePolicy).toBeNull();
+
+    // A partial policy is completed with the defaults.
+    const created = await create({ resumePolicy: { maxResumes: 3, allowNewTabResume: false } });
+    expect(created.resumePolicy).toEqual({
+      enabled: true,
+      maxResumes: 3,
+      allowNewTabResume: false,
+      allowBrowserRestart: true,
+      timerContinuesWhileOffline: true,
+    });
+
+    for (const bad of [
+      { maxResumes: 21 },
+      { maxResumes: -1 },
+      { maxResumes: 1.5 },
+      { timerContinuesWhileOffline: false },
+      { unknownSwitch: true },
+    ]) {
+      const refused = await call(
+        'portalA',
+        'POST',
+        TEMPLATES,
+        configuration({ resumePolicy: bad }),
+      );
+      expect(refused.statusCode, JSON.stringify(bad)).toBe(400);
+      expect(errorOf(refused).code).toBe('VALIDATION_FAILED');
+    }
+
+    // Omitted on update: unchanged. A new value is saved and audited. null clears it.
+    const keep = data<Template>(
+      await call('portalA', 'PUT', `${TEMPLATES}/${created.id}`, {
+        ...configuration({ name: `Kept ${run}` }),
+        expectedUpdatedAt: created.updatedAt,
+      }),
+    );
+    expect(keep.resumePolicy).toMatchObject({ maxResumes: 3, allowNewTabResume: false });
+    const changed = data<Template>(
+      await call('portalA', 'PUT', `${TEMPLATES}/${created.id}`, {
+        ...configuration({ resumePolicy: { enabled: false, maxResumes: 0 } }),
+        expectedUpdatedAt: keep.updatedAt,
+      }),
+    );
+    expect(changed.resumePolicy).toMatchObject({ enabled: false, maxResumes: 0 });
+    expect(
+      auditEvents.some(
+        (event) =>
+          event.action === 'exam-templates.template.updated' &&
+          JSON.stringify(event).includes('resumePolicy'),
+      ),
+    ).toBe(true);
+    const cleared = data<Template>(
+      await call('portalA', 'PUT', `${TEMPLATES}/${created.id}`, {
+        ...configuration({ resumePolicy: null }),
+        expectedUpdatedAt: changed.updatedAt,
+      }),
+    );
+    expect(cleared.resumePolicy).toBeNull();
+
+    // A published version is locked, and the next version starts from its policy.
+    const topic = `Resume ${run}`;
+    await addQuestions(6, { topic });
+    const publishable = await create({
+      sections: [section({ name: 'Resume', topics: [topic] })],
+      resumePolicy: { maxResumes: 2 },
+    });
+    const published = data<Template>(await act(publishable, 'publish'));
+    expect(published.resumePolicy?.maxResumes).toBe(2);
+    const locked = await call('portalA', 'PUT', `${TEMPLATES}/${publishable.id}`, {
+      ...configuration({ resumePolicy: { maxResumes: 9 } }),
+      expectedUpdatedAt: published.updatedAt,
+    });
+    expect(locked.statusCode).toBe(409);
+    expect(errorOf(locked).code).toBe('EXAM_TEMPLATE_LOCKED');
+    const next = data<Template>(
+      await call('portalA', 'POST', `${TEMPLATES}/${publishable.id}/versions`),
+      201,
+    );
+    expect(next.resumePolicy).toMatchObject({ maxResumes: 2 });
+  });
+
+  it('stores a validated proctoring policy per version, keeps it on updates and locks it when published', async () => {
+    expect((await create()).proctoringPolicy).toBeNull();
+    // A partial policy is completed with the defaults.
+    const created = await create({
+      proctoringPolicy: { maxViolations: 4, action: 'FORCE_SUBMIT' },
+    });
+    expect(created.proctoringPolicy).toEqual({
+      enabled: true,
+      maxViolations: 4,
+      flagAfter: 3,
+      action: 'FORCE_SUBMIT',
+    });
+    for (const bad of [
+      { maxViolations: 0 },
+      { maxViolations: 51 },
+      { maxViolations: 2, flagAfter: 3 },
+      { action: 'TERMINATE' },
+      { unknownSwitch: true },
+    ]) {
+      const refused = await call(
+        'portalA',
+        'POST',
+        TEMPLATES,
+        configuration({ proctoringPolicy: bad }),
+      );
+      expect(refused.statusCode, JSON.stringify(bad)).toBe(400);
+      expect(errorOf(refused).code).toBe('VALIDATION_FAILED');
+    }
+    const keep = data<Template>(
+      await call('portalA', 'PUT', `${TEMPLATES}/${created.id}`, {
+        ...configuration({ name: `Proctor kept ${run}` }),
+        expectedUpdatedAt: created.updatedAt,
+      }),
+    );
+    expect(keep.proctoringPolicy).toMatchObject({ maxViolations: 4, action: 'FORCE_SUBMIT' });
+    const changed = data<Template>(
+      await call('portalA', 'PUT', `${TEMPLATES}/${created.id}`, {
+        ...configuration({ proctoringPolicy: { enabled: false } }),
+        expectedUpdatedAt: keep.updatedAt,
+      }),
+    );
+    expect(changed.proctoringPolicy).toMatchObject({ enabled: false });
+    expect(
+      auditEvents.some(
+        (event) =>
+          event.action === 'exam-templates.template.updated' &&
+          JSON.stringify(event).includes('proctoringPolicy'),
+      ),
+    ).toBe(true);
+    const cleared = data<Template>(
+      await call('portalA', 'PUT', `${TEMPLATES}/${created.id}`, {
+        ...configuration({ proctoringPolicy: null }),
+        expectedUpdatedAt: changed.updatedAt,
+      }),
+    );
+    expect(cleared.proctoringPolicy).toBeNull();
+
+    const topic = `Proctor ${run}`;
+    await addQuestions(6, { topic });
+    const publishable = await create({
+      sections: [section({ name: 'Proctor', topics: [topic] })],
+      proctoringPolicy: { maxViolations: 6, flagAfter: 2 },
+    });
+    const published = data<Template>(await act(publishable, 'publish'));
+    expect(published.proctoringPolicy).toMatchObject({ maxViolations: 6, flagAfter: 2 });
+    const locked = await call('portalA', 'PUT', `${TEMPLATES}/${publishable.id}`, {
+      ...configuration({ proctoringPolicy: { maxViolations: 9 } }),
+      expectedUpdatedAt: published.updatedAt,
+    });
+    expect(locked.statusCode).toBe(409);
+    expect(errorOf(locked).code).toBe('EXAM_TEMPLATE_LOCKED');
+    const next = data<Template>(
+      await call('portalA', 'POST', `${TEMPLATES}/${publishable.id}/versions`),
+      201,
+    );
+    expect(next.proctoringPolicy).toMatchObject({ maxViolations: 6, flagAfter: 2 });
+  });
+
+  it('stores a validated scoring configuration per version, keeps it on updates and locks it when published', async () => {
+    expect((await create()).scoringConfig).toBeNull();
+    // A partial configuration is completed with the defaults.
+    const created = await create({
+      scoringConfig: { tieBreakers: ['MORE_CORRECT', 'EARLIER_SUBMISSION'], scorePrecision: 1 },
+    });
+    expect(created.scoringConfig).toEqual({
+      scorePrecision: 1,
+      percentagePrecision: 2,
+      allowNegativeScores: false,
+      multipleChoice: null,
+      sectionMinimumPercentage: null,
+      tieBreakers: ['MORE_CORRECT', 'EARLIER_SUBMISSION'],
+      qualification: { nextLevel: null },
+      sections: [],
+    });
+    for (const bad of [
+      { scorePrecision: 5 },
+      { tieBreakers: ['MORE_CORRECT', 'MORE_CORRECT'] },
+      { tieBreakers: ['LUCKY_DRAW'] },
+      { multipleChoice: 'GUESS' },
+      { sectionMinimumPercentage: 101 },
+      { sections: [{ position: 0 }] },
+      { qualification: { nextLevel: 'bad;level' } },
+      { unknownSwitch: true },
+    ]) {
+      const refused = await call(
+        'portalA',
+        'POST',
+        TEMPLATES,
+        configuration({ scoringConfig: bad }),
+      );
+      expect(refused.statusCode, JSON.stringify(bad)).toBe(400);
+      expect(errorOf(refused).code).toBe('VALIDATION_FAILED');
+    }
+    const keep = data<Template>(
+      await call('portalA', 'PUT', `${TEMPLATES}/${created.id}`, {
+        ...configuration({ name: `Scoring kept ${run}` }),
+        expectedUpdatedAt: created.updatedAt,
+      }),
+    );
+    expect(keep.scoringConfig).toMatchObject({ scorePrecision: 1 });
+    const changed = data<Template>(
+      await call('portalA', 'PUT', `${TEMPLATES}/${created.id}`, {
+        ...configuration({
+          scoringConfig: {
+            allowNegativeScores: true,
+            sections: [{ position: 1, negativeMarks: 0.25 }],
+            qualification: { nextLevel: 'LEVEL_2' },
+          },
+        }),
+        expectedUpdatedAt: keep.updatedAt,
+      }),
+    );
+    expect(changed.scoringConfig).toMatchObject({
+      allowNegativeScores: true,
+      sections: [{ position: 1, negativeMarks: 0.25 }],
+      qualification: { nextLevel: 'LEVEL_2' },
+    });
+    const cleared = data<Template>(
+      await call('portalA', 'PUT', `${TEMPLATES}/${created.id}`, {
+        ...configuration({ scoringConfig: null }),
+        expectedUpdatedAt: changed.updatedAt,
+      }),
+    );
+    expect(cleared.scoringConfig).toBeNull();
+
+    const topic = `Scoring ${run}`;
+    await addQuestions(6, { topic });
+    const publishable = await create({
+      sections: [section({ name: 'Scoring', topics: [topic] })],
+      scoringConfig: { multipleChoice: 'ALL_OR_NOTHING' },
+    });
+    const published = data<Template>(await act(publishable, 'publish'));
+    expect(published.scoringConfig).toMatchObject({ multipleChoice: 'ALL_OR_NOTHING' });
+    const locked = await call('portalA', 'PUT', `${TEMPLATES}/${publishable.id}`, {
+      ...configuration({ scoringConfig: { multipleChoice: 'PARTIAL_MARKING' } }),
+      expectedUpdatedAt: published.updatedAt,
+    });
+    expect(locked.statusCode).toBe(409);
+    expect(errorOf(locked).code).toBe('EXAM_TEMPLATE_LOCKED');
+    const next = data<Template>(
+      await call('portalA', 'POST', `${TEMPLATES}/${publishable.id}/versions`),
+      201,
+    );
+    expect(next.scoringConfig).toMatchObject({ multipleChoice: 'ALL_OR_NOTHING' });
   });
 });

@@ -38,6 +38,9 @@ import {
   DurationNavigationCard,
   MarkingCard,
   PassingCard,
+  ProctoringPolicyCard,
+  ResumePolicyCard,
+  ScoringConfigCard,
 } from './ConfigurationCards';
 import { ErrorSummary } from './ErrorSummary';
 import { PublicationCard } from './PublicationCard';
@@ -337,7 +340,15 @@ export function TemplateEditor({ template, options }: TemplateEditorProps) {
           onChange={change}
           options={options}
         />
+        <ResumePolicyCard values={values} errors={errors} readOnly={readOnly} onChange={change} />
+        <ProctoringPolicyCard
+          values={values}
+          errors={errors}
+          readOnly={readOnly}
+          onChange={change}
+        />
         <MarkingCard values={values} errors={errors} readOnly={readOnly} onChange={change} />
+        <ScoringConfigCard values={values} errors={errors} readOnly={readOnly} onChange={change} />
         <PassingCard
           values={values}
           errors={errors}

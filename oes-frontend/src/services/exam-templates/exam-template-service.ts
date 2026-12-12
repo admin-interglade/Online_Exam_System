@@ -20,14 +20,20 @@ import {
   type ExamTemplateOptions,
   type ExamTemplatePage,
   type ExamTemplateSummary,
+  MULTIPLE_CHOICE_SCORING,
   type NavigationMode,
+  PROCTORING_ACTIONS,
+  type ProctoringPolicy,
   type ProgressionType,
+  type ResumePolicy,
+  type ScoringConfig,
   type TemplateAllowedActions,
   type TemplateConfiguration,
   type TemplateLevelRef,
   type TemplateRef,
   type TemplateType,
   type TemplateValidation,
+  TIE_BREAKERS,
   type UsableTemplateVersion,
 } from '@/types/exam-templates';
 
@@ -119,6 +125,53 @@ function parseValidation(value: unknown): TemplateValidation | null {
   };
 }
 
+/** A missing or null policy means "none set on the template"; a broken one is a broken response. */
+export function readResumePolicy(value: unknown): ResumePolicy | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return {
+    enabled: bool(raw.enabled),
+    maxResumes: count(raw.maxResumes),
+    allowNewTabResume: bool(raw.allowNewTabResume),
+    allowBrowserRestart: bool(raw.allowBrowserRestart),
+    timerContinuesWhileOffline: true,
+  };
+}
+
+/** Same rule as the resume policy: absent means "none set", a broken one is a broken response. */
+export function readProctoringPolicy(value: unknown): ProctoringPolicy | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return {
+    enabled: bool(raw.enabled),
+    maxViolations: count(raw.maxViolations),
+    flagAfter: count(raw.flagAfter),
+    action: oneOf(raw.action, PROCTORING_ACTIONS),
+  };
+}
+
+/** Same rule as the other policies: absent means "none set", a broken one is a broken response. */
+export function readScoringConfig(value: unknown): ScoringConfig | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  const qualification =
+    raw.qualification === null || raw.qualification === undefined ? {} : record(raw.qualification);
+  const multipleChoice =
+    raw.multipleChoice === null || raw.multipleChoice === undefined
+      ? null
+      : oneOf(raw.multipleChoice, MULTIPLE_CHOICE_SCORING);
+  return {
+    scorePrecision: count(raw.scorePrecision),
+    percentagePrecision: count(raw.percentagePrecision),
+    allowNegativeScores: bool(raw.allowNegativeScores),
+    multipleChoice,
+    sectionMinimumPercentage: nullableNumber(raw.sectionMinimumPercentage),
+    tieBreakers: list(raw.tieBreakers ?? []).map((item) => oneOf(item, TIE_BREAKERS)),
+    qualification: { nextLevel: nullableText(qualification.nextLevel) },
+    sections: list(raw.sections ?? []).map((item) => record(item)),
+  };
+}
+
 function readTemplate(data: unknown): ExamTemplate {
   const raw = record(data);
   const negative = record(raw.negativeMarking);
@@ -147,6 +200,9 @@ function readTemplate(data: unknown): ExamTemplate {
       type: oneOf(progression.type, PROGRESSION_TYPES),
       value: nullableNumber(progression.value),
     },
+    resumePolicy: readResumePolicy(raw.resumePolicy),
+    proctoringPolicy: readProctoringPolicy(raw.proctoringPolicy),
+    scoringConfig: readScoringConfig(raw.scoringConfig),
     sections: list(raw.sections).map((item) => {
       const section = record(item);
       const mix = section.difficultyMix === null ? null : record(section.difficultyMix);

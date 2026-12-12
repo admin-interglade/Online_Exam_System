@@ -3,6 +3,7 @@ import { buildPageMeta, toLimitOffset } from '../../common/http/pagination.js';
 import type { Principal } from '../../common/security/principal.js';
 import { uniqueViolationConstraint } from '../../database/errors.js';
 import { type DbExecutor, withTransaction } from '../../database/transaction.js';
+import { LevelEligibilityService } from '../level-eligibility/index.js';
 
 import { SchedulingNotifier } from './exam-scheduling.notifier.js';
 import {
@@ -478,6 +479,16 @@ export class ExamEventsService {
       outcome: 'success',
       resource: { type: 'exam', id },
     });
+    // An exam of Level 2 or higher that becomes visible invites the students who already qualified
+    // for it (docs/level-eligibility-api.md). A failure is retried by the eligibility sweep.
+    await new LevelEligibilityService({
+      db: this.deps.db,
+      audit: this.deps.audit,
+      timeZone: this.deps.timeZone,
+      ...(this.deps.now ? { now: this.deps.now } : {}),
+    })
+      .syncEligibilityForExam(caller.organizationId, id)
+      .catch(() => undefined);
     return scheduled;
   }
 

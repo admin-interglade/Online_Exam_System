@@ -247,3 +247,25 @@
 .anchor {
   scroll-margin-top: var(--space-6);
 }
+
+.tieBreakers {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tieBreakers legend {
+  padding: 0;
+  font-weight: var(--font-weight-medium);
+}
+
+.tieBreakerList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

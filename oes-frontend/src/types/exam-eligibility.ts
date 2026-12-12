@@ -7,6 +7,7 @@
 export const KNOWN_CHECK_KEYS = [
   'registrationFee',
   'registration',
+  'examFee',
   'category',
   'levelProgression',
   'schedule',
@@ -118,6 +119,14 @@ export interface InstructionSection {
   readonly durationMinutes: number | null;
 }
 
+/** What the attempt will allow when the connection or the browser is lost. */
+export interface ResumePolicy {
+  readonly enabled: boolean;
+  readonly maxResumes: number;
+  readonly allowNewTabResume: boolean;
+  readonly allowBrowserRestart: boolean;
+}
+
 export interface ExamInstructions {
   readonly examId: string;
   readonly examName: string;
@@ -142,7 +151,16 @@ export interface ExamInstructions {
   readonly submissionRules: readonly string[];
   readonly instructions: readonly string[];
   readonly technicalRequirements: TechnicalRequirements;
-  readonly proctoring: { readonly enabled: boolean; readonly summary: string };
+  readonly proctoring: {
+    readonly enabled: boolean;
+    readonly summary: string;
+    /** The violation limit when the server sends one; the browser shows it, never decides on it. */
+    readonly maxViolations: number | null;
+  };
+  /** Whether the exam must run fullscreen (the same requirement the system check uses). */
+  readonly fullscreenRequired: boolean;
+  /** Null when the server does not send one (an older backend). */
+  readonly resumePolicy: ResumePolicy | null;
   readonly declaration: { readonly version: string; readonly text: string };
   /** The same result as the eligibility endpoint, so one call renders the page. */
   readonly eligibility: ExamEligibility;

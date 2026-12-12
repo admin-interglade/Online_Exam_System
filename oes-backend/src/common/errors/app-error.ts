@@ -106,6 +106,32 @@ export const ERROR_CODES = {
   SLOT_HAS_ASSIGNMENTS: 'SLOT_HAS_ASSIGNMENTS',
   SLOT_CAPACITY_BELOW_ASSIGNED: 'SLOT_CAPACITY_BELOW_ASSIGNED',
   RESCHEDULE_CONFLICTS_WITH_SLOTS: 'RESCHEDULE_CONFLICTS_WITH_SLOTS',
+  // Exam runner (docs/exam-runner-api.md)
+  ATTEMPT_NOT_FOUND: 'ATTEMPT_NOT_FOUND',
+  QUESTION_NOT_FOUND: 'QUESTION_NOT_FOUND',
+  ATTEMPT_NOT_ACTIVE: 'ATTEMPT_NOT_ACTIVE',
+  EXAM_TIME_EXPIRED: 'EXAM_TIME_EXPIRED',
+  EXAM_ALREADY_SUBMITTED: 'EXAM_ALREADY_SUBMITTED',
+  INVALID_ANSWER: 'INVALID_ANSWER',
+  SECTION_ACCESS_DENIED: 'SECTION_ACCESS_DENIED',
+  EXAM_NOT_READY: 'EXAM_NOT_READY',
+  // Exam answer recovery (docs/exam-recovery-api.md)
+  STALE_ANSWER_VERSION: 'STALE_ANSWER_VERSION',
+  MAX_RESUMES_EXCEEDED: 'MAX_RESUMES_EXCEEDED',
+  RESUME_NOT_ALLOWED: 'RESUME_NOT_ALLOWED',
+  SESSION_ACTIVE_ELSEWHERE: 'SESSION_ACTIVE_ELSEWHERE',
+  SESSION_REPLACED: 'SESSION_REPLACED',
+  // Exam submission (docs/exam-submission-api.md)
+  IDEMPOTENCY_KEY_REUSED: 'IDEMPOTENCY_KEY_REUSED',
+  THRESHOLD_NOT_REACHED: 'THRESHOLD_NOT_REACHED',
+  // Exam evaluation (docs/exam-evaluation-api.md)
+  ANSWER_KEY_VERSION_CONFLICT: 'ANSWER_KEY_VERSION_CONFLICT',
+  RE_EVALUATION_IN_PROGRESS: 'RE_EVALUATION_IN_PROGRESS',
+  RESULTS_NOT_READY: 'RESULTS_NOT_READY',
+  EVALUATION_IN_PROGRESS: 'EVALUATION_IN_PROGRESS',
+  // Next-level eligibility (docs/level-eligibility-api.md)
+  ALREADY_ELIGIBLE: 'ALREADY_ELIGIBLE',
+  ELIGIBILITY_LOCKED: 'ELIGIBILITY_LOCKED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -197,6 +223,27 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   SLOT_HAS_ASSIGNMENTS: 409,
   SLOT_CAPACITY_BELOW_ASSIGNED: 409,
   RESCHEDULE_CONFLICTS_WITH_SLOTS: 409,
+  ATTEMPT_NOT_FOUND: 404,
+  QUESTION_NOT_FOUND: 404,
+  ATTEMPT_NOT_ACTIVE: 409,
+  EXAM_TIME_EXPIRED: 409,
+  EXAM_ALREADY_SUBMITTED: 409,
+  INVALID_ANSWER: 400,
+  SECTION_ACCESS_DENIED: 403,
+  EXAM_NOT_READY: 409,
+  STALE_ANSWER_VERSION: 409,
+  MAX_RESUMES_EXCEEDED: 403,
+  RESUME_NOT_ALLOWED: 403,
+  SESSION_ACTIVE_ELSEWHERE: 409,
+  SESSION_REPLACED: 409,
+  IDEMPOTENCY_KEY_REUSED: 409,
+  THRESHOLD_NOT_REACHED: 409,
+  ANSWER_KEY_VERSION_CONFLICT: 409,
+  RE_EVALUATION_IN_PROGRESS: 409,
+  RESULTS_NOT_READY: 409,
+  EVALUATION_IN_PROGRESS: 409,
+  ALREADY_ELIGIBLE: 409,
+  ELIGIBILITY_LOCKED: 409,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -304,6 +351,28 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   SLOT_CAPACITY_BELOW_ASSIGNED:
     'The capacity cannot be lower than the number of students already assigned.',
   RESCHEDULE_CONFLICTS_WITH_SLOTS: 'The new schedule does not fit the existing slots.',
+  ATTEMPT_NOT_FOUND: 'This exam attempt was not found.',
+  QUESTION_NOT_FOUND: 'This question is not part of your exam.',
+  ATTEMPT_NOT_ACTIVE: 'This exam attempt is not active.',
+  EXAM_TIME_EXPIRED: 'The exam time has expired.',
+  EXAM_ALREADY_SUBMITTED: 'This exam has already been submitted.',
+  INVALID_ANSWER: 'This answer is not valid for the question.',
+  SECTION_ACCESS_DENIED: 'You cannot open this section right now.',
+  EXAM_NOT_READY: 'This exam is not ready yet. Please contact the organizer.',
+  STALE_ANSWER_VERSION: 'A newer answer already exists on the server.',
+  MAX_RESUMES_EXCEEDED: 'The maximum number of exam resumes has been reached.',
+  RESUME_NOT_ALLOWED: 'This exam cannot be resumed from here.',
+  SESSION_ACTIVE_ELSEWHERE: 'This exam is open in another window.',
+  SESSION_REPLACED:
+    'This exam is open in another window. Continue there, or reload to take it over.',
+  IDEMPOTENCY_KEY_REUSED: 'This request key was already used for a different request.',
+  THRESHOLD_NOT_REACHED: 'The proctoring violation threshold has not been reached.',
+  ANSWER_KEY_VERSION_CONFLICT: 'The answer key version is not the next one for this exam.',
+  RE_EVALUATION_IN_PROGRESS: 'A re-evaluation of this exam is already in progress.',
+  RESULTS_NOT_READY: 'The results are not ready to be published.',
+  EVALUATION_IN_PROGRESS: 'Evaluations of this exam are still in progress.',
+  ALREADY_ELIGIBLE: 'This student is already eligible for this exam.',
+  ELIGIBILITY_LOCKED: 'This eligibility has already been used and cannot be changed.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

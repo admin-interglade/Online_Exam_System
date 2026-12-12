@@ -16,7 +16,15 @@ export {
   EXAM_CONFIGURATION_ENDPOINTS,
   STUDENT_CATEGORY_ENDPOINTS,
 } from './exam-configuration-endpoints';
+export {
+  EXAM_EVALUATION_ENDPOINTS,
+  STUDENT_EXAM_RESULT_ENDPOINTS,
+} from './exam-evaluation-endpoints';
 export { EXAM_TEMPLATE_ENDPOINTS } from './exam-template-endpoints';
+export {
+  LEVEL_ELIGIBILITY_ENDPOINTS,
+  STUDENT_LEVEL_ENDPOINTS,
+} from './level-eligibility-endpoints';
 // export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
 export { EMAIL_NOTIFICATION_ENDPOINTS, EMAIL_TEMPLATE_ENDPOINTS } from './email-endpoints';
 export {
@@ -49,6 +57,7 @@ export { SCHOOL_RESULTS_ENDPOINTS } from './school-results-endpoints';
 export { GUARDIAN_CONSENT_ENDPOINTS, SCHOOL_STUDENT_ENDPOINTS } from './school-students-endpoints';
 export { STUDENT_ADMIN_ENDPOINTS } from './student-admin-endpoints';
 export { STUDENT_ENDPOINTS } from './student-endpoints';
+export { STUDENT_EXAM_RUNNER_ENDPOINTS } from './student-exam-runner-endpoints';
 export {
   STUDENT_EXAM_START_ENDPOINTS,
   SYSTEM_HEALTH_ENDPOINTS,

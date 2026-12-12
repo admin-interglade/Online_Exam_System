@@ -124,8 +124,10 @@ export function registerSecurity(app: Express, config: AppConfig): void {
         'Idempotency-Key',
         // A visitor's practice attempt secret (practice-tests module).
         'X-Practice-Token',
+        // The exam session of a running attempt (exam-runner module).
+        'X-Exam-Session-Id',
       ],
-      exposedHeaders: ['X-Request-Id', 'Retry-After'],
+      exposedHeaders: ['X-Request-Id', 'Retry-After', 'Idempotent-Replay'],
       maxAge: 600,
     }),
   );

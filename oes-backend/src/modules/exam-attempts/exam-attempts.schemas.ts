@@ -21,8 +21,18 @@ export type ConsentBody = z.infer<typeof consentBodySchema>;
 
 /** `POST /start`: the flag alone never counts; the stored consent record is what is verified. */
 export const startBodySchema = z
-  .strictObject({ consentConfirmed: z.literal(true, { error: 'consentConfirmed must be true' }) })
+  .strictObject({
+    consentConfirmed: z.literal(true, { error: 'consentConfirmed must be true' }),
+    /** The id the consent endpoint returned; when sent it must be this student's for this exam. */
+    consentId: z.uuid().optional(),
+    /** The `checkSessionId` of a recorded system check; a FAILED run refuses the start. */
+    systemCheckId: z
+      .string()
+      .regex(/^[A-Za-z0-9_-]{8,64}$/, { error: 'systemCheckId is not a valid check session id' })
+      .optional(),
+  })
   .meta({ id: 'StartExamRequest' });
+export type StartBody = z.infer<typeof startBodySchema>;
 
 export const checkResultSchema = z.object({
   passed: z.boolean(),
@@ -70,6 +80,8 @@ export const consentResultSchema = z
   .object({
     consentRecorded: z.literal(true),
     consentVersion: z.string(),
+    /** The id of the stored consent (send it to `start` as `consentId`). */
+    consentId: z.uuid(),
     /** The same server instant under both names. */
     recordedAt: z.string(),
     acceptedAt: z.string(),
@@ -144,7 +156,21 @@ export const instructionsSchema = z
         speedTestBytes: z.number().int(),
       }),
     }),
-    proctoring: z.object({ enabled: z.boolean(), summary: z.string() }),
+    /** Whether the browser must be fullscreen (the same as `technicalRequirements.fullscreen`). */
+    fullscreenRequired: z.boolean(),
+    /** The resume policy that will be captured when the attempt starts. */
+    resumePolicy: z.object({
+      enabled: z.boolean(),
+      maxResumes: z.number().int(),
+      allowNewTabResume: z.boolean(),
+      allowBrowserRestart: z.boolean(),
+    }),
+    proctoring: z.object({
+      enabled: z.boolean(),
+      summary: z.string(),
+      /** The violation limit of the captured policy; null when violations are not counted. */
+      policy: z.object({ maxViolations: z.number().int().nullable() }),
+    }),
     declaration: z.object({ version: z.string(), text: z.string() }),
     /** Exactly what `GET /eligibility` returns, so one call renders the page. */
     eligibility: eligibilitySchema,
@@ -208,3 +234,57 @@ export const systemCheckResultResponseSchema = z
   })
   .meta({ id: 'ExamSystemCheckRecorded' });
 export type SystemCheckResultDto = z.infer<typeof systemCheckResultResponseSchema>;
+
+// --- next-level invitation ----------------------------------------------------------------------
+
+export const levelInvitationSchema = z
+  .object({
+    eligible: z.boolean(),
+    /** Why there is no invitation (only when `eligible` is false). */
+    reason: z
+      .enum([
+        'LEVEL_1_NOT_QUALIFIED',
+        'LEVEL_1_RESULT_PENDING',
+        'NO_LEVEL_1_RESULT',
+        'NO_EXAM_SCHEDULED',
+        'ELIGIBILITY_EXPIRED',
+        'ELIGIBILITY_REVOKED',
+      ])
+      .optional(),
+    message: z.string().optional(),
+    status: z.enum(['PENDING', 'ELIGIBLE', 'NOT_ELIGIBLE', 'EXPIRED', 'USED']).optional(),
+    level: z.string().optional(),
+    levelName: z.string().optional(),
+    eligibilityId: z.uuid().optional(),
+    qualifiedAt: z.string().nullable().optional(),
+    expiresAt: z.string().nullable().optional(),
+    exam: z
+      .object({
+        examId: z.uuid(),
+        level: z.string(),
+        levelName: z.string(),
+        name: z.string(),
+        status: z.enum(['SCHEDULED', 'OPEN', 'CLOSED', 'CANCELLED']),
+        startAt: z.string().nullable(),
+        endAt: z.string().nullable(),
+        durationMinutes: z.number().int(),
+        mode: z.enum(['ONLINE', 'IN_PERSON']),
+        slot: z
+          .object({
+            slotId: z.uuid(),
+            startsAt: z.string(),
+            endsAt: z.string(),
+            label: z.string().nullable(),
+          })
+          .nullable(),
+        feeAmount: z.string(),
+        feeRequired: z.boolean(),
+        feePaid: z.boolean(),
+        registrationStatus: z.enum(['PENDING_PAYMENT', 'CONFIRMED', 'CANCELLED']).nullable(),
+        needsSlot: z.boolean(),
+      })
+      .optional(),
+    eligibility: eligibilitySchema.optional(),
+  })
+  .meta({ id: 'LevelInvitation' });
+export type LevelInvitationDto = z.infer<typeof levelInvitationSchema>;

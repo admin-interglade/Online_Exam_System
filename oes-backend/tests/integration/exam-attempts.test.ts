@@ -11,6 +11,7 @@ import { createDatabase, type DatabaseHandle } from '../../src/database/client.j
 import { createMigrator } from '../../src/database/migrator.js';
 import { permissionsForRole } from '../../src/modules/auth/index.js';
 import { createTestOrganization } from '../helpers/database.js';
+import { attachExamQuestions, createRunnerQuestion } from '../helpers/exam-questions.js';
 import {
   ALLOWED_ORIGIN,
   buildTestApp,
@@ -90,6 +91,7 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
   let foreignCategory: string;
   const levels: Record<1 | 2 | 3, string> = { 1: '', 2: '', 3: '' };
   let foreignLevel: string;
+  let poolQuestions: string[] = [];
 
   // --- fixtures ---------------------------------------------------------------------------------
 
@@ -167,6 +169,8 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
     proctoring?: boolean;
     templateVersionId?: string;
     passMarks?: number;
+    /** Skip the fixed questions every exam gets (an exam without any cannot start). */
+    noQuestions?: boolean;
   }
   async function createExam(options: ExamOptions = {}): Promise<string> {
     sequence += 1;
@@ -194,6 +198,13 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
       })
       .returning('id')
       .executeTakeFirstOrThrow();
+    if (!options.noQuestions && options.organizationId !== orgB) {
+      await attachExamQuestions(
+        database.db,
+        row.id,
+        poolQuestions.map((id) => ({ id })),
+      );
+    }
     return row.id;
   }
 
@@ -321,6 +332,18 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
         ${new Date(Date.now() - computedMinutesAgo * MINUTE)},
         ${status === 'PUBLISHED' ? new Date() : null})
     `.execute(database.db);
+    // A published pass is the stored qualification that opens the next level (what the
+    // evaluation engine writes); the eligibility itself is created by the level-eligibility service.
+    if (outcome === 'PASS' && status === 'PUBLISHED') {
+      await sql`
+        insert into exam_evaluations
+          (organization_id, attempt_id, exam_id, student_id, category_id, answer_key_version,
+           evaluation_version, status, is_active, maximum_marks, score, percentage, result,
+           qualification_status, next_level_code)
+        values (${orgA}, ${attemptId}, ${examId}, ${studentId}, ${category}, 1, 1, 'COMPLETED', true,
+                100, 80, 80, 'PASS', 'QUALIFIED', ${`LEVEL_${String(level + 1)}`})
+      `.execute(database.db);
+    }
   }
 
   /** A student who passes every check for `examId` except the consent (recorded separately). */
@@ -414,6 +437,14 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
     levels[3] = await newLevel(orgA, `level_3`, 'Level 3', 3);
     foreignLevel = await newLevel(orgB, 'Level 1', 'Level 1', 1);
 
+    poolQuestions = (
+      await Promise.all(
+        [1, 2].map(() =>
+          createRunnerQuestion(database.db, { organizationId: orgA, categoryId: category }),
+        ),
+      )
+    ).map((question) => question.id);
+
     principals.set('portal', await createUser(ROLES.PORTAL_ADMIN, orgA));
     principals.set('schoolAdmin', await createUser(ROLES.SCHOOL_ADMIN, orgA));
 
@@ -492,6 +523,7 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
     expect(ok.checks).toEqual({
       registrationFee: { passed: true, code: null, message: 'Registration fee is paid.' },
       registration: { passed: true, code: null, message: 'You are registered for this exam.' },
+      examFee: { passed: true, code: null, message: 'No exam fee is due.' },
       category: { passed: true, code: null, message: 'Student category matches the exam.' },
       levelProgression: {
         passed: true,
@@ -847,6 +879,32 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
     expect(await attemptsOf(examId, id)).toHaveLength(1);
   });
 
+  it('freezes the exam questions into the attempt and refuses an exam without any', async () => {
+    const examId = await createExam();
+    const id = await readyStudent('snapshot', examId);
+    data(await consent('snapshot', examId));
+    const created = data<Started>(await start('snapshot', examId), 201);
+    const stored = await database.db
+      .selectFrom('exam_attempt_questions')
+      .select(['question_id', 'position', 'section_name', 'visited_at'])
+      .where('attempt_id', '=', created.attemptId)
+      .orderBy('position')
+      .execute();
+    expect(stored.map((row) => row.question_id)).toEqual(poolQuestions);
+    expect(stored.every((row) => row.section_name === 'General' && row.visited_at === null)).toBe(
+      true,
+    );
+
+    const empty = await createExam({ noQuestions: true });
+    const other = await readyStudent('no-questions', empty);
+    data(await consent('no-questions', empty));
+    const refused = await start('no-questions', empty);
+    expect(refused.statusCode).toBe(409);
+    expect(errorOf(refused).code).toBe('EXAM_NOT_READY');
+    expect(await attemptsOf(empty, other)).toHaveLength(0);
+    expect(await attemptsOf(examId, id)).toHaveLength(1);
+  });
+
   it('caps the deadline by the exam window and by the student’s slot', async () => {
     const shortWindow = await createExam({ durationMinutes: 45, endsInMinutes: 20 });
     await readyStudent('capWindow', shortWindow);
@@ -1066,6 +1124,13 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
       .executeTakeFirstOrThrow();
     expect(row.status).toBe('AUTO_SUBMITTED');
     expect(row.submitted_at?.getTime()).toBe(row.expires_at.getTime());
+    // The same finalization flow as every other submission: one submission and one receipt.
+    const closed = await sql<{ submission_type: string; receipts: string }>`
+      select s.submission_type, (select count(*) from exam_submission_receipts r
+        where r.submission_id = s.id) as receipts
+      from exam_submissions s where s.attempt_id = ${stale}`.execute(database.db);
+    expect(closed.rows).toHaveLength(1);
+    expect(closed.rows[0]).toMatchObject({ submission_type: 'TIMEOUT', receipts: '1' });
 
     // With a second try left, the new attempt gets the next number.
     const retry = await createExam({ maxAttempts: 2 });
@@ -1222,7 +1287,14 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
           speedTestBytes: number;
         };
       };
-      proctoring: { enabled: boolean; summary: string };
+      proctoring: { enabled: boolean; summary: string; policy: { maxViolations: number | null } };
+      fullscreenRequired: boolean;
+      resumePolicy: {
+        enabled: boolean;
+        maxResumes: number;
+        allowNewTabResume: boolean;
+        allowBrowserRestart: boolean;
+      };
       declaration: { version: string; text: string };
       eligibility: Eligibility;
     }
@@ -1463,6 +1535,14 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
       expect(on.proctoring).toEqual({
         enabled: true,
         summary: 'Your webcam and microphone must stay on during the exam.',
+        policy: { maxViolations: 5 },
+      });
+      expect(on.fullscreenRequired).toBe(true);
+      expect(on.resumePolicy).toEqual({
+        enabled: true,
+        maxResumes: 5,
+        allowNewTabResume: true,
+        allowBrowserRestart: true,
       });
       expect(on.technicalRequirements).toMatchObject({
         webcam: 'REQUIRED',
@@ -1806,6 +1886,195 @@ describe.skipIf(!url)('exam start eligibility (PostgreSQL)', () => {
       expect((await call(null, 'GET', PING)).statusCode).toBe(429);
       expect((await call(null, 'GET', `${PING}/payload`)).statusCode).toBe(429);
       expect((await get('ready', await createExam())).statusCode).toBe(200);
+    });
+  });
+
+  describe('resume policy capture', () => {
+    async function setResumePolicy(value: unknown): Promise<void> {
+      await sql`
+        delete from system_settings
+        where organization_id = ${orgA} and key = 'exams.resume-policy'
+      `.execute(database.db);
+      if (value === null) return;
+      await sql`
+        insert into system_settings (scope, organization_id, key, value)
+        values ('ORGANIZATION', ${orgA}, 'exams.resume-policy', ${JSON.stringify(value)}::jsonb)
+      `.execute(database.db);
+    }
+    const attemptPolicy = (attemptId: string) =>
+      database.db
+        .selectFrom('exam_attempts')
+        .select(['max_resumes', 'resume_policy'])
+        .where('id', '=', attemptId)
+        .executeTakeFirstOrThrow();
+
+    async function policyTemplate(policy: unknown): Promise<string> {
+      const template = await database.db
+        .insertInto('exam_templates')
+        .values({ organization_id: orgA })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      const version = await database.db
+        .insertInto('exam_template_versions')
+        .values({
+          organization_id: orgA,
+          template_id: template.id,
+          version_number: 1,
+          status: 'DRAFT',
+          name: `Policy template ${run}`,
+          category_id: category,
+          exam_level_id: levels[1],
+          template_type: 'ACTUAL',
+          duration_minutes: 45,
+          navigation_mode: 'FREE',
+          negative_marking_enabled: false,
+          negative_marks: null,
+          overall_pass_percentage: null,
+          progression_type: 'NONE',
+          progression_value: null,
+          validation: null,
+          validated_at: null,
+          published_at: null,
+          published_by: null,
+          created_by: null,
+          updated_by: null,
+          resume_policy: policy === null ? null : JSON.stringify(policy),
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await sql`
+        insert into exam_template_sections
+          (version_id, position, name, question_count, topics, marks_per_question)
+        values (${version.id}, 1, 'All', 1, '[]'::jsonb, 1)
+      `.execute(database.db);
+      await sql`
+        update exam_template_versions set status = 'PUBLISHED', published_at = now()
+        where id = ${version.id}
+      `.execute(database.db);
+      return version.id;
+    }
+
+    it('captures the built-in default, then the organization setting, on the attempt', async () => {
+      try {
+        const plain = await createExam();
+        await readyStudent('policyDefault', plain);
+        data(await consent('policyDefault', plain));
+        const a = data<Started>(await start('policyDefault', plain), 201);
+        expect(await attemptPolicy(a.attemptId)).toMatchObject({
+          max_resumes: 5,
+          resume_policy: {
+            enabled: true,
+            maxResumes: 5,
+            allowNewTabResume: true,
+            allowBrowserRestart: true,
+            timerContinuesWhileOffline: true,
+          },
+        });
+
+        await setResumePolicy({ maxResumes: 2, allowNewTabResume: false });
+        const exam = await createExam();
+        await readyStudent('policyOrg', exam);
+        data(await consent('policyOrg', exam));
+        const b = data<Started>(await start('policyOrg', exam), 201);
+        expect(await attemptPolicy(b.attemptId)).toMatchObject({
+          max_resumes: 2,
+          resume_policy: { maxResumes: 2, allowNewTabResume: false, allowBrowserRestart: true },
+        });
+
+        // Changing the setting later never touches the running attempt.
+        await setResumePolicy({ maxResumes: 9 });
+        expect((await attemptPolicy(b.attemptId)).max_resumes).toBe(2);
+        const view = data<{ maxResumes: number }>(
+          await call('policyOrg', 'GET', `/api/v1/student/exam-attempts/${b.attemptId}/status`),
+        );
+        expect(view.maxResumes).toBe(2);
+      } finally {
+        await setResumePolicy(null);
+      }
+    });
+
+    it('prefers the template version’s policy over the organization setting', async () => {
+      try {
+        await setResumePolicy({ maxResumes: 7 });
+        const withPolicy = await policyTemplate({
+          enabled: true,
+          maxResumes: 1,
+          allowNewTabResume: true,
+          allowBrowserRestart: false,
+          timerContinuesWhileOffline: true,
+        });
+        const exam = await createExam({ templateVersionId: withPolicy });
+        await readyStudent('policyTemplate', exam);
+        data(await consent('policyTemplate', exam));
+        const a = data<Started>(await start('policyTemplate', exam), 201);
+        expect(await attemptPolicy(a.attemptId)).toMatchObject({
+          max_resumes: 1,
+          resume_policy: { maxResumes: 1, allowBrowserRestart: false },
+        });
+
+        // A template without its own policy falls back to the organization setting.
+        const without = await policyTemplate(null);
+        const second = await createExam({ templateVersionId: without });
+        await readyStudent('policyFallback', second);
+        data(await consent('policyFallback', second));
+        const b = data<Started>(await start('policyFallback', second), 201);
+        expect((await attemptPolicy(b.attemptId)).max_resumes).toBe(7);
+      } finally {
+        await setResumePolicy(null);
+      }
+    });
+  });
+
+  describe('proctoring policy capture', () => {
+    async function setProctoringPolicy(value: unknown): Promise<void> {
+      await sql`
+        delete from system_settings
+        where organization_id = ${orgA} and key = 'exams.proctoring-policy'
+      `.execute(database.db);
+      if (value === null) return;
+      await sql`
+        insert into system_settings (scope, organization_id, key, value)
+        values ('ORGANIZATION', ${orgA}, 'exams.proctoring-policy', ${JSON.stringify(value)}::jsonb)
+      `.execute(database.db);
+    }
+    const attemptProctoring = async (attemptId: string) =>
+      (
+        await database.db
+          .selectFrom('exam_attempts')
+          .select('proctoring_policy')
+          .where('id', '=', attemptId)
+          .executeTakeFirstOrThrow()
+      ).proctoring_policy;
+
+    it('captures the default, then the organization setting, and never changes a running attempt', async () => {
+      try {
+        const plain = await createExam();
+        await readyStudent('proctorDefault', plain);
+        data(await consent('proctorDefault', plain));
+        const a = data<Started>(await start('proctorDefault', plain), 201);
+        expect(await attemptProctoring(a.attemptId)).toEqual({
+          enabled: true,
+          maxViolations: 5,
+          flagAfter: 3,
+          action: 'FLAG_FOR_REVIEW',
+        });
+
+        await setProctoringPolicy({ maxViolations: 2, flagAfter: 1, action: 'FORCE_SUBMIT' });
+        const exam = await createExam();
+        await readyStudent('proctorOrg', exam);
+        data(await consent('proctorOrg', exam));
+        const b = data<Started>(await start('proctorOrg', exam), 201);
+        expect(await attemptProctoring(b.attemptId)).toEqual({
+          enabled: true,
+          maxViolations: 2,
+          flagAfter: 1,
+          action: 'FORCE_SUBMIT',
+        });
+        await setProctoringPolicy({ maxViolations: 9, action: 'WARN' });
+        expect(await attemptProctoring(b.attemptId)).toMatchObject({ maxViolations: 2 });
+      } finally {
+        await setProctoringPolicy(null);
+      }
     });
   });
 });

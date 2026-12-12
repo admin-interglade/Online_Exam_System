@@ -15,6 +15,7 @@ export const EXAM_CONSENT_VERSION = '1.0';
 export const CHECK_KEYS = [
   'registrationFee',
   'registration',
+  'examFee',
   'category',
   'levelProgression',
   'schedule',
@@ -27,6 +28,7 @@ export type CheckKey = (typeof CHECK_KEYS)[number];
 export const CHECK_NAMES: Readonly<Record<CheckKey, string>> = {
   registrationFee: 'REGISTRATION_FEE',
   registration: 'REGISTRATION',
+  examFee: 'EXAM_FEE',
   category: 'CATEGORY',
   levelProgression: 'LEVEL_PROGRESSION',
   schedule: 'SCHEDULE',
@@ -39,9 +41,12 @@ export const CHECK_CODES = [
   'NOT_REGISTERED',
   'REGISTRATION_PENDING',
   'REGISTRATION_CANCELLED',
+  'EXAM_FEE_UNPAID',
   'CATEGORY_MISMATCH',
   'LEVEL_NOT_QUALIFIED',
   'LEVEL_RESULT_PENDING',
+  'ELIGIBILITY_EXPIRED',
+  'ELIGIBILITY_REVOKED',
   'IN_PERSON_EXAM',
   'EXAM_NOT_OPEN',
   'EXAM_CANCELLED',
@@ -161,20 +166,39 @@ export function prerequisiteState(
   return results.length > 0 ? 'PENDING' : 'NONE';
 }
 
+/** The student's eligibility record for the exam, as the level check needs it. */
+export type EligibilityState = 'ELIGIBLE' | 'USED' | 'EXPIRED' | 'NOT_ELIGIBLE' | 'PENDING';
+
+/**
+ * The level check (docs/level-eligibility-api.md, decision 4). A level above the first needs an
+ * eligibility record for this very exam (created when the previous level's result was published
+ * and qualified, or by an administrator). Without one, the previous level's results only decide
+ * the message the student sees.
+ */
 export function levelCheck(input: {
   sequence: number;
   prerequisite: PrerequisiteState;
+  eligibility: EligibilityState | null;
 }): CheckResult {
-  const { sequence, prerequisite } = input;
+  const { sequence, prerequisite, eligibility } = input;
   if (sequence <= 1) return pass('Student is eligible for this exam level.');
   const previous = sequence - 1;
-  if (prerequisite === 'PENDING') {
+  if (eligibility === 'EXPIRED') {
+    return fail('ELIGIBILITY_EXPIRED', 'Your eligibility for this exam has expired.');
+  }
+  if (eligibility === 'NOT_ELIGIBLE') {
     return fail(
-      'LEVEL_RESULT_PENDING',
-      `Your Level ${String(previous)} result has not been finalised yet.`,
+      'ELIGIBILITY_REVOKED',
+      'Your eligibility for this exam was withdrawn. Please contact the organizer.',
     );
   }
-  if (prerequisite !== 'QUALIFIED') {
+  if (eligibility !== 'ELIGIBLE' && eligibility !== 'USED') {
+    if (prerequisite === 'PENDING') {
+      return fail(
+        'LEVEL_RESULT_PENDING',
+        `Your Level ${String(previous)} result has not been finalised yet.`,
+      );
+    }
     return fail(
       'LEVEL_NOT_QUALIFIED',
       sequence === 2
@@ -189,6 +213,36 @@ export function levelCheck(input: {
     );
   }
   return pass('Student is eligible for this exam level.');
+}
+
+// --- exam fee (level 2 and above) -----------------------------------------------------------
+
+/**
+ * An exam of level 2 or higher may charge a fee before the first attempt (`fee_required_for_first_attempt`,
+ * a configuration of the exam). Everything else - Level 1, exams without the flag, later attempts
+ * (the re-attempt fee has its own check) - owes nothing here.
+ */
+export function examFeeRequired(input: {
+  sequence: number;
+  flag: boolean;
+  feeAmount: number;
+  completedAttempts: number;
+  running: boolean;
+}): boolean {
+  return (
+    input.sequence >= 2 &&
+    input.flag &&
+    input.feeAmount > 0 &&
+    input.completedAttempts === 0 &&
+    !input.running
+  );
+}
+
+export function examFeeCheck(input: { required: boolean; paid: boolean }): CheckResult {
+  if (!input.required) return pass('No exam fee is due.');
+  return input.paid
+    ? pass('Exam fee is paid.')
+    : fail('EXAM_FEE_UNPAID', 'The exam fee must be paid before starting this exam.');
 }
 
 // --- schedule and slot ------------------------------------------------------------------------
@@ -271,6 +325,7 @@ export interface AttemptFacts {
 const COMPLETED_STATUSES: ReadonlySet<string> = new Set([
   'SUBMITTED',
   'AUTO_SUBMITTED',
+  'FORCED_SUBMITTED',
   'DISQUALIFIED',
 ]);
 

@@ -11,10 +11,13 @@ import {
 } from './email-notifications/index.js';
 import { emailTemplatesModule } from './email-templates/index.js';
 import { examAttemptsModule } from './exam-attempts/index.js';
+import { examEvaluationModule, studentExamResultModule } from './exam-evaluation/index.js';
+import { examProctorModule, examRunnerModule } from './exam-runner/index.js';
 import { examEventsModule, studentExamEventsModule } from './exam-scheduling/index.js';
 import { examTemplatesModule } from './exam-templates/index.js';
 import { adminExamsModule } from './exams/index.js';
 import { financialReportsModule } from './financial-reports/index.js';
+import { levelEligibilityModule } from './level-eligibility/index.js';
 import {
   messageNotificationsModule,
   messagingWebhookModule,
@@ -109,6 +112,11 @@ export const appModules: readonly AppModule[] = [
   examEventsModule,
   studentExamEventsModule,
   examAttemptsModule,
+  examRunnerModule,
+  examProctorModule,
+  examEvaluationModule,
+  levelEligibilityModule,
+  studentExamResultModule,
   connectivityModule,
   emailTemplatesModule,
   emailNotificationsModule,

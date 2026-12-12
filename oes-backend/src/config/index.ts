@@ -188,6 +188,14 @@ export interface AppConfig {
     readonly enabled: boolean;
     readonly pollIntervalMs: number;
   };
+  readonly evaluation: {
+    /** Whether this process runs the exam evaluation worker (needs jobs.enabled too). */
+    readonly workerEnabled: boolean;
+    /** Attempts evaluated in parallel by this process. */
+    readonly concurrency: number;
+    /** Jobs claimed per worker tick. */
+    readonly batchSize: number;
+  };
 }
 
 /** Thrown when the environment is invalid. Lists variable names only, never their values. */
@@ -421,6 +429,11 @@ export function loadConfig(
     jobs: {
       enabled: env.JOBS_ENABLED,
       pollIntervalMs: env.JOBS_POLL_INTERVAL_MS,
+    },
+    evaluation: {
+      workerEnabled: env.EVALUATION_WORKER_ENABLED,
+      concurrency: env.EVALUATION_WORKER_CONCURRENCY,
+      batchSize: env.EVALUATION_WORKER_BATCH_SIZE,
     },
   };
 }
