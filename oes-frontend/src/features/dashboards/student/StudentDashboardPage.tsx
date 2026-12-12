@@ -127,11 +127,8 @@ export function StudentDashboardPage() {
         onWindowChange={onWindowChange}
       />
       <LevelInvitationCard />
-<<<<<<< Updated upstream
       <LevelThreeCard />
-=======
       <ImprovementPlanCard />
->>>>>>> Stashed changes
       <PracticeSection practice={data.practice} level={data.level} />
       <ChallengeSection />
       {updates}
