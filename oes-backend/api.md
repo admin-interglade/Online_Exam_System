@@ -26,6 +26,10 @@ Student Dashboard (R18), Student Profile (R8, R9) and Student Notifications.
 | PUT    | `/student/notifications/{id}/read`    | `notifications:update`   | Mark one notification read                    |
 | PUT    | `/student/notifications/read-all`     | `notifications:update`   | Mark all notifications read                   |
 
+
+
+
+
 Password change uses the existing R5 endpoint, `PUT /auth/change-password`. It is summarised in section 6 and was not changed.
 
 ### Common rules for every endpoint
