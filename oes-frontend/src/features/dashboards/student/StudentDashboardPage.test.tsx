@@ -17,6 +17,8 @@ import { type StudentDashboard } from '@/types/student-dashboard';
 import {
   competitionAction,
   formatCountdown,
+  initials,
+  isEnrolledInExam,
   materialLink,
   shouldShowPayNow,
 } from './student-dashboard-model';
@@ -114,7 +116,7 @@ async function renderDashboard() {
   );
 }
 
-const section = (name: string) => screen.getByRole('region', { name });
+const section = (name: string | RegExp) => screen.getByRole('region', { name });
 /** The competition banner: its heading changes with the exam window. */
 const findHero = () =>
   screen.findByRole('region', { name: /The Competition|This Round Has Closed/ });
@@ -205,7 +207,7 @@ describe('Student dashboard', () => {
     const card = await findHero();
     expect(within(card).getByText('Upcoming')).toBeInTheDocument();
     expect(within(card).getByText(/Opens in 3d 2h 00m/)).toBeInTheDocument();
-    expect(within(card).queryByRole('button', { name: 'Start Exam' })).not.toBeInTheDocument();
+    expect(within(card).queryByRole('link', { name: /Start Exam/ })).not.toBeInTheDocument();
   });
 
   it('offers Start Exam when the window is open and the student is eligible', async () => {
@@ -218,7 +220,10 @@ describe('Student dashboard', () => {
     await renderDashboard();
     const card = await screen.findByRole('region', { name: /The Competition is Live!/ });
     expect(within(card).getByText('Live now')).toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: 'Start Exam' })).toBeInTheDocument();
+    expect(within(card).getByRole('link', { name: /Start Exam/ })).toHaveAttribute(
+      'href',
+      '/app/student/exams/e1',
+    );
     expect(within(card).getByText(/closes in 50:00/)).toBeInTheDocument();
     expect(within(card).getByText(/Duration: 90 minutes/)).toBeInTheDocument();
   });
@@ -231,7 +236,7 @@ describe('Student dashboard', () => {
     await renderDashboard();
     const card = await findHero();
     expect(within(card).getByText(/not eligible to start/)).toBeInTheDocument();
-    expect(within(card).queryByRole('button', { name: 'Start Exam' })).not.toBeInTheDocument();
+    expect(within(card).queryByRole('link', { name: /Start Exam/ })).not.toBeInTheDocument();
   });
 
   it('hides Start Exam after the window has closed', async () => {
@@ -242,7 +247,7 @@ describe('Student dashboard', () => {
     await renderDashboard();
     const card = await findHero();
     expect(within(card).getByText('The exam window has closed.')).toBeInTheDocument();
-    expect(within(card).queryByRole('button', { name: 'Start Exam' })).not.toBeInTheDocument();
+    expect(within(card).queryByRole('link', { name: /Start Exam/ })).not.toBeInTheDocument();
   });
 
   it('shows practice usage from the configured limit, the latest result and rank', async () => {
@@ -302,6 +307,80 @@ describe('Student dashboard', () => {
     expect(screen.getByText(/daily practice allowance appears here/)).toBeInTheDocument();
     expect(screen.getByText('No recommendations yet')).toBeInTheDocument();
     expect(screen.getByText("You're all caught up")).toBeInTheDocument();
+  });
+
+  describe('enrolled layout (a CONFIRMED place in the exam)', () => {
+    const ENROLLED: StudentDashboard = {
+      ...FULL,
+      registration: { status: 'ACTIVE' },
+      payment: { status: 'PAID', amountDue: null, canPay: false },
+      upcomingExam: { ...OPEN_EXAM, canStart: true, registrationStatus: 'CONFIRMED' },
+      latestResult: { ...FULL.latestResult!, kind: 'EXAM', id: 'r2', title: 'Round 1' },
+    };
+
+    it('offers Start Official Examination and Start Practice while the window is open', async () => {
+      vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue(ENROLLED);
+      await renderDashboard();
+      expect(
+        await screen.findByText('The competition is live! Keep going and show what you can do!'),
+      ).toBeInTheDocument();
+      const card = section('Winter Olympiad');
+      expect(within(card).getByText('Live now')).toBeInTheDocument();
+      expect(
+        within(card).getByRole('link', { name: /Start Official Examination/ }),
+      ).toHaveAttribute('href', '/app/student/exams/e1');
+      expect(within(card).getByRole('link', { name: 'Start Practice' })).toHaveAttribute(
+        'href',
+        '/app/practice',
+      );
+      expect(within(card).getByText('Registered')).toBeInTheDocument();
+      expect(card).toHaveTextContent('#12 of 340');
+      expect(within(card).queryByRole('link', { name: /Enroll|Pay Now/ })).toBeNull();
+      // The standard layout's practice section is replaced by the enrolled sections.
+      expect(screen.queryByRole('region', { name: "Let's Practice!" })).toBeNull();
+    });
+
+    it('shows only the student’s own standing on the leaderboard', async () => {
+      vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue(ENROLLED);
+      await renderDashboard();
+      const board = await screen.findByRole('region', { name: 'Leaderboard' });
+      expect(board).toHaveTextContent('#12');
+      expect(board).toHaveTextContent('Kavya Rao');
+      expect(board).toHaveTextContent('Ranked within Junior category');
+      expect(board).toHaveTextContent('82.5%');
+      expect(within(board).getByText('Level 2')).toBeInTheDocument();
+    });
+
+    it('lists the rounds and the topic levels, each leading to practice', async () => {
+      vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue(ENROLLED);
+      await renderDashboard();
+      const levels = await screen.findByRole('region', { name: /Your Math Levels/ });
+      expect(within(levels).getAllByRole('listitem')).toHaveLength(7);
+      expect(
+        within(levels).getByRole('link', { name: 'Practise Level 1: Addition' }),
+      ).toHaveAttribute('href', '/app/practice');
+      const rounds = section(/Your Journey to the Top/);
+      expect(within(rounds).getByText('The Ultimate Challenge')).toBeInTheDocument();
+    });
+
+    it('waits for the window without Start Official Examination', async () => {
+      vi.spyOn(studentDashboardService, 'fetchDashboard').mockResolvedValue({
+        ...ENROLLED,
+        upcomingExam: { ...FULL.upcomingExam!, registrationStatus: 'CONFIRMED' },
+        practice: { usedToday: 10, dailyLimit: 10, remainingToday: 0 },
+        leaderboard: null,
+      });
+      await renderDashboard();
+      const card = await screen.findByRole('region', { name: 'Winter Olympiad' });
+      expect(within(card).getByText('Upcoming')).toBeInTheDocument();
+      expect(within(card).getByText(/Opens in 3d 2h 00m/)).toBeInTheDocument();
+      expect(within(card).queryByRole('link', { name: /Start Official Examination/ })).toBeNull();
+      expect(within(card).queryByRole('link', { name: 'Start Practice' })).toBeNull();
+      expect(within(card).getByText(/reached today’s practice limit/)).toBeInTheDocument();
+      expect(
+        screen.getByText('Your rank appears here once your first official result is published.'),
+      ).toBeInTheDocument();
+    });
   });
 
   it('shows an error with a working retry', async () => {
@@ -400,6 +479,17 @@ describe('student dashboard model and parser', () => {
     expect(read({ ...base, registrationStatus: 'BOGUS' })).toBeNull();
     expect(read({ ...base, registrationStatus: null })).toBeNull();
     expect(read(base)).toBeUndefined();
+  });
+
+  it('switches to the enrolled layout only for a CONFIRMED exam registration', () => {
+    const exam = FULL.upcomingExam!;
+    expect(isEnrolledInExam({ ...exam, registrationStatus: 'CONFIRMED' })).toBe(true);
+    expect(isEnrolledInExam({ ...exam, registrationStatus: 'PENDING_PAYMENT' })).toBe(false);
+    expect(isEnrolledInExam({ ...exam, registrationStatus: null })).toBe(false);
+    expect(isEnrolledInExam(exam)).toBe(false);
+    expect(isEnrolledInExam(null)).toBe(false);
+    expect(initials('Aarav  Sharma')).toBe('AS');
+    expect(initials('kavya')).toBe('K');
   });
 
   it('formats countdowns and filters unsafe links', () => {

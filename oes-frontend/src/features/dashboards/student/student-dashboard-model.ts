@@ -121,6 +121,23 @@ export function competitionAction(
   return null;
 }
 
+/**
+ * True when the student holds a confirmed place in the upcoming exam (`exam_registrations` is
+ * CONFIRMED): the dashboard then switches to the enrolled layout. Never guessed from the fee
+ * status, so an older backend that does not send the registration keeps the standard layout.
+ */
+export function isEnrolledInExam(exam: DashboardUpcomingExam | null): boolean {
+  return exam?.registrationStatus === 'CONFIRMED';
+}
+
+/** "AS" for "Aarav Sharma", "K" for "Kavya". */
+export function initials(displayName: string): string {
+  const parts = displayName.trim().split(/\s+/).filter(Boolean);
+  const first = parts[0]?.charAt(0) ?? '';
+  const last = parts.length > 1 ? (parts[parts.length - 1]?.charAt(0) ?? '') : '';
+  return `${first}${last}`.toUpperCase();
+}
+
 /** "₹499.00" for { amountMinor: 49900, currency: 'INR' }. */
 export function formatMoney(money: Money, locale?: string): string {
   try {

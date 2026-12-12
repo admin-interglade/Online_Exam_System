@@ -1,11 +1,17 @@
+import { Link } from 'react-router';
 import { ArrowRight, X } from 'lucide-react';
 
 import { FINAL_BANNER } from '../content/dashboard-content';
 
 import styles from '../StudentDashboard.module.css';
 
-/** Closing banner. Its CTA jumps to the practice section on this page. */
-export function FinalBanner() {
+export interface FinalBannerProps {
+  /** The practice page; when absent the CTA jumps to the practice section on this page. */
+  practiceTo?: string | null;
+}
+
+/** Closing banner. Its CTA leads to practice. */
+export function FinalBanner({ practiceTo }: FinalBannerProps) {
   return (
     <section className={styles.finalBanner} aria-labelledby="final-banner-title">
       <X className={styles.finalDeco} aria-hidden="true" />
@@ -16,9 +22,15 @@ export function FinalBanner() {
         ))}
       </h2>
       <p className={styles.finalBody}>{FINAL_BANNER.body}</p>
-      <a href="#practice" className={styles.finalCta}>
-        {FINAL_BANNER.cta} <ArrowRight aria-hidden="true" />
-      </a>
+      {practiceTo ? (
+        <Link to={practiceTo} className={styles.finalCta}>
+          {FINAL_BANNER.cta} <ArrowRight aria-hidden="true" />
+        </Link>
+      ) : (
+        <a href="#practice" className={styles.finalCta}>
+          {FINAL_BANNER.cta} <ArrowRight aria-hidden="true" />
+        </a>
+      )}
     </section>
   );
 }

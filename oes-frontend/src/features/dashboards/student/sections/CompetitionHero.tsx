@@ -1,8 +1,6 @@
-import { useEffect } from 'react';
 import { Link } from 'react-router';
 import { ArrowRight, Clock, CreditCard, Play, Receipt } from 'lucide-react';
 
-import { useSecondsLeft } from '@/hooks/use-seconds-left';
 import { type StudentDashboard } from '@/types/student-dashboard';
 import { cn } from '@/utils/class-names';
 
@@ -17,6 +15,7 @@ import {
   REGISTRATION_LABELS,
 } from '../student-dashboard-model';
 import { STUDENT_DESTINATIONS } from '../student-destinations';
+import { type CompetitionPhase, useCompetitionPhase } from '../use-competition-phase';
 import { DashboardAction } from '../widgets/DashboardAction';
 
 import styles from '../StudentDashboard.module.css';
@@ -30,9 +29,10 @@ export interface CompetitionHeroProps {
   onWindowChange: () => void;
 }
 
-type Phase = 'NONE' | 'NOT_OPEN' | 'OPEN' | 'CLOSED';
-
-const PHASE_COPY: Record<Phase, { badge: string; title: string; emoji: string; body: string }> = {
+const PHASE_COPY: Record<
+  CompetitionPhase,
+  { badge: string; title: string; emoji: string; body: string }
+> = {
   NONE: {
     badge: 'Coming soon',
     title: 'The Competition Opens Soon',
@@ -73,23 +73,12 @@ export function CompetitionHero({
 }: CompetitionHeroProps) {
   const { upcomingExam: exam, registration, payment, leaderboard, latestResult } = data;
 
-  const opensIn = useSecondsLeft(
-    exam?.windowStatus === 'NOT_OPEN' ? exam.startsInSeconds : null,
+  const { phase, opensIn, closesIn, windowClosedOnScreen, canStart } = useCompetitionPhase(
+    exam,
     receivedAt,
+    onWindowChange,
   );
-  const closesIn = useSecondsLeft(
-    exam?.windowStatus === 'OPEN' ? exam.endsInSeconds : null,
-    receivedAt,
-  );
-
-  useEffect(() => {
-    if (opensIn === 0 || closesIn === 0) onWindowChange();
-  }, [opensIn, closesIn, onWindowChange]);
-
-  const windowClosedOnScreen = exam?.windowStatus === 'OPEN' && closesIn === 0;
-  const phase: Phase = !exam ? 'NONE' : windowClosedOnScreen ? 'CLOSED' : exam.windowStatus;
   const copy = PHASE_COPY[phase];
-  const canStart = Boolean(exam?.canStart) && !windowClosedOnScreen;
   // Enroll, Pay Now or Start Exam, from the exam registration and fee status (M15).
   const action = competitionAction(exam, payment, {
     canStart,
