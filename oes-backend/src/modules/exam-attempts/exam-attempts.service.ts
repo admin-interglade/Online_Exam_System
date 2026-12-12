@@ -61,6 +61,7 @@ import type {
   EligibilityDto,
   InstructionsDto,
   LevelInvitationDto,
+  ReattemptEligibilityDto,
   StartBody,
   StartResultDto,
   SystemCheckBody,
@@ -570,6 +571,92 @@ export class ExamAttemptsService {
       }
     }
     if (details.length > 0) throw AppError.validation(details);
+  }
+
+  /**
+   * `GET /student/exams/level-1/reattempt-eligibility` (docs/student-result-api.md): whether the
+   * student may try their latest Level 1 exam again, with the attempts left and the re-attempt fee.
+   * Built from the same checks as `GET /:examId/eligibility`; starting still re-checks everything.
+   */
+  async reattemptEligibility(principal: Principal): Promise<ReattemptEligibilityDto> {
+    const repository = new ExamAttemptsRepository(this.deps.db);
+    const student = await repository.findStudent(principal.userId);
+    if (!student) throw AppError.forbidden();
+    const examId = await repository.latestFinishedExamOfLevel(
+      student.organization_id,
+      student.user_id,
+      1,
+    );
+    const exam = examId
+      ? await repository.findVisibleExam(student.organization_id, examId)
+      : undefined;
+    if (!exam) {
+      return {
+        eligible: false,
+        reason: 'NO_LEVEL_1_ATTEMPT',
+        message: 'You have not completed a Level 1 exam yet.',
+        exam: null,
+        attempts: null,
+        fee: null,
+      };
+    }
+
+    const now = this.now();
+    const [{ checks, summary }, results] = await Promise.all([
+      this.gather(repository, student, exam, now, false),
+      repository.resultsOfLevel(student.organization_id, student.user_id, 1),
+    ]);
+    const feeRequired = reattemptFeeRequired(Number(exam.fee_amount));
+    const used = summary.completed;
+    const base = {
+      exam: {
+        examId: exam.id,
+        name: exam.title,
+        level: levelKey(exam.level_code),
+        levelName: exam.level_name,
+        examCycle: null,
+        startsAt: exam.starts_at ? exam.starts_at.toISOString() : null,
+        endsAt: exam.ends_at ? exam.ends_at.toISOString() : null,
+      },
+      attempts: { used, max: exam.max_attempts, remaining: Math.max(0, exam.max_attempts - used) },
+      fee: {
+        required: feeRequired,
+        amount: Number(exam.fee_amount),
+        currency: exam.currency,
+        // The previous-attempt check passes for a fee-charging exam only once the fee is paid.
+        paid: feeRequired && summary.running === null && checks.previousAttempt.passed,
+      },
+    };
+    const answer = (
+      reason: ReattemptEligibilityDto['reason'],
+      message: string,
+    ): ReattemptEligibilityDto => ({ eligible: reason === null, reason, message, ...base });
+
+    const prerequisite = prerequisiteState(results);
+    if (prerequisite === 'QUALIFIED') {
+      return answer('ALREADY_QUALIFIED', 'You have already qualified at Level 1.');
+    }
+    if (prerequisite !== 'NOT_QUALIFIED') {
+      return answer('RESULT_NOT_PUBLISHED', 'Your Level 1 result has not been published yet.');
+    }
+    if (summary.running) {
+      return answer('ATTEMPT_IN_PROGRESS', 'You have an attempt in progress. Open the exam to resume it.');
+    }
+    if (used >= exam.max_attempts) {
+      return answer('NO_ATTEMPTS_LEFT', 'You have used all the attempts allowed for this exam.');
+    }
+    // Before the window or outside the own slot the student can still prepare; a closed,
+    // cancelled or unpublished exam cannot be re-attempted.
+    const schedule = checks.schedule;
+    if (!schedule.passed && schedule.code !== 'BEFORE_WINDOW' && schedule.code !== 'WRONG_SLOT') {
+      return answer('EXAM_CLOSED', schedule.message);
+    }
+    return answer(
+      null,
+      feeRequired && !base.fee.paid
+        ? 'You can re-attempt this exam after paying the re-attempt fee.'
+        : 'You can re-attempt this exam.',
+    );
   }
 
   /**

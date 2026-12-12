@@ -104,41 +104,69 @@ export const evaluationStatusSchema = z
 
 // --- student --------------------------------------------------------------------------------
 
-const waiting = z.object({
-  attemptId: z.uuid(),
-  evaluationStatus: z.enum(['PENDING', 'PROCESSING', 'FAILED']),
-  message: z.string(),
-});
-const rankSet = z.object({
+const rankTotals = z.object({
   overall: z.number().int().nullable(),
   category: z.number().int().nullable(),
   school: z.number().int().nullable(),
 });
-const completed = z.object({
-  attemptId: z.uuid(),
-  evaluationStatus: z.literal('COMPLETED'),
-  result: z.enum(['PASS', 'FAIL']),
-  qualificationStatus: z.enum(['PENDING_RANKING', 'QUALIFIED', 'NOT_QUALIFIED']),
-  score: z.number(),
-  maximumMarks: z.number(),
+const qualificationStatus = z.enum(['QUALIFIED', 'NOT_QUALIFIED', 'PENDING', 'NOT_ELIGIBLE']);
+const sectionView = z.object({
+  sectionId: z.string(),
+  name: z.string(),
+  maxMarks: z.number(),
+  marksObtained: z.number(),
   percentage: z.number(),
-  percentile: z.number().nullable(),
-  rank: rankSet,
-  totals: rankSet,
-  nextLevel: z.string().nullable(),
-  sections: z.array(
-    z.object({
-      sectionId: z.string(),
-      name: z.string(),
-      score: z.number(),
-      maximumMarks: z.number(),
-      percentage: z.number(),
-      correct: z.number().int(),
-      incorrect: z.number().int(),
-      unanswered: z.number().int(),
-    }),
-  ),
-  evaluationVersion: z.number().int(),
-  publishedAt: nullableDate,
+  correctCount: z.number().int(),
+  incorrectCount: z.number().int(),
+  unansweredCount: z.number().int(),
+  averageScore: z.number().nullable(),
+  topperScore: z.number().nullable(),
+  differenceFromAverage: z.number().nullable(),
+  differenceFromTopper: z.number().nullable(),
 });
-export const studentResultSchema = z.union([completed, waiting]).meta({ id: 'StudentExamResult' });
+export const studentResultSchema = z
+  .object({
+    attemptId: z.uuid(),
+    exam: z.object({
+      examId: z.uuid(),
+      name: z.string(),
+      level: z.string(),
+      levelName: z.string(),
+      examCycle: z.string().nullable(),
+    }),
+    student: z.object({ name: z.string(), rollNumber: z.string().nullable() }),
+    result: z.object({
+      totalMarks: z.number(),
+      marksObtained: z.number(),
+      percentage: z.number(),
+      percentile: z.number().nullable(),
+      overallRank: z.number().int().nullable(),
+      categoryRank: z.number().int().nullable(),
+      schoolRank: z.number().int().nullable(),
+      totals: rankTotals,
+      outcome: z.enum(['PASS', 'FAIL']),
+      status: qualificationStatus,
+      publishedAt: nullableDate,
+      evaluationVersion: z.number().int(),
+    }),
+    sections: z.array(sectionView),
+    qualification: z.object({
+      status: qualificationStatus,
+      nextLevel: z.string().nullable(),
+      nextLevelName: z.string().nullable(),
+      nextExamAvailable: z.boolean().nullable(),
+      message: z.string(),
+      nextSteps: z.array(z.string()),
+      actions: z.object({
+        viewNextLevel: z.boolean(),
+        improvementPlan: z.boolean(),
+        registerReattempt: z.boolean(),
+      }),
+    }),
+    download: z.object({ available: z.boolean() }),
+  })
+  .meta({ id: 'StudentExamResult' });
+
+export const studentResultSectionsSchema = z
+  .object({ attemptId: z.uuid(), sections: z.array(sectionView) })
+  .meta({ id: 'StudentExamResultSections' });

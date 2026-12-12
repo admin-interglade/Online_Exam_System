@@ -266,6 +266,17 @@ export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
   sections: [],
 };
 
+/**
+ * Whether students may download their published result as a PDF (docs/student-result-api.md).
+ * On unless an organization switches it off; the result page hides the action when it is off.
+ */
+export const RESULT_DOWNLOAD_SETTING = {
+  key: 'results.student-download',
+  schema: z.boolean(),
+} as const;
+
+export const DEFAULT_RESULT_DOWNLOAD_ENABLED = true;
+
 export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodType>([
   [REGISTRATION_FEE_SETTING.key, REGISTRATION_FEE_SETTING.schema],
   [PRACTICE_DAILY_LIMIT_SETTING.key, PRACTICE_DAILY_LIMIT_SETTING.schema],
@@ -275,4 +286,5 @@ export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodT
   [EXAM_SYSTEM_REQUIREMENTS_SETTING.key, EXAM_SYSTEM_REQUIREMENTS_SETTING.schema],
   [EXAM_RESUME_POLICY_SETTING.key, EXAM_RESUME_POLICY_SETTING.schema],
   [EXAM_PROCTORING_POLICY_SETTING.key, EXAM_PROCTORING_POLICY_SETTING.schema],
+  [RESULT_DOWNLOAD_SETTING.key, RESULT_DOWNLOAD_SETTING.schema],
 ]);

@@ -16,6 +16,7 @@ import {
   examParamsSchema,
   instructionsSchema,
   levelInvitationSchema,
+  reattemptEligibilitySchema,
   startBodySchema,
   startResultSchema,
   systemCheckBodySchema,
@@ -56,6 +57,29 @@ export function examAttemptsController(api: ApiRouter, deps: AppDependencies): v
     async (request, response) => {
       response.setHeader('Cache-Control', 'private, no-store');
       return ok(await service.levelInvitation(await authenticate(request), 2));
+    },
+  );
+
+  api.get(
+    '/level-1/reattempt-eligibility',
+    {
+      preHandler: canView,
+      schema: {
+        tags,
+        security,
+        summary:
+          'Whether the student may re-attempt their latest Level 1 exam: attempts left and the fee',
+        description:
+          'Always 200 with `eligible` and, when not, `reason`. Only the signed-in student’s own attempts are read. Starting still re-checks everything (`POST /:examId/start`).',
+        response: {
+          200: dataResponseSchema(reattemptEligibilitySchema),
+          ...standardErrorResponses,
+        },
+      },
+    },
+    async (request, response) => {
+      response.setHeader('Cache-Control', 'private, no-store');
+      return ok(await service.reattemptEligibility(await authenticate(request)));
     },
   );
 

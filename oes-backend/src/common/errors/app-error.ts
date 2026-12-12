@@ -128,6 +128,9 @@ export const ERROR_CODES = {
   ANSWER_KEY_VERSION_CONFLICT: 'ANSWER_KEY_VERSION_CONFLICT',
   RE_EVALUATION_IN_PROGRESS: 'RE_EVALUATION_IN_PROGRESS',
   RESULTS_NOT_READY: 'RESULTS_NOT_READY',
+  // Student result view (docs/student-result-api.md)
+  RESULT_NOT_PUBLISHED: 'RESULT_NOT_PUBLISHED',
+  RESULT_DOWNLOAD_UNAVAILABLE: 'RESULT_DOWNLOAD_UNAVAILABLE',
   EVALUATION_IN_PROGRESS: 'EVALUATION_IN_PROGRESS',
   // Next-level eligibility (docs/level-eligibility-api.md)
   ALREADY_ELIGIBLE: 'ALREADY_ELIGIBLE',
@@ -241,6 +244,8 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   ANSWER_KEY_VERSION_CONFLICT: 409,
   RE_EVALUATION_IN_PROGRESS: 409,
   RESULTS_NOT_READY: 409,
+  RESULT_NOT_PUBLISHED: 409,
+  RESULT_DOWNLOAD_UNAVAILABLE: 409,
   EVALUATION_IN_PROGRESS: 409,
   ALREADY_ELIGIBLE: 409,
   ELIGIBILITY_LOCKED: 409,
@@ -370,6 +375,8 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   ANSWER_KEY_VERSION_CONFLICT: 'The answer key version is not the next one for this exam.',
   RE_EVALUATION_IN_PROGRESS: 'A re-evaluation of this exam is already in progress.',
   RESULTS_NOT_READY: 'The results are not ready to be published.',
+  RESULT_NOT_PUBLISHED: 'Your result has not been published yet.',
+  RESULT_DOWNLOAD_UNAVAILABLE: 'Result download is not available.',
   EVALUATION_IN_PROGRESS: 'Evaluations of this exam are still in progress.',
   ALREADY_ELIGIBLE: 'This student is already eligible for this exam.',
   ELIGIBILITY_LOCKED: 'This eligibility has already been used and cannot be changed.',

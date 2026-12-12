@@ -1092,16 +1092,12 @@ describe.skipIf(!url)('next-level eligibility (PostgreSQL)', () => {
     expect(await rankAndPublish(level2)).toBe(1);
 
     const result = data<{
-      evaluationStatus: string;
-      result: string;
-      qualificationStatus: string;
-      nextLevel: string | null;
+      result: { outcome: string; status: string };
+      qualification: { status: string; nextLevel: string | null; nextExamAvailable: boolean };
     }>(await call('climber', 'GET', `${ATTEMPTS}/${attemptId}/result`));
     expect(result).toMatchObject({
-      evaluationStatus: 'COMPLETED',
-      result: 'PASS',
-      qualificationStatus: 'QUALIFIED',
-      nextLevel: 'LEVEL_3',
+      result: { outcome: 'PASS', status: 'QUALIFIED' },
+      qualification: { status: 'QUALIFIED', nextLevel: 'LEVEL_3', nextExamAvailable: true },
     });
     // Level 3 eligibility exists (and its registration); the online engine still refuses it.
     expect(await rowOf(id, level3)).toMatchObject({ status: 'ELIGIBLE', origin: 'QUALIFICATION' });

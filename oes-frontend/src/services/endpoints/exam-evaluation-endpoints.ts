@@ -4,9 +4,17 @@
  */
 const exam = (id: string) => `/admin/exams/${encodeURIComponent(id)}`;
 
+const result = (attemptId: string) =>
+  `/student/exam-attempts/${encodeURIComponent(attemptId)}/result`;
+
+/** The student's published result (CONFIRMED: oes-backend docs/student-result-api.md). */
 export const STUDENT_EXAM_RESULT_ENDPOINTS = {
-  /** GET: the evaluation status, and the result once it is published. */
-  result: (attemptId: string) => `/student/exam-attempts/${encodeURIComponent(attemptId)}/result`,
+  /** GET: the published result; 409 RESULT_NOT_PUBLISHED before publication. */
+  result,
+  /** GET: the section analysis alone (same checks as the result). */
+  sections: (attemptId: string) => `${result(attemptId)}/sections`,
+  /** GET: the official result PDF (application/pdf). */
+  download: (attemptId: string) => `${result(attemptId)}/download`,
 } as const;
 
 export const EXAM_EVALUATION_ENDPOINTS = {

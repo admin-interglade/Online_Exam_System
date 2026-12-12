@@ -301,6 +301,13 @@ describe.skipIf(!url)('exam evaluation (PostgreSQL)', () => {
     call(f.who, 'POST', `${STUDENT_BASE}/${f.attemptId}/submit`, { submissionType: 'MANUAL' });
   const resultOf = (f: Fixture, who = f.who) =>
     call(who, 'GET', `${STUDENT_BASE}/${f.attemptId}/result`);
+  /** Not published: 409 RESULT_NOT_PUBLISHED and nothing but the error (no value at all). */
+  const expectNotPublished = (response: InjectResponse) => {
+    expect(response.statusCode, response.body).toBe(409);
+    expect(errorOf(response).code).toBe('RESULT_NOT_PUBLISHED');
+    expect(errorOf(response).message).toBe('Your result has not been published yet.');
+    expect(response.body).not.toMatch(/score|marks|rank|percent|qualif|section/i);
+  };
 
   /** A submitted attempt (the job is queued, nothing evaluated). */
   async function submitted(exam: ExamFixture & { options: ExamOptions }, pattern: Pattern[]) {
@@ -448,7 +455,7 @@ describe.skipIf(!url)('exam evaluation (PostgreSQL)', () => {
     ]);
     expect(await evaluationsOf(f.attemptId)).toEqual([]);
     expect(await resultRow(f.attemptId)).toBeUndefined();
-    expect(data<{ evaluationStatus: string }>(await resultOf(f)).evaluationStatus).toBe('PENDING');
+    expectNotPublished(await resultOf(f));
   });
 
   it('keeps one job per attempt and answer key version, however often it is queued', async () => {
@@ -634,9 +641,8 @@ describe.skipIf(!url)('exam evaluation (PostgreSQL)', () => {
       // The student is not failed: there is no evaluation and no result at all.
       expect(await evaluationsOf(f.attemptId)).toEqual([]);
       expect(await resultRow(f.attemptId)).toBeUndefined();
-      const waiting = data<{ evaluationStatus: string; message: string }>(await resultOf(f));
-      expect(waiting.evaluationStatus).toBe('FAILED');
-      expect(JSON.stringify(waiting)).not.toMatch(/FAIL"|score|result"/);
+      // Dead-lettered: the student sees "not published", never a fail.
+      expectNotPublished(await resultOf(f));
       // The admin sees it and can queue it again.
       const status = data<{
         failedJobs: { attemptId: string; errorCode: string }[];
@@ -895,9 +901,12 @@ describe.skipIf(!url)('exam evaluation (PostgreSQL)', () => {
     );
     expect(evaluated.readyToPublish).toBe(false);
     expect(evaluated.blockers.join(' ')).toMatch(/rankings/);
-    const processing = data<Record<string, unknown>>(await resultOf(a));
-    expect(processing).toMatchObject({ evaluationStatus: 'PROCESSING' });
-    expect(Object.keys(processing).sort()).toEqual(['attemptId', 'evaluationStatus', 'message']);
+    expectNotPublished(await resultOf(a));
+    for (const suffix of ['sections', 'download']) {
+      expectNotPublished(
+        await call(a.who, 'GET', `${STUDENT_BASE}/${a.attemptId}/result/${suffix}`),
+      );
+    }
     expect(
       (
         await call('portal', 'POST', `${ADMIN_BASE}/${exam.examId}/results/publish`, {
@@ -958,40 +967,137 @@ describe.skipIf(!url)('exam evaluation (PostgreSQL)', () => {
       ).published,
     ).toBe(0);
 
-    const result = data<{
-      evaluationStatus: string;
-      result: string;
-      qualificationStatus: string;
-      score: number;
-      maximumMarks: number;
-      percentage: number;
-      percentile: number;
-      rank: { overall: number; category: number; school: number | null };
-      totals: { overall: number };
-      nextLevel: string;
-      sections: { sectionId: string; name: string; score: number; maximumMarks: number }[];
-      evaluationVersion: number;
-    }>(await resultOf(a));
-    expect(result).toMatchObject({
-      evaluationStatus: 'COMPLETED',
-      result: 'PASS',
-      qualificationStatus: 'QUALIFIED',
-      score: 6,
-      maximumMarks: 8,
+    interface View {
+      attemptId: string;
+      exam: { examId: string; name: string; level: string; levelName: string; examCycle: null };
+      student: { name: string; rollNumber: null };
+      result: Record<string, unknown>;
+      sections: Record<string, unknown>[];
+      qualification: {
+        status: string;
+        nextLevel: string | null;
+        actions: Record<string, boolean>;
+        nextSteps: string[];
+      };
+      download: { available: boolean };
+    }
+    const result = data<View>(await resultOf(a));
+    expect(result.exam).toMatchObject({
+      examId: exam.examId,
+      level: 'LEVEL_1',
+      examCycle: null,
+    });
+    expect(result.exam.name.length).toBeGreaterThan(0);
+    expect(result.student).toEqual({
+      name: expect.stringMatching(/^Evaluation Student/) as string,
+      rollNumber: null,
+    });
+    expect(result.result).toMatchObject({
+      totalMarks: 8,
+      marksObtained: 6,
       percentage: 75,
       percentile: 100,
-      rank: { overall: 1, category: 1, school: null },
-      totals: { overall: 2 },
-      nextLevel: 'LEVEL_2',
+      overallRank: 1,
+      categoryRank: 1,
+      schoolRank: null,
+      totals: { overall: 2, category: 2, school: null },
+      outcome: 'PASS',
+      status: 'QUALIFIED',
       evaluationVersion: 1,
     });
-    expect(result.sections.map((s) => [s.sectionId, s.score, s.maximumMarks])).toEqual([
-      ['section-1', 4, 4],
-      ['section-2', 2, 4],
+    expect(typeof result.result['publishedAt']).toBe('string');
+    expect(result.qualification).toMatchObject({
+      status: 'QUALIFIED',
+      nextLevel: 'LEVEL_2',
+      actions: { viewNextLevel: true, improvementPlan: false, registerReattempt: false },
+    });
+    expect(result.qualification.nextSteps.length).toBeGreaterThan(0);
+    expect(result.download).toEqual({ available: true });
+    // Sections with the anonymous comparison: a = (4, 2), b = (2, 0) -> average (3, 1), top (4, 2).
+    expect(result.sections).toEqual([
+      {
+        sectionId: 'section-1',
+        name: expect.any(String) as string,
+        maxMarks: 4,
+        marksObtained: 4,
+        percentage: 100,
+        correctCount: 2,
+        incorrectCount: 0,
+        unansweredCount: 0,
+        averageScore: 3,
+        topperScore: 4,
+        differenceFromAverage: 1,
+        differenceFromTopper: 0,
+      },
+      {
+        sectionId: 'section-2',
+        name: expect.any(String) as string,
+        maxMarks: 4,
+        marksObtained: 2,
+        percentage: 50,
+        correctCount: 1,
+        incorrectCount: 0,
+        unansweredCount: 1,
+        averageScore: 1,
+        topperScore: 2,
+        differenceFromAverage: 1,
+        differenceFromTopper: 0,
+      },
     ]);
-    // Never the answers: no key, option or per-question field in the student's result.
-    expect(JSON.stringify(result)).not.toMatch(/optionId|questionId|answerKey|isCorrect/);
-    expect(data<{ rank: { overall: number } }>(await resultOf(b)).rank.overall).toBe(2);
+    // Never the answers, never another student: no key, option, per-question or identity field.
+    const raw = JSON.stringify(result);
+    expect(raw).not.toMatch(/optionId|questionId|answerKey|isCorrect|studentId|evaluationId/);
+    expect(raw).not.toContain(b.studentId);
+    expect(raw).not.toContain(b.attemptId);
+
+    const other = data<View>(await resultOf(b));
+    expect(other.result).toMatchObject({
+      overallRank: 2,
+      outcome: 'FAIL',
+      status: 'NOT_QUALIFIED',
+    });
+    expect(other.qualification).toMatchObject({
+      status: 'NOT_QUALIFIED',
+      nextLevel: null,
+      actions: { viewNextLevel: false, improvementPlan: true },
+    });
+    expect(other.sections.map((section) => section['differenceFromAverage'])).toEqual([-1, -1]);
+    expect(other.sections.map((section) => section['differenceFromTopper'])).toEqual([-2, -2]);
+
+    // The lazy section endpoint answers the same sections.
+    expect(
+      data<{ attemptId: string; sections: unknown[] }>(
+        await call(a.who, 'GET', `${STUDENT_BASE}/${a.attemptId}/result/sections`),
+      ),
+    ).toEqual({ attemptId: a.attemptId, sections: result.sections });
+
+    // The official PDF, only the owner's, and not when the organization turned downloads off.
+    const pdf = await call(a.who, 'GET', `${STUDENT_BASE}/${a.attemptId}/result/download`);
+    expect(pdf.statusCode).toBe(200);
+    expect(pdf.headers['content-type']).toContain('application/pdf');
+    expect(pdf.headers['content-disposition']).toMatch(/^attachment; filename="result-.*\.pdf"$/);
+    expect(pdf.headers['cache-control']).toBe('private, no-store');
+    expect(pdf.rawBody.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(
+      (await call(b.who, 'GET', `${STUDENT_BASE}/${a.attemptId}/result/download`)).statusCode,
+    ).toBe(404);
+    await sql`insert into system_settings (scope, organization_id, key, value)
+      values ('ORGANIZATION', ${orgA}, 'results.student-download', 'false'::jsonb)`.execute(
+      database.db,
+    );
+    try {
+      expect(data<View>(await resultOf(a)).download).toEqual({ available: false });
+      const refusedDownload = await call(
+        a.who,
+        'GET',
+        `${STUDENT_BASE}/${a.attemptId}/result/download`,
+      );
+      expect(refusedDownload.statusCode).toBe(409);
+      expect(errorOf(refusedDownload).code).toBe('RESULT_DOWNLOAD_UNAVAILABLE');
+    } finally {
+      await sql`delete from system_settings where organization_id = ${orgA}
+        and key = 'results.student-download'`.execute(database.db);
+    }
   });
 
   it('answers the student result only for the own, finished attempt', async () => {
@@ -1012,9 +1118,14 @@ describe.skipIf(!url)('exam evaluation (PostgreSQL)', () => {
     ).toBe(404);
     await sql`update exam_evaluation_jobs set status = 'PROCESSING', locked_by = 'x', locked_at = now()
       where attempt_id = ${running.attemptId}`.execute(database.db);
-    expect(data<{ evaluationStatus: string }>(await resultOf(running)).evaluationStatus).toBe(
-      'PROCESSING',
-    );
+    expectNotPublished(await resultOf(running));
+    // The section and download routes check ownership the same way.
+    for (const suffix of ['sections', 'download']) {
+      const path = `${STUDENT_BASE}/${running.attemptId}/result/${suffix}`;
+      expect((await call(other.who, 'GET', path)).statusCode).toBe(404);
+      expect((await call('portal', 'GET', path)).statusCode).toBe(403);
+      expect((await call(null, 'GET', path)).statusCode).toBe(401);
+    }
   });
 
   // --- re-evaluation ------------------------------------------------------------------------------------
@@ -1164,10 +1275,12 @@ describe.skipIf(!url)('exam evaluation (PostgreSQL)', () => {
       status: 'PUBLISHED',
     });
     expect(
-      data<{ evaluationVersion: number; result: string }>(await resultOf(attempts[0] as Fixture)),
+      data<{ result: { evaluationVersion: number; outcome: string } }>(
+        await resultOf(attempts[0] as Fixture),
+      ).result,
     ).toMatchObject({
       evaluationVersion: 2,
-      result: 'FAIL',
+      outcome: 'FAIL',
     });
     const status = data<{
       answerKeyVersion: number;

@@ -22,13 +22,6 @@ export const studentExamRunnerModule: FeatureModule = {
           }),
         },
         {
-          path: STUDENT_EXAM_RUNNER_PATHS.resultPattern,
-          handle: { title: 'Exam result', breadcrumb: 'Result' },
-          lazy: async () => ({
-            Component: (await import('./pages/ExamResultPage')).ExamResultPage,
-          }),
-        },
-        {
           path: STUDENT_EXAM_RUNNER_PATHS.receiptPattern,
           handle: { title: 'Submission receipt', breadcrumb: 'Receipt' },
           lazy: async () => ({

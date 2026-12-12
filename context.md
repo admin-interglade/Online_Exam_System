@@ -31,6 +31,7 @@ registered student cannot sign in. Everything else the frontend calls is still u
 - Student categories & exam age config (epic 52): `/api/v1/admin/student-categories` and `/api/v1/admin/exams` (R20-R22); see `oes-backend/docs/student-categories-api.md`.
 - Bulk question import (epic 55): `/api/v1/admin/question-imports`; see `oes-backend/docs/question-import-api.md`.
 - Exam templates (Portal Admin): `/api/v1/admin/exam-templates`; see `oes-backend/docs/exam-templates-api.md` and ADR 0020.
+- Student result view (2026-12-12): published result with section comparison, qualification and next steps, PDF download and Level 1 re-attempt eligibility; unpublished results are 409 `RESULT_NOT_PUBLISHED`. See `oes-backend/docs/student-result-api.md`; frontend `features/student-exam-result/`.
 
 **Login (OES-35).** `POST /api/v1/auth/login` (email, mobile or username + password, optional
 "Remember me"), `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`. The session is an opaque token

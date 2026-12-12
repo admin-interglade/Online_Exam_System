@@ -288,3 +288,50 @@ export const levelInvitationSchema = z
   })
   .meta({ id: 'LevelInvitation' });
 export type LevelInvitationDto = z.infer<typeof levelInvitationSchema>;
+
+// --- Level 1 re-attempt eligibility (docs/student-result-api.md) --------------------------------
+
+export const REATTEMPT_REASONS = [
+  'NO_LEVEL_1_ATTEMPT',
+  'ALREADY_QUALIFIED',
+  'RESULT_NOT_PUBLISHED',
+  'ATTEMPT_IN_PROGRESS',
+  'NO_ATTEMPTS_LEFT',
+  'EXAM_CLOSED',
+] as const;
+
+export const reattemptEligibilitySchema = z
+  .object({
+    /** True: another attempt can be started (after paying `fee` when it is required and unpaid). */
+    eligible: z.boolean(),
+    /** Why not (only when `eligible` is false). */
+    reason: z.enum(REATTEMPT_REASONS).nullable(),
+    message: z.string(),
+    /** The Level 1 exam of the student's latest finished attempt; null without one. */
+    exam: z
+      .object({
+        examId: z.uuid(),
+        name: z.string(),
+        level: z.string(),
+        levelName: z.string(),
+        /** There is no exam-cycle record yet: always null until one exists. */
+        examCycle: z.string().nullable(),
+        startsAt: z.string().nullable(),
+        endsAt: z.string().nullable(),
+      })
+      .nullable(),
+    attempts: z
+      .object({ used: z.number().int(), max: z.number().int(), remaining: z.number().int() })
+      .nullable(),
+    /** The re-attempt fee (the exam fee); `paid` once it is paid for the next attempt. */
+    fee: z
+      .object({
+        required: z.boolean(),
+        amount: z.number(),
+        currency: z.string(),
+        paid: z.boolean(),
+      })
+      .nullable(),
+  })
+  .meta({ id: 'ReattemptEligibility' });
+export type ReattemptEligibilityDto = z.infer<typeof reattemptEligibilitySchema>;

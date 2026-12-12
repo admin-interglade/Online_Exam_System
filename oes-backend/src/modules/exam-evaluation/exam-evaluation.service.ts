@@ -5,13 +5,16 @@ import type { Kysely } from 'kysely';
 import { AppError } from '../../common/errors/app-error.js';
 import type { Principal } from '../../common/security/principal.js';
 import { requireTenant } from '../../common/security/tenant.js';
+import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { Database } from '../../database/schema.js';
 import { type DbExecutor, withTransaction } from '../../database/transaction.js';
 import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
 import { levelKey } from '../exam-attempts/exam-attempts.rules.js';
 import { readRulesSnapshot, type RulesSnapshot } from '../exam-attempts/rules-snapshot.js';
 import {
+  DEFAULT_RESULT_DOWNLOAD_ENABLED,
   DEFAULT_SCORING_CONFIG,
+  RESULT_DOWNLOAD_SETTING,
   type ScoringConfig,
   scoringConfigSchema,
 } from '../system-settings/index.js';
@@ -36,6 +39,14 @@ import {
   scoreAttempt,
   STUCK_JOB_MS,
 } from './exam-evaluation.rules.js';
+import { renderResultPdf, type ResultFile } from './student-result.pdf.js';
+import {
+  type NextLevelInvitation,
+  qualificationView,
+  reattemptLeft,
+  sectionViews,
+  type StudentResultView,
+} from './student-result.rules.js';
 
 /**
  * Exam evaluation (docs/exam-evaluation-api.md): the worker side (jobs, scoring, ranking), the
@@ -63,7 +74,16 @@ export interface EvaluationDeps {
     processExamResults(examId: string): Promise<unknown>;
     reconcileAttempt(attemptId: string): Promise<void>;
     reconcileExam(examId: string): Promise<void>;
+    /** The student's invitation for a level (the result's "next exam available"). */
+    invitationForLevel?(
+      userId: string,
+      sequence: number,
+    ): Promise<{ kind: 'ELIGIBLE' } | { kind: 'NOT_ELIGIBLE'; reason: string; message: string }>;
   };
+  /** Organization settings (whether students may download their result). */
+  readonly settings?: TenantSettingsProvider;
+  /** Time zone of dates printed in the result PDF. */
+  readonly timeZone?: string;
   /** Test seam: the clock. */
   readonly now?: () => Date;
 }
@@ -158,33 +178,8 @@ export interface EvaluationStatusDto {
   readonly queue: QueueStats;
 }
 
-export type StudentResultDto =
-  | { attemptId: string; evaluationStatus: 'PENDING' | 'PROCESSING' | 'FAILED'; message: string }
-  | {
-      attemptId: string;
-      evaluationStatus: 'COMPLETED';
-      result: 'PASS' | 'FAIL';
-      qualificationStatus: 'PENDING_RANKING' | 'QUALIFIED' | 'NOT_QUALIFIED';
-      score: number;
-      maximumMarks: number;
-      percentage: number;
-      percentile: number | null;
-      rank: { overall: number | null; category: number | null; school: number | null };
-      totals: { overall: number | null; category: number | null; school: number | null };
-      nextLevel: string | null;
-      sections: {
-        sectionId: string;
-        name: string;
-        score: number;
-        maximumMarks: number;
-        percentage: number;
-        correct: number;
-        incorrect: number;
-        unanswered: number;
-      }[];
-      evaluationVersion: number;
-      publishedAt: string | null;
-    };
+/** Kept for the controller's import; the published view is the only success answer now. */
+export type StudentResultDto = StudentResultView;
 
 const iso = (value: Date | null | undefined) => (value ? value.toISOString() : null);
 
@@ -918,76 +913,172 @@ export class ExamEvaluationService {
   // Student
   // ==========================================================================================
 
-  async result(principal: Principal, attemptId: string): Promise<StudentResultDto> {
+  /**
+   * The student's published result. Anything not PUBLISHED (queued, evaluating, evaluated but not
+   * published, withheld, dead-lettered) is one answer: 409 RESULT_NOT_PUBLISHED, without a value.
+   */
+  async result(principal: Principal, attemptId: string): Promise<StudentResultView> {
+    return (await this.publishedView(principal, attemptId)).view;
+  }
+
+  /** The section analysis alone (`/result/sections`), under the same checks as the result. */
+  async resultSections(
+    principal: Principal,
+    attemptId: string,
+  ): Promise<{ attemptId: string; sections: StudentResultView['sections'] }> {
+    const { view } = await this.publishedView(principal, attemptId);
+    return { attemptId, sections: view.sections };
+  }
+
+  /** The official PDF of the published result; 409 when the organization turned downloads off. */
+  async resultDownload(principal: Principal, attemptId: string): Promise<ResultFile> {
+    const { view, organizationName } = await this.publishedView(principal, attemptId);
+    if (!view.download.available) throw new AppError('RESULT_DOWNLOAD_UNAVAILABLE');
+    return renderResultPdf(view, organizationName, this.deps.timeZone ?? 'Asia/Kolkata');
+  }
+
+  private async downloadEnabled(organizationId: string): Promise<boolean> {
+    if (!this.deps.settings) return DEFAULT_RESULT_DOWNLOAD_ENABLED;
+    const stored = await this.deps.settings.get(
+      { organizationId },
+      RESULT_DOWNLOAD_SETTING.key,
+      RESULT_DOWNLOAD_SETTING.schema,
+    );
+    return stored ?? DEFAULT_RESULT_DOWNLOAD_ENABLED;
+  }
+
+  private async publishedView(
+    principal: Principal,
+    attemptId: string,
+  ): Promise<{ view: StudentResultView; organizationName: string }> {
     const repository = new ExamEvaluationRepository(this.deps.db);
+    // Ownership first: another student's attempt is a 404, never a hint that it exists.
     const attempt = await repository.attemptOwned(attemptId, principal.userId);
     if (!attempt) throw new AppError('ATTEMPT_NOT_FOUND');
     if (!['SUBMITTED', 'AUTO_SUBMITTED', 'FORCED_SUBMITTED'].includes(attempt.status)) {
       throw new AppError('ATTEMPT_NOT_ACTIVE');
     }
     const published = await repository.publishedResult(attemptId);
-    // Only a published result is shown: an evaluated but unpublished one still reads as processing.
-    if (published && published.results_status === 'PUBLISHED') {
-      const sections = await repository.sectionsOf(published.evaluation_id);
-      return {
-        attemptId,
-        evaluationStatus: 'COMPLETED',
-        result: published.result,
-        qualificationStatus: published.qualification_status,
-        score: Number(published.score),
-        maximumMarks: Number(published.maximum_marks),
+    if (!published || published.results_status !== 'PUBLISHED') {
+      throw new AppError('RESULT_NOT_PUBLISHED');
+    }
+
+    const [sections, statistics, downloadAvailable] = await Promise.all([
+      repository.sectionsOf(published.evaluation_id),
+      repository.sectionStatistics(published.exam_id),
+      this.downloadEnabled(published.organization_id),
+    ]);
+
+    // The qualification decision is the finalized evaluation's; only its presentation is added.
+    const stored = published.qualification_status;
+    let nextLevel: { code: string; name: string } | null = null;
+    let invitation: NextLevelInvitation = null;
+    if (stored === 'QUALIFIED' && published.next_level_code) {
+      const code = levelKey(published.next_level_code);
+      const following = await repository.levelOfSequence(
+        published.organization_id,
+        published.level_sequence + 1,
+      );
+      const immediate = following !== undefined && levelKey(following.code) === code;
+      nextLevel = { code, name: immediate ? following.name : levelLabel(code) };
+      // Whether its exam is open is the level-eligibility module's answer (the Level 2 page's).
+      // A failure there never hides the published result: availability is then just unknown.
+      if (immediate && this.deps.levels?.invitationForLevel) {
+        try {
+          const answer = await this.deps.levels.invitationForLevel(
+            principal.userId,
+            following.sequence,
+          );
+          invitation =
+            answer.kind === 'ELIGIBLE'
+              ? { kind: 'ELIGIBLE' }
+              : { kind: 'NOT_ELIGIBLE', reason: answer.reason, message: answer.message };
+        } catch (error) {
+          this.deps.logger?.warn?.(
+            { err: error, attemptId },
+            'next-level invitation lookup failed for a result view',
+          );
+        }
+      }
+    }
+    const reattemptAvailable =
+      stored === 'NOT_QUALIFIED' &&
+      reattemptLeft({
+        levelSequence: published.level_sequence,
+        finishedAttempts: await repository.finishedAttemptCount(
+          principal.userId,
+          published.exam_id,
+        ),
+        maxAttempts: published.max_attempts,
+        examStatus: published.exam_status,
+        examEndsAt: published.exam_ends_at,
+        now: this.now(),
+      });
+    const qualification = qualificationView({
+      stored,
+      nextLevel,
+      invitation,
+      reattemptAvailable,
+    });
+
+    const view: StudentResultView = {
+      attemptId,
+      exam: {
+        examId: published.exam_id,
+        name: published.exam_title,
+        level: levelKey(published.level_code),
+        levelName: published.level_name,
+        examCycle: null,
+      },
+      student: { name: published.student_name, rollNumber: null },
+      result: {
+        totalMarks: Number(published.maximum_marks),
+        marksObtained: Number(published.score),
         percentage: Number(published.percentage),
         percentile: published.percentile === null ? null : Number(published.percentile),
-        rank: {
-          overall: published.overall_rank,
-          category: published.category_rank,
-          school: published.school_rank,
-        },
+        overallRank: published.overall_rank,
+        categoryRank: published.category_rank,
+        schoolRank: published.school_rank,
         totals: {
           overall: published.overall_total,
           category: published.category_total,
           school: published.school_total,
         },
-        nextLevel:
-          published.qualification_status === 'QUALIFIED' && published.next_level_code
-            ? levelKey(published.next_level_code)
-            : null,
-        sections: sections.map((section) => ({
-          sectionId: `section-${section.section_position}`,
+        outcome: published.result,
+        status: qualification.status,
+        publishedAt: iso(published.published_at),
+        evaluationVersion: published.evaluation_version,
+      },
+      sections: sectionViews(
+        sections.map((section) => ({
+          position: section.section_position,
           name: section.section_name,
-          score: Number(section.score),
-          maximumMarks: Number(section.maximum_marks),
+          maxMarks: Number(section.maximum_marks),
+          marksObtained: Number(section.score),
           percentage: Number(section.percentage),
           correct: section.correct_count,
           incorrect: section.incorrect_count,
           unanswered: section.unanswered_count,
         })),
-        evaluationVersion: published.evaluation_version,
-        publishedAt: iso(published.published_at),
-      };
-    }
-    const processing = {
-      attemptId,
-      evaluationStatus: 'PROCESSING' as const,
-      message: 'Your exam is being evaluated. Please check again later.',
+        statistics.map((item) => ({
+          position: item.section_position,
+          averageScore: Number(item.average_score),
+          topScore: Number(item.top_score),
+        })),
+      ),
+      qualification,
+      download: { available: downloadAvailable },
     };
-    if (published) return processing;
-    const job = await repository.latestJobStatus(attemptId);
-    if (job === 'FAILED') {
-      return {
-        attemptId,
-        evaluationStatus: 'FAILED',
-        message:
-          'We could not complete the evaluation of your exam yet. Our team has been notified; you do not need to do anything.',
-      };
-    }
-    if (job === 'PROCESSING') return processing;
-    return {
-      attemptId,
-      evaluationStatus: 'PENDING',
-      message: 'Your exam is waiting to be evaluated. Please check again later.',
-    };
+    return { view, organizationName: published.organization_name };
   }
+}
+
+/** "LEVEL_2" -> "Level 2", for a level that is not the immediate next one (rare override). */
+function levelLabel(code: string): string {
+  const words = code.split('_').filter((word) => word !== '');
+  return words
+    .map((word, index) => (index === 0 ? word.charAt(0) + word.slice(1).toLowerCase() : word))
+    .join(' ');
 }
 
 export type { AttemptFacts, TemplateFacts };

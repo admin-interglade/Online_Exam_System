@@ -7,6 +7,8 @@ const exam = (id: string) => `/admin/exams/${encodeURIComponent(id)}/eligibility
 export const STUDENT_LEVEL_ENDPOINTS = {
   /** GET: the student's invitation for Level 2 (eligibility, exam and schedule). */
   level2: '/student/exams/level-2',
+  /** GET: whether the latest Level 1 exam can be re-attempted, attempts left and the fee. */
+  level1Reattempt: '/student/exams/level-1/reattempt-eligibility',
 } as const;
 
 export const LEVEL_ELIGIBILITY_ENDPOINTS = {

@@ -13,13 +13,14 @@ import {
   type EvaluationOverview,
   type FailedJob,
   type JobCounts,
-  type PublishedResult,
+  type Qualification,
   type QueueStats,
   type RankingState,
   type RankSet,
+  type ReattemptEligibility,
   type ReEvaluationResult,
   type ReEvaluationSummary,
-  type SectionResult,
+  type SectionAnalysis,
   type StudentResult,
 } from '@/types/exam-evaluation';
 
@@ -28,9 +29,16 @@ import {
  * status or id is a broken response and becomes an ApiError: a result is never guessed.
  */
 
-const WAITING_STATUSES = ['PENDING', 'PROCESSING', 'FAILED'] as const;
 const OUTCOMES = ['PASS', 'FAIL'] as const;
-const QUALIFICATIONS = ['QUALIFIED', 'NOT_QUALIFIED'] as const;
+const QUALIFICATIONS = ['QUALIFIED', 'NOT_QUALIFIED', 'PENDING', 'NOT_ELIGIBLE'] as const;
+const REATTEMPT_REASONS = [
+  'NO_LEVEL_1_ATTEMPT',
+  'ALREADY_QUALIFIED',
+  'RESULT_NOT_PUBLISHED',
+  'ATTEMPT_IN_PROGRESS',
+  'NO_ATTEMPTS_LEFT',
+  'EXAM_CLOSED',
+] as const;
 const RANKING_STATUSES = ['RUNNING', 'COMPLETED', 'FAILED'] as const;
 const RE_EVALUATION_STATUSES = ['QUEUED', 'PROCESSING', 'COMPLETED', 'FAILED'] as const;
 const SCOPES = ['ALL_ATTEMPTS', 'AFFECTED_QUESTIONS'] as const;
@@ -72,49 +80,142 @@ function rankSet(value: unknown): RankSet {
   };
 }
 
-function section(value: unknown): SectionResult {
+/** A signed finite number (a difference from the average or the topper can be negative). */
+function optionalSigned(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value !== 'number' || !Number.isFinite(value)) throw new ShapeError();
+  return value;
+}
+
+function sectionAnalysis(value: unknown): SectionAnalysis {
   const raw = record(value);
-  return {
+  const section: SectionAnalysis = {
     sectionId: text(raw.sectionId),
     name: text(raw.name),
-    score: amount(raw.score),
-    maximumMarks: amount(raw.maximumMarks),
+    maxMarks: amount(raw.maxMarks),
+    marksObtained: amount(raw.marksObtained),
     percentage: percentage(raw.percentage),
-    correct: count(raw.correct),
-    incorrect: count(raw.incorrect),
-    unanswered: count(raw.unanswered),
+    correctCount: count(raw.correctCount),
+    incorrectCount: count(raw.incorrectCount),
+    unansweredCount: count(raw.unansweredCount),
+    averageScore: optionalAmount(raw.averageScore),
+    topperScore: optionalAmount(raw.topperScore),
+    differenceFromAverage: optionalSigned(raw.differenceFromAverage),
+    differenceFromTopper: optionalSigned(raw.differenceFromTopper),
+  };
+  if (section.marksObtained > section.maxMarks) throw new ShapeError();
+  return section;
+}
+
+function qualification(value: unknown): Qualification {
+  const raw = record(value);
+  const actions = record(raw.actions);
+  return {
+    status: oneOf(raw.status, QUALIFICATIONS),
+    nextLevel: nullableText(raw.nextLevel),
+    nextLevelName: nullableText(raw.nextLevelName),
+    nextExamAvailable:
+      raw.nextExamAvailable === null || raw.nextExamAvailable === undefined
+        ? null
+        : bool(raw.nextExamAvailable),
+    message: text(raw.message),
+    nextSteps: list(raw.nextSteps ?? []).map(text),
+    // Only an explicit true offers an action: a missing flag never shows a button.
+    actions: {
+      viewNextLevel: actions.viewNextLevel === true,
+      improvementPlan: actions.improvementPlan === true,
+      registerReattempt: actions.registerReattempt === true,
+    },
   };
 }
 
+/** A published result. Anything not published arrives as an error, never as a value. */
 export function parseStudentResult(payload: unknown): StudentResult {
   return parseEnvelope(payload, 'exam result', (data): StudentResult => {
     const raw = record(data);
-    const status = text(raw.evaluationStatus);
-    if (status !== 'COMPLETED') {
-      return {
-        attemptId: text(raw.attemptId),
-        evaluationStatus: oneOf(status, WAITING_STATUSES),
-        message: text(raw.message),
-      };
-    }
-    const result: PublishedResult = {
+    const exam = record(raw.exam);
+    const student = record(raw.student);
+    const values = record(raw.result);
+    const download = record(raw.download ?? {});
+    const parsed: StudentResult = {
       attemptId: text(raw.attemptId),
-      evaluationStatus: 'COMPLETED',
-      result: oneOf(raw.result, OUTCOMES),
-      qualificationStatus: oneOf(raw.qualificationStatus, QUALIFICATIONS),
-      score: amount(raw.score),
-      maximumMarks: amount(raw.maximumMarks),
-      percentage: percentage(raw.percentage),
-      percentile: optionalAmount(raw.percentile),
-      rank: rankSet(raw.rank),
-      totals: rankSet(raw.totals),
-      nextLevel: nullableText(raw.nextLevel),
-      sections: list(raw.sections ?? []).map(section),
-      evaluationVersion: count(raw.evaluationVersion),
-      publishedAt: nullableText(raw.publishedAt),
+      exam: {
+        examId: text(exam.examId),
+        name: text(exam.name),
+        level: text(exam.level),
+        levelName: text(exam.levelName),
+        examCycle: nullableText(exam.examCycle),
+      },
+      student: { name: text(student.name), rollNumber: nullableText(student.rollNumber) },
+      result: {
+        totalMarks: amount(values.totalMarks),
+        marksObtained: amount(values.marksObtained),
+        percentage: percentage(values.percentage),
+        percentile: optionalAmount(values.percentile),
+        overallRank: rank(values.overallRank),
+        categoryRank: rank(values.categoryRank),
+        schoolRank: rank(values.schoolRank),
+        totals: rankSet(values.totals),
+        outcome: oneOf(values.outcome, OUTCOMES),
+        status: oneOf(values.status, QUALIFICATIONS),
+        publishedAt: nullableText(values.publishedAt),
+        evaluationVersion: count(values.evaluationVersion),
+      },
+      sections:
+        raw.sections === null || raw.sections === undefined
+          ? null
+          : list(raw.sections).map(sectionAnalysis),
+      qualification: qualification(raw.qualification),
+      download: { available: download.available === true },
     };
-    if (result.maximumMarks <= 0 || result.score > result.maximumMarks) throw new ShapeError();
-    return result;
+    const { totalMarks, marksObtained } = parsed.result;
+    if (totalMarks <= 0 || marksObtained > totalMarks) throw new ShapeError();
+    return parsed;
+  });
+}
+
+export function parseResultSections(payload: unknown): readonly SectionAnalysis[] {
+  return parseEnvelope(payload, 'section analysis', (data) =>
+    list(record(data).sections ?? []).map(sectionAnalysis),
+  );
+}
+
+export function parseReattemptEligibility(payload: unknown): ReattemptEligibility {
+  return parseEnvelope(payload, 're-attempt eligibility', (data): ReattemptEligibility => {
+    const raw = record(data);
+    const eligible = bool(raw.eligible);
+    const exam = raw.exam === null || raw.exam === undefined ? null : record(raw.exam);
+    const attempts =
+      raw.attempts === null || raw.attempts === undefined ? null : record(raw.attempts);
+    const fee = raw.fee === null || raw.fee === undefined ? null : record(raw.fee);
+    return {
+      eligible,
+      reason:
+        raw.reason === null || raw.reason === undefined
+          ? null
+          : oneOf(raw.reason, REATTEMPT_REASONS),
+      message: text(raw.message),
+      exam: exam && {
+        examId: text(exam.examId),
+        name: text(exam.name),
+        level: text(exam.level),
+        levelName: text(exam.levelName),
+        examCycle: nullableText(exam.examCycle),
+        startsAt: nullableText(exam.startsAt),
+        endsAt: nullableText(exam.endsAt),
+      },
+      attempts: attempts && {
+        used: count(attempts.used),
+        max: count(attempts.max),
+        remaining: count(attempts.remaining),
+      },
+      fee: fee && {
+        required: bool(fee.required),
+        amount: amount(fee.amount),
+        currency: text(fee.currency),
+        paid: bool(fee.paid),
+      },
+    };
   });
 }
 

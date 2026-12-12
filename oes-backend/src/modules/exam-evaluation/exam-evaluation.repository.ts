@@ -698,6 +698,18 @@ export class ExamEvaluationRepository {
         where r.attempt_id = ev.attempt_id
       `.execute(this.db);
     }
+    // The anonymous section comparison uses exactly this ranking population (only aggregates).
+    await sql`delete from exam_section_statistics where exam_id = ${examId}`.execute(this.db);
+    await sql`
+      insert into exam_section_statistics
+        (exam_id, section_position, population, average_score, top_score, ranking_run_id, computed_at)
+      select ${examId}::uuid, es.section_position, count(*)::int, round(avg(es.score), 2),
+             max(es.score), ${runId}::uuid, ${now}::timestamptz
+      from exam_rankings rk
+      join exam_evaluation_sections es on es.evaluation_id = rk.evaluation_id
+      where rk.exam_id = ${examId}
+      group by es.section_position
+    `.execute(this.db);
   }
 
   /** Rank/percentile based qualification is decided once the ranking exists. */
@@ -1071,6 +1083,17 @@ export class ExamEvaluationRepository {
       next_level_code: string | null;
       published_at: Date | null;
       results_status: string;
+      exam_id: string;
+      exam_title: string;
+      exam_status: string;
+      exam_ends_at: Date | null;
+      max_attempts: number;
+      organization_id: string;
+      organization_name: string;
+      level_code: string;
+      level_name: string;
+      level_sequence: number;
+      student_name: string;
       overall_rank: number | null;
       overall_total: number | null;
       category_rank: number | null;
@@ -1082,9 +1105,17 @@ export class ExamEvaluationRepository {
       select ev.id as evaluation_id, ev.evaluation_version, ev.score, ev.maximum_marks, ev.percentage,
              ev.result, ev.qualification_status, ev.next_level_code, r.published_at,
              r.status as results_status,
+             e.id as exam_id, e.title as exam_title, e.status as exam_status,
+             e.ends_at as exam_ends_at, e.max_attempts, e.organization_id,
+             l.code as level_code, l.name as level_name, l.sequence as level_sequence,
+             sp.full_name as student_name, o.name as organization_name,
              rk.overall_rank, rk.overall_total, rk.category_rank, rk.category_total, rk.school_rank,
              rk.school_total, rk.percentile
       from exam_evaluations ev
+      join exams e on e.id = ev.exam_id
+      join exam_levels l on l.id = e.exam_level_id
+      join student_profiles sp on sp.user_id = ev.student_id
+      join organizations o on o.id = e.organization_id
       left join results r on r.attempt_id = ev.attempt_id
       left join exam_rankings rk on rk.evaluation_id = ev.id
       where ev.attempt_id = ${attemptId} and ev.is_active and ev.status = 'COMPLETED'
@@ -1108,5 +1139,34 @@ export class ExamEvaluationRepository {
       .where('evaluation_id', '=', evaluationId)
       .orderBy('section_position')
       .execute();
+  }
+
+  /** The anonymous per-section average and top score of the exam's latest ranking. */
+  async sectionStatistics(examId: string) {
+    return this.db
+      .selectFrom('exam_section_statistics')
+      .select(['section_position', 'population', 'average_score', 'top_score'])
+      .where('exam_id', '=', examId)
+      .execute();
+  }
+
+  /** The student's finished attempts of one exam (for whether a re-attempt is left). */
+  async finishedAttemptCount(studentId: string, examId: string): Promise<number> {
+    const row = await sql<{ count: number }>`
+      select count(*)::int as count from exam_attempts
+      where student_id = ${studentId} and exam_id = ${examId} and status in ${FINISHED}
+    `.execute(this.db);
+    return row.rows[0]?.count ?? 0;
+  }
+
+  /** The active level of an organization with this sequence (the next level of a result). */
+  async levelOfSequence(organizationId: string, sequence: number) {
+    return this.db
+      .selectFrom('exam_levels')
+      .select(['code', 'name', 'sequence'])
+      .where('organization_id', '=', organizationId)
+      .where('sequence', '=', sequence)
+      .where('is_active', '=', true)
+      .executeTakeFirst();
   }
 }

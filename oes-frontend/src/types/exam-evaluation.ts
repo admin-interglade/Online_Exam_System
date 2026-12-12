@@ -4,15 +4,12 @@
  */
 
 export type ResultOutcome = 'PASS' | 'FAIL';
-export type QualificationStatus = 'QUALIFIED' | 'NOT_QUALIFIED';
-export type ResultWaitingStatus = 'PENDING' | 'PROCESSING' | 'FAILED';
 
-/** Evaluation is not finished, not published yet, or failed technically: never a score. */
-export interface ResultWaiting {
-  readonly attemptId: string;
-  readonly evaluationStatus: ResultWaitingStatus;
-  readonly message: string;
-}
+/**
+ * The student's qualification for the next level, as the backend decided it. The frontend never
+ * works this out itself.
+ */
+export type QualificationStatus = 'QUALIFIED' | 'NOT_QUALIFIED' | 'PENDING' | 'NOT_ELIGIBLE';
 
 export interface RankSet {
   readonly overall: number | null;
@@ -20,37 +17,118 @@ export interface RankSet {
   readonly school: number | null;
 }
 
-export interface SectionResult {
+/**
+ * One section of the published result. The average and topper score are anonymous aggregates of
+ * the exam's ranking population (null until a ranking exists); they never identify a student.
+ */
+export interface SectionAnalysis {
   readonly sectionId: string;
   readonly name: string;
-  readonly score: number;
-  readonly maximumMarks: number;
+  readonly maxMarks: number;
+  readonly marksObtained: number;
   readonly percentage: number;
-  readonly correct: number;
-  readonly incorrect: number;
-  readonly unanswered: number;
+  readonly correctCount: number;
+  readonly incorrectCount: number;
+  readonly unansweredCount: number;
+  readonly averageScore: number | null;
+  readonly topperScore: number | null;
+  readonly differenceFromAverage: number | null;
+  readonly differenceFromTopper: number | null;
 }
 
-/** A published result. No correct answers and no per-question detail are ever returned. */
-export interface PublishedResult {
-  readonly attemptId: string;
-  readonly evaluationStatus: 'COMPLETED';
-  readonly result: ResultOutcome;
-  readonly qualificationStatus: QualificationStatus;
-  readonly score: number;
-  readonly maximumMarks: number;
-  readonly percentage: number;
-  readonly percentile: number | null;
-  readonly rank: RankSet;
-  readonly totals: RankSet;
-  /** Level code (e.g. LEVEL_2); only when qualified. */
+export interface QualificationActions {
+  readonly viewNextLevel: boolean;
+  readonly improvementPlan: boolean;
+  readonly registerReattempt: boolean;
+}
+
+export interface Qualification {
+  readonly status: QualificationStatus;
+  /** Level code (LEVEL_2) and its name; only for QUALIFIED and NOT_ELIGIBLE. */
   readonly nextLevel: string | null;
-  readonly sections: readonly SectionResult[];
-  readonly evaluationVersion: number;
-  readonly publishedAt: string | null;
+  readonly nextLevelName: string | null;
+  /** True: an exam of the next level is open to the student; null: not applicable. */
+  readonly nextExamAvailable: boolean | null;
+  readonly message: string;
+  readonly nextSteps: readonly string[];
+  /** The actions the page may offer (decided by the backend). */
+  readonly actions: QualificationActions;
 }
 
-export type StudentResult = ResultWaiting | PublishedResult;
+/**
+ * A published result (oes-backend docs/student-result-api.md). Only the student's own values; no
+ * correct answers and no per-question detail are ever returned. An unpublished result is not a
+ * value at all: the API answers 409 RESULT_NOT_PUBLISHED.
+ */
+export interface StudentResult {
+  readonly attemptId: string;
+  readonly exam: {
+    readonly examId: string;
+    readonly name: string;
+    readonly level: string;
+    readonly levelName: string;
+    readonly examCycle: string | null;
+  };
+  readonly student: { readonly name: string; readonly rollNumber: string | null };
+  readonly result: {
+    readonly totalMarks: number;
+    readonly marksObtained: number;
+    readonly percentage: number;
+    readonly percentile: number | null;
+    readonly overallRank: number | null;
+    readonly categoryRank: number | null;
+    readonly schoolRank: number | null;
+    readonly totals: RankSet;
+    readonly outcome: ResultOutcome;
+    readonly status: QualificationStatus;
+    readonly publishedAt: string | null;
+    readonly evaluationVersion: number;
+  };
+  /** null: not included in this response; read it from the sections endpoint (lazy loading). */
+  readonly sections: readonly SectionAnalysis[] | null;
+  readonly qualification: Qualification;
+  readonly download: { readonly available: boolean };
+}
+
+export interface ResultFile {
+  readonly blob: Blob;
+  readonly fileName: string;
+}
+
+export type ReattemptReason =
+  | 'NO_LEVEL_1_ATTEMPT'
+  | 'ALREADY_QUALIFIED'
+  | 'RESULT_NOT_PUBLISHED'
+  | 'ATTEMPT_IN_PROGRESS'
+  | 'NO_ATTEMPTS_LEFT'
+  | 'EXAM_CLOSED';
+
+/** `GET /student/exams/level-1/reattempt-eligibility`: the backend's answer, shown as is. */
+export interface ReattemptEligibility {
+  readonly eligible: boolean;
+  readonly reason: ReattemptReason | null;
+  readonly message: string;
+  readonly exam: {
+    readonly examId: string;
+    readonly name: string;
+    readonly level: string;
+    readonly levelName: string;
+    readonly examCycle: string | null;
+    readonly startsAt: string | null;
+    readonly endsAt: string | null;
+  } | null;
+  readonly attempts: {
+    readonly used: number;
+    readonly max: number;
+    readonly remaining: number;
+  } | null;
+  readonly fee: {
+    readonly required: boolean;
+    readonly amount: number;
+    readonly currency: string;
+    readonly paid: boolean;
+  } | null;
+}
 
 // ---- Admin -------------------------------------------------------------------------------
 

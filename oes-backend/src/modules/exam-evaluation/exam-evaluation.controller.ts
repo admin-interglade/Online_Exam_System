@@ -21,6 +21,7 @@ import {
   reEvaluateResultSchema,
   retryResultSchema,
   studentResultSchema,
+  studentResultSectionsSchema,
 } from './exam-evaluation.schemas.js';
 import { ExamEvaluationService } from './exam-evaluation.service.js';
 
@@ -30,6 +31,8 @@ export function examEvaluationService(deps: AppDependencies): ExamEvaluationServ
     db: deps.db,
     audit: deps.audit,
     logger,
+    settings: deps.tenantSettings,
+    timeZone: deps.config.publicSite.timeZone,
     levels: new LevelEligibilityService({
       db: deps.db,
       audit: deps.audit,
@@ -155,20 +158,28 @@ export function examEvaluationAdminController(api: ApiRouter, deps: AppDependenc
   );
 }
 
-/** A student's evaluated result: `/api/v1/student/exam-attempts/:attemptId/result`. */
+/**
+ * A student's published result (docs/student-result-api.md):
+ * `/api/v1/student/exam-attempts/:attemptId/result`, `/result/sections`, `/result/download`.
+ * Every route checks the role, ownership (404 otherwise) and publication (409
+ * RESULT_NOT_PUBLISHED) on its own; nothing is cached by the browser.
+ */
 export function examEvaluationStudentController(api: ApiRouter, deps: AppDependencies): void {
   const service = examEvaluationService(deps);
+  const student = requireAccess({ allPermissions: ['attempts:take'], anyRole: [ROLES.STUDENT] });
+  const notes =
+    '409 RESULT_NOT_PUBLISHED until the result is published (no value is ever sent before), ' +
+    '409 ATTEMPT_NOT_ACTIVE while the attempt runs, 404 for an attempt that is not yours.';
+
   api.get(
     '/:attemptId/result',
     {
-      preHandler: requireAccess({ allPermissions: ['attempts:take'], anyRole: [ROLES.STUDENT] }),
+      preHandler: student,
       schema: {
         tags: ['exam-evaluation'],
         security,
-        summary:
-          "The evaluation status and, once published, the result of the student's own attempt",
-        description:
-          'PENDING / PROCESSING / FAILED until the result is published; never marks or answers before that.',
+        summary: "The published result of the student's own attempt",
+        description: notes,
         params: attemptParamsSchema,
         response: { 200: dataResponseSchema(studentResultSchema), ...errors },
       },
@@ -176,6 +187,56 @@ export function examEvaluationStudentController(api: ApiRouter, deps: AppDepende
     async (request, response) => {
       response.setHeader('Cache-Control', 'private, no-store');
       return ok(await service.result(await authenticate(request), request.params.attemptId));
+    },
+  );
+
+  api.get(
+    '/:attemptId/result/sections',
+    {
+      preHandler: student,
+      schema: {
+        tags: ['exam-evaluation'],
+        security,
+        summary: 'The section-wise analysis of the published result (anonymous comparisons)',
+        description: notes,
+        params: attemptParamsSchema,
+        response: { 200: dataResponseSchema(studentResultSectionsSchema), ...errors },
+      },
+    },
+    async (request, response) => {
+      response.setHeader('Cache-Control', 'private, no-store');
+      return ok(
+        await service.resultSections(await authenticate(request), request.params.attemptId),
+      );
+    },
+  );
+
+  api.get(
+    '/:attemptId/result/download',
+    {
+      preHandler: student,
+      schema: {
+        tags: ['exam-evaluation'],
+        security,
+        summary: 'Download the official result as a PDF (application/pdf)',
+        description: `${notes} 409 RESULT_DOWNLOAD_UNAVAILABLE when downloads are turned off.`,
+        params: attemptParamsSchema,
+        response: errors,
+      },
+    },
+    async (request, response) => {
+      const file = await service.resultDownload(
+        await authenticate(request),
+        request.params.attemptId,
+      );
+      response
+        .status(200)
+        .type(file.contentType)
+        .set('Content-Disposition', `attachment; filename="${file.fileName}"`)
+        .set('Cache-Control', 'private, no-store')
+        .set('X-Content-Type-Options', 'nosniff')
+        .send(file.body);
+      return undefined;
     },
   );
 }

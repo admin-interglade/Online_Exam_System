@@ -128,7 +128,7 @@ Student route `GET /api/v1/student/exam-attempts/:attemptId/result` (`attempts:t
     audit `exam-evaluation.results.published`, queues no emails. A later re-evaluation of a published exam keeps results
     PUBLISHED but updates values (visible immediately; the audit and `evaluation_version` show it). Level progression
     (exam-attempts rules) keeps reading `results` PASS + PUBLISHED.
-12. **Student result API** `GET /student/exam-attempts/:attemptId/result` (own attempt; 404 otherwise; terminal attempts only,
+12. **Student result API** (superseded by [student-result-api.md](student-result-api.md): unpublished results are now 409 `RESULT_NOT_PUBLISHED`) `GET /student/exam-attempts/:attemptId/result` (own attempt; 404 otherwise; terminal attempts only,
     409 `ATTEMPT_NOT_ACTIVE` while running; `Cache-Control: private, no-store`). `data`:
     - not finished evaluating, or evaluated but not published: `{ attemptId, evaluationStatus: "PENDING" | "PROCESSING",
       message }` (QUEUED/RETRYING → PENDING; PROCESSING or evaluated-but-unpublished → PROCESSING: "Your exam is being
@@ -152,7 +152,7 @@ Student route `GET /api/v1/student/exam-attempts/:attemptId/result` (`attempts:t
 
 ## Frontend (binding)
 
-- **Student result page** `/app/student/exam-attempts/:attemptId/result` (new route, outside exam chrome style as the
+- **Student result page** (superseded by [student-result-api.md](student-result-api.md); no polling any more) `/app/student/exam-attempts/:attemptId/result` (new route, outside exam chrome style as the
   receipt): calls the result API; PENDING/PROCESSING → friendly waiting state with Refresh and auto-poll every 30 s
   (stop when COMPLETED/FAILED); FAILED → reassurance message; COMPLETED → score card (score/maximum, percentage, PASS/FAIL
   badge, qualification and next level), percentile, three rank cards (overall/category/school with "of N"), section-wise table

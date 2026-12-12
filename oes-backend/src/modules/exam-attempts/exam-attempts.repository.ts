@@ -49,6 +49,7 @@ export class ExamAttemptsRepository {
         'e.duration_minutes',
         'e.max_attempts',
         'e.fee_amount',
+        'e.currency',
         'e.proctoring_enabled',
         'e.total_marks',
         'e.pass_marks',
@@ -64,6 +65,27 @@ export class ExamAttemptsRepository {
       .where('e.id', '=', examId)
       .where('e.status', '!=', 'DRAFT')
       .executeTakeFirst();
+  }
+
+  /** The exam of the student's most recently finished attempt at a level (null: none). */
+  async latestFinishedExamOfLevel(
+    organizationId: string,
+    studentId: string,
+    levelSequence: number,
+  ): Promise<string | null> {
+    const row = await sql<{ exam_id: string }>`
+      select a.exam_id
+      from exam_attempts a
+      join exams e on e.id = a.exam_id
+      join exam_levels l on l.id = e.exam_level_id
+      where a.student_id = ${studentId}
+        and e.organization_id = ${organizationId}
+        and l.sequence = ${levelSequence}
+        and a.status in ('SUBMITTED', 'AUTO_SUBMITTED', 'FORCED_SUBMITTED')
+      order by a.submitted_at desc nulls last, a.id
+      limit 1
+    `.execute(this.db);
+    return row.rows[0]?.exam_id ?? null;
   }
 
   /** Whether the student has a verified successful registration fee payment. */

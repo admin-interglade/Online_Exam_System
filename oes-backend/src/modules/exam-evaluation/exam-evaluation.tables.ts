@@ -135,6 +135,20 @@ export interface ExamRankingsTable {
   computed_at: Generated<Date>;
 }
 
+/**
+ * `exam_section_statistics` (migration 202612170001): the anonymous average and top score of each
+ * section over an exam's ranking population, rewritten with every ranking run.
+ */
+export interface ExamSectionStatisticsTable {
+  exam_id: string;
+  section_position: number;
+  population: number;
+  average_score: Numeric;
+  top_score: Numeric;
+  ranking_run_id: string | null;
+  computed_at: Generated<Date>;
+}
+
 export interface ExamEvaluationAuditTable {
   id: Generated<string>;
   attempt_id: string;
@@ -163,6 +177,7 @@ declare module '../../database/schema.js' {
     exam_evaluation_sections: ExamEvaluationSectionsTable;
     exam_ranking_runs: ExamRankingRunsTable;
     exam_rankings: ExamRankingsTable;
+    exam_section_statistics: ExamSectionStatisticsTable;
     exam_evaluation_audit: ExamEvaluationAuditTable;
   }
 }
