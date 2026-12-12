@@ -959,8 +959,6 @@ export class ExamRunnerService {
           const fresh =
             active !== undefined &&
             now.getTime() - active.last_heartbeat_at.getTime() < SESSION_STALE_MS;
-<<<<<<< Updated upstream
-=======
           // A running session opened under another sign-in is a second device, not a second tab
           // (docs/exam-single-session-api.md): the concurrent-session policy decides, not the tab rules.
           const secondDevice =
@@ -972,7 +970,6 @@ export class ExamRunnerService {
           if (secondDevice && !terminate) {
             throw new AppError('ACTIVE_EXAM_SESSION');
           }
->>>>>>> Stashed changes
           if (!policy.enabled) throw new AppError('RESUME_NOT_ALLOWED');
           if (fresh && !terminate && !policy.allowNewTabResume) {
             throw new AppError('SESSION_ACTIVE_ELSEWHERE');

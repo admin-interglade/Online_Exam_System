@@ -134,20 +134,11 @@ export interface ExamAttemptsTable {
   forced_by: string | null;
   forced_at: Date | null;
   /** The rules captured at start (migration 202612160001, docs/level-eligibility-api.md). */
-<<<<<<< Updated upstream
   rules_snapshot: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
   /** The immutable paper the attempt uses (migration 202612170001); null for older attempts. */
   paper_snapshot_id: Generated<string | null>;
-=======
-  rules_snapshot: ColumnType<
-    Record<string, unknown> | null,
-    string | null | undefined,
-    string | null
-  >;
-  /** Single exam session (migration 202612190001): policy captured at start, starting device. */
   concurrent_session_policy: Generated<string | null>;
   device_fingerprint: Generated<string | null>;
->>>>>>> Stashed changes
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

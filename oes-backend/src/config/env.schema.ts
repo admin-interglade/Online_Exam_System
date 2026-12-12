@@ -346,7 +346,6 @@ export const envSchema = z
     EVALUATION_WORKER_CONCURRENCY: int(4, 1, 64),
     EVALUATION_WORKER_BATCH_SIZE: int(25, 1, 500),
 
-<<<<<<< Updated upstream
     // Study material library (docs/study-materials-api.md). Signed URL lifetime in seconds (60 to
     // 900), the largest document and video upload in bytes (the body is buffered in memory), and
     // the comma list of host suffixes a video link may point to.
@@ -449,13 +448,11 @@ export const envSchema = z
     QUEUE_OUTBOX_RELAY_ENABLED: flag(true),
     QUEUE_OUTBOX_BATCH_SIZE: int(100, 1, 1_000),
     QUEUE_MONITOR_INTERVAL_MS: int(30_000, 5_000, 600_000),
-=======
     // Level 3 admit cards (docs/level3-api.md). The HMAC secret signs the QR verification token
     // (32+ characters; when unset it is derived from COOKIE_SECRET, so rotating that secret invalidates printed QR codes).
     // PUBLIC_APP_URL is the web app's base URL the QR code points at.
     ADMIT_CARD_SIGNING_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
     PUBLIC_APP_URL: z.url().optional(),
->>>>>>> Stashed changes
 
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
