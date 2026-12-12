@@ -33,6 +33,7 @@ export {
 } from './exam-scheduling-endpoints';
 export { FEE_CONFIGURATION_ENDPOINTS } from './fee-configuration-endpoints';
 export { FINANCIAL_REPORT_ENDPOINTS } from './financial-report-endpoints';
+export { IMPROVEMENT_PLAN_ENDPOINTS } from './improvement-plan-endpoints';
 export {
   LEVEL_3_ADMIN_ENDPOINTS,
   LEVEL_3_PUBLIC_ENDPOINTS,

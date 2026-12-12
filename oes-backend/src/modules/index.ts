@@ -18,6 +18,7 @@ import { examEventsModule, studentExamEventsModule } from './exam-scheduling/ind
 import { examTemplatesModule } from './exam-templates/index.js';
 import { adminExamsModule } from './exams/index.js';
 import { financialReportsModule } from './financial-reports/index.js';
+import { improvementPlanModule } from './improvement-plan/index.js';
 import { levelEligibilityModule } from './level-eligibility/index.js';
 import { level3AdminModule, level3PublicModule, level3StudentModule } from './level3/index.js';
 import {
@@ -135,6 +136,7 @@ export const appModules: readonly AppModule[] = [
   examProctorModule,
   examEvaluationModule,
   levelEligibilityModule,
+  improvementPlanModule,
   studentExamResultModule,
   connectivityModule,
   emailTemplatesModule,

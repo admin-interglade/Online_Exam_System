@@ -40,6 +40,8 @@ export interface PracticeAttemptsTable {
   visitor_key_hash: string | null;
   exam_level_id: string | null;
   category_id: string | null;
+  /** The improvement plan practice test this attempt belongs to (migration 202612180001). */
+  improvement_test_id: string | null;
   test_type: Generated<string>;
   title: string | null;
   status: Generated<'CREATED' | 'IN_PROGRESS' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED'>;

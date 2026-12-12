@@ -82,6 +82,7 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `broadcasts:read`                   | View broadcast announcements, statistics and failed deliveries             |           | ✓            |              |         |         |
 | `broadcasts:manage`                 | Send, schedule, change and cancel broadcasts; configure exam reminders     |           | ✓            |              |         |         |
 | `study-materials:view`              | Browse, open and download published study materials                        |           |              |              | ✓       |         |
+| `improvement-plan:view`             | View own improvement plan, recommendations and progress                    |           |              |              | ✓       |         |
 | `reports:read`                      | View reports                                                               | ✓         | ✓            | ✓            |         |         |
 | `audit-logs:read`                   | View the audit trail                                                       | ✓         |              |              |         |         |
 | `configuration:read`                | View system configuration and its change history                           | ✓         | ✓            |              |         |         |

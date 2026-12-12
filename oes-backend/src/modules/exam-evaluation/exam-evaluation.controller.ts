@@ -8,6 +8,7 @@ import {
   standardErrorResponses,
 } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
+import { improvementPlanService } from '../improvement-plan/index.js';
 import { LevelEligibilityService } from '../level-eligibility/index.js';
 
 import {
@@ -40,6 +41,7 @@ export function examEvaluationService(deps: AppDependencies): ExamEvaluationServ
       timeZone: deps.config.publicSite.timeZone,
       logger,
     }),
+    improvementPlans: improvementPlanService(deps),
   });
 }
 

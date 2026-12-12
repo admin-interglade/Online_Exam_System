@@ -26,10 +26,14 @@ export const maintenanceModule: AppModule = {
 
 export { ConfigurationService } from './configuration.service.js';
 export {
+<<<<<<< Updated upstream
   CONCURRENT_SESSION_POLICIES,
   type ConcurrentSessionPolicy,
   concurrentSessionPolicySchema,
   DEFAULT_CONCURRENT_SESSION_POLICY,
+=======
+  DEFAULT_IMPROVEMENT_PLAN_CONFIG,
+>>>>>>> Stashed changes
   DEFAULT_PRACTICE_ANALYTICS_MIN_QUESTIONS,
   DEFAULT_PRACTICE_DAILY_LIMIT,
   DEFAULT_PRACTICE_VISITOR_DAILY_LIMIT,
@@ -41,6 +45,9 @@ export {
   EXAM_PROCTORING_POLICY_SETTING,
   EXAM_RESUME_POLICY_SETTING,
   EXAM_SYSTEM_REQUIREMENTS_SETTING,
+  IMPROVEMENT_PLAN_CONFIG_SETTING,
+  improvementConfigIssue,
+  type ImprovementPlanConfig,
   KNOWN_SETTINGS,
   MULTIPLE_CHOICE_STRATEGIES,
   PRACTICE_ANALYTICS_MIN_QUESTIONS_SETTING,

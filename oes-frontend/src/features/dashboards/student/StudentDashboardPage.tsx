@@ -19,6 +19,7 @@ import { RoundsSection } from './sections/RoundsSection';
 import { WelcomeHeader } from './sections/WelcomeHeader';
 import { isEnrolledInExam } from './student-dashboard-model';
 import { STUDENT_DESTINATIONS } from './student-destinations';
+import { ImprovementPlanCard } from './widgets/ImprovementPlanCard';
 import { LevelInvitationCard } from './widgets/LevelInvitationCard';
 import { LevelThreeCard } from './widgets/LevelThreeCard';
 import { NotificationsCard } from './widgets/NotificationsCard';
@@ -126,7 +127,11 @@ export function StudentDashboardPage() {
         onWindowChange={onWindowChange}
       />
       <LevelInvitationCard />
+<<<<<<< Updated upstream
       <LevelThreeCard />
+=======
+      <ImprovementPlanCard />
+>>>>>>> Stashed changes
       <PracticeSection practice={data.practice} level={data.level} />
       <ChallengeSection />
       {updates}

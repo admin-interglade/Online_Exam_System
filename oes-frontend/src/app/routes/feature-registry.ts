@@ -15,7 +15,11 @@ import { examTemplatesModule } from '@/features/exam-templates/routes';
 import { feeConfigurationModule } from '@/features/fee-configuration/routes';
 import { financialReportsModule } from '@/features/financial-reports/routes';
 import { guardianConsentModule } from '@/features/guardian-consent/routes';
+<<<<<<< Updated upstream
 import { level3Module } from '@/features/level-3/routes';
+=======
+import { improvementPlanModule } from '@/features/improvement-plan/routes';
+>>>>>>> Stashed changes
 import { levelEligibilityModule } from '@/features/level-eligibility/routes';
 import { level3ResultsModule } from '@/features/level3-results/routes';
 import { messageNotificationsModule } from '@/features/message-notifications/routes';
@@ -113,6 +117,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   broadcastsModule,
   studyMaterialsModule,
   studentStudyMaterialsModule,
+  improvementPlanModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */

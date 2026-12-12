@@ -22,3 +22,10 @@ export const studyMaterialsStudentModule: AppModule = {
 };
 
 export { StudyMaterialsPermissions } from './study-materials.permissions.js';
+export {
+  type MaterialTaxonomy,
+  materialTaxonomy,
+  type VisibleMaterial,
+  visibleMaterialsByIds,
+  visibleMaterialsForStudent,
+} from './study-materials.recommendations.js';

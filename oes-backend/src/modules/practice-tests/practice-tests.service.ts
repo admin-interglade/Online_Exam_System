@@ -17,7 +17,11 @@ import {
   PRACTICE_VISITOR_DAILY_LIMIT_SETTING,
 } from '../system-settings/index.js';
 
-import { type PracticeOwner, PracticeTestsRepository } from './practice-tests.repository.js';
+import {
+  type PracticeOwner,
+  type PracticePoolFilter,
+  PracticeTestsRepository,
+} from './practice-tests.repository.js';
 import {
   accuracyPercentage,
   compareTopics,
@@ -66,6 +70,21 @@ export interface PracticeTestsDeps {
   /** The organization visitors read the configuration of. */
   readonly publicOrganizationId: string | null;
   readonly clock?: () => Date;
+}
+
+/**
+ * A practice test of an improvement plan (docs/improvement-plan-api.md, decision 7): the same
+ * attempt, runner and scoring as any practice test, with the questions drawn from a narrower pool
+ * and the attempt linked to the plan's test.
+ */
+export interface ImprovementPracticeStart {
+  readonly improvementTestId: string;
+  readonly title: string;
+  readonly questionCount: number;
+  readonly durationSeconds: number;
+  /** Fewer eligible questions than this makes the test unavailable. */
+  readonly minimumQuestions: number;
+  readonly filter: PracticePoolFilter;
 }
 
 type Trx = Transaction<Database>;
@@ -267,6 +286,7 @@ export class PracticeTestsService {
   async createAttempt(
     principal: Principal,
     body: CreateAttemptBody,
+    improvement?: ImprovementPracticeStart,
   ): Promise<{ attempt: CreatedAttemptDto; created: boolean }> {
     const reader = new PracticeTestsRepository(this.deps.db);
     const student = await reader.findStudent(principal.userId);
@@ -295,7 +315,14 @@ export class PracticeTestsService {
     if (!category?.is_active) throw AppError.notFound('category');
 
     const config = await reader.findConfig(tenant.organizationId, categoryId);
-    const shape = testShape(config);
+    const categoryShape = testShape(config);
+    const shape = improvement
+      ? {
+          ...categoryShape,
+          totalQuestions: improvement.questionCount,
+          durationSeconds: improvement.durationSeconds,
+        }
+      : categoryShape;
     const defaultLimit = await this.defaultLimit(tenant);
     const limit = effectiveDailyLimit(defaultLimit, config);
     const now = this.now();
@@ -309,6 +336,12 @@ export class PracticeTestsService {
       if (open) {
         const settled = await this.settle(trx, open, now);
         if (settled.status === 'CREATED' || settled.status === 'IN_PROGRESS') {
+          if (improvement && settled.improvement_test_id !== improvement.improvementTestId) {
+            throw new AppError('PRACTICE_TEST_NOT_AVAILABLE', {
+              message:
+                'You have another practice test in progress. Finish it first, then start this one.',
+            });
+          }
           const window = await repository.dayWindow(now, this.deps.timeZone);
           const used = await repository.countStarted(student.user_id, window.start, window.end);
           return {
@@ -332,8 +365,17 @@ export class PracticeTestsService {
         });
       }
 
-      const ids = await repository.draw(tenant.organizationId, categoryId, shape.totalQuestions);
-      if (ids.length < shape.totalQuestions) {
+      const ids = await repository.draw(
+        tenant.organizationId,
+        categoryId,
+        shape.totalQuestions,
+        improvement?.filter,
+      );
+      if (improvement) {
+        if (ids.length < improvement.minimumQuestions) {
+          throw new AppError('PRACTICE_TEST_NOT_AVAILABLE');
+        }
+      } else if (ids.length < shape.totalQuestions) {
         throw new AppError('INSUFFICIENT_QUESTIONS', {
           details: [
             { field: 'categoryId', issue: 'Not enough approved questions for this category yet.' },
@@ -347,10 +389,11 @@ export class PracticeTestsService {
         school_id: student.school_id,
         student_id: student.user_id,
         category_id: categoryId,
-        title: `Practice test · ${category.name}`,
+        improvement_test_id: improvement?.improvementTestId ?? null,
+        title: improvement?.title ?? `Practice test · ${category.name}`,
         status: 'CREATED',
         started_at: now,
-        total_questions: shape.totalQuestions,
+        total_questions: ids.length,
         duration_seconds: shape.durationSeconds,
         time_per_question_seconds: shape.timePerQuestionSeconds,
         proctoring_enabled: shape.proctoringEnabled,
@@ -386,7 +429,12 @@ export class PracticeTestsService {
         action: 'practice.attempt.created',
         outcome: 'success',
         resource: { type: 'practice-attempt', id: outcome.attempt.id },
-        metadata: { categoryId, dailyLimit: limit, attemptsUsedToday: outcome.used },
+        metadata: {
+          categoryId,
+          dailyLimit: limit,
+          attemptsUsedToday: outcome.used,
+          ...(improvement ? { improvementTestId: improvement.improvementTestId } : {}),
+        },
       });
     }
     const state = limitState(outcome.used, limit);

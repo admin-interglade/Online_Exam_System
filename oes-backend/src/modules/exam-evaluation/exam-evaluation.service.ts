@@ -81,6 +81,15 @@ export interface EvaluationDeps {
       sequence: number,
     ): Promise<{ kind: 'ELIGIBLE' } | { kind: 'NOT_ELIGIBLE'; reason: string; message: string }>;
   };
+  /**
+   * Personalised improvement plans (docs/improvement-plan-api.md): told at the same three points.
+   * Calls happen after commit; failures are logged and retried by the plan sweep.
+   */
+  readonly improvementPlans?: {
+    processExamResults(examId: string): Promise<unknown>;
+    reconcileAttempt(attemptId: string): Promise<void>;
+    reconcileExam(examId: string): Promise<void>;
+  };
   /** Organization settings (whether students may download their result). */
   readonly settings?: TenantSettingsProvider;
   /** Time zone of dates printed in the result PDF. */
@@ -276,6 +285,15 @@ export class ExamEvaluationService {
           { err: error, attemptId: job.attempt_id },
           'level eligibility failed',
         );
+<<<<<<< Updated upstream
+=======
+      });
+      await this.deps.improvementPlans?.reconcileAttempt(job.attempt_id).catch((error: unknown) => {
+        this.deps.logger?.error(
+          { err: error, attemptId: job.attempt_id },
+          'improvement plan failed',
+        );
+>>>>>>> Stashed changes
       });
     }
     return outcome;
@@ -651,6 +669,9 @@ export class ExamEvaluationService {
       await this.deps.levels?.reconcileExam(examId).catch((error: unknown) => {
         this.deps.logger?.error({ err: error, examId }, 'level eligibility failed');
       });
+      await this.deps.improvementPlans?.reconcileExam(examId).catch((error: unknown) => {
+        this.deps.logger?.error({ err: error, examId }, 'improvement plan failed');
+      });
       return { status: 'COMPLETED' as const, population };
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Ranking failed.';
@@ -850,6 +871,9 @@ export class ExamEvaluationService {
     // (docs/level-eligibility-api.md). A failure is retried by the eligibility sweep.
     await this.deps.levels?.processExamResults(examId).catch((error: unknown) => {
       this.deps.logger?.error({ err: error, examId }, 'level eligibility failed');
+    });
+    await this.deps.improvementPlans?.processExamResults(examId).catch((error: unknown) => {
+      this.deps.logger?.error({ err: error, examId }, 'improvement plan failed');
     });
     return { examId, published, publishedAt: now.toISOString() };
   }

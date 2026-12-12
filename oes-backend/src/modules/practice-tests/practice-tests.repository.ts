@@ -1,4 +1,4 @@
-import { type Insertable, sql } from 'kysely';
+import { type Insertable, type RawBuilder, sql } from 'kysely';
 
 import type { DbExecutor } from '../../database/transaction.js';
 import type { PracticeAttemptsTable } from '../student-dashboard/student-dashboard.tables.js';
@@ -28,6 +28,34 @@ const eligible = sql<boolean>`(
             where o.question_id = questions.id and o.is_correct) = 1)
   )
 )`;
+
+/**
+ * Narrows the question pool of a practice test (improvement plan tests). Topic and subject names
+ * match case-insensitively after trimming; `difficulty` is the question's own difficulty.
+ */
+export interface PracticePoolFilter {
+  readonly topics?: readonly string[];
+  readonly subject?: string | null;
+  readonly difficulty?: 'EASY' | 'MEDIUM' | 'HARD' | null;
+}
+
+const normalizedName = (value: string) => value.trim().toLowerCase();
+
+function poolConditions(filter: PracticePoolFilter | undefined) {
+  const parts: RawBuilder<boolean>[] = [];
+  const topics = (filter?.topics ?? []).map(normalizedName).filter((name) => name !== '');
+  const subject = filter?.subject ? normalizedName(filter.subject) : '';
+  if (topics.length > 0 || subject !== '') {
+    const alternatives: RawBuilder<unknown>[] = [];
+    if (topics.length > 0) {
+      alternatives.push(sql`lower(btrim(questions.topic)) in (${sql.join(topics)})`);
+    }
+    if (subject !== '') alternatives.push(sql`lower(btrim(questions.subject)) = ${subject}`);
+    parts.push(sql<boolean>`(${sql.join(alternatives, sql` or `)})`);
+  }
+  if (filter?.difficulty) parts.push(sql<boolean>`questions.difficulty = ${filter.difficulty}`);
+  return parts;
+}
 
 /** Narrowing of a student's completed attempts. */
 export interface HistoryFilters {
@@ -168,18 +196,52 @@ export class PracticeTestsRepository {
     return Number(row.total);
   }
 
-  /** `count` random eligible question ids (random order). */
-  async draw(organizationId: string, categoryId: string, count: number): Promise<string[]> {
-    const rows = await this.db
+  /** `count` random eligible question ids (random order), optionally narrowed by `filter`. */
+  async draw(
+    organizationId: string,
+    categoryId: string,
+    count: number,
+    filter?: PracticePoolFilter,
+  ): Promise<string[]> {
+    let query = this.db
       .selectFrom('questions')
       .select('questions.id')
       .where('organization_id', '=', organizationId)
       .where('category_id', '=', categoryId)
-      .where(eligible)
+      .where(eligible);
+    for (const condition of poolConditions(filter)) query = query.where(condition);
+    const rows = await query
       .orderBy(sql`random()`)
       .limit(count)
       .execute();
     return rows.map((row) => row.id);
+  }
+
+  /** How many eligible questions match `filter`, in total and per difficulty. */
+  async poolCounts(
+    organizationId: string,
+    categoryId: string,
+    filter?: PracticePoolFilter,
+  ): Promise<{ total: number; EASY: number; MEDIUM: number; HARD: number }> {
+    let query = this.db
+      .selectFrom('questions')
+      .select((eb) => [
+        eb.fn.countAll<string>().as('total'),
+        sql<string>`count(*) filter (where questions.difficulty = 'EASY')`.as('easy'),
+        sql<string>`count(*) filter (where questions.difficulty = 'MEDIUM')`.as('medium'),
+        sql<string>`count(*) filter (where questions.difficulty = 'HARD')`.as('hard'),
+      ])
+      .where('organization_id', '=', organizationId)
+      .where('category_id', '=', categoryId)
+      .where(eligible);
+    for (const condition of poolConditions(filter)) query = query.where(condition);
+    const row = await query.executeTakeFirstOrThrow();
+    return {
+      total: Number(row.total),
+      EASY: Number(row.easy),
+      MEDIUM: Number(row.medium),
+      HARD: Number(row.hard),
+    };
   }
 
   questions(ids: readonly string[]) {
@@ -209,6 +271,17 @@ export class PracticeTestsRepository {
       .selectAll()
       .where('student_id', '=', studentId)
       .where('category_id', '=', categoryId)
+      .where('status', 'in', ['CREATED', 'IN_PROGRESS'])
+      .orderBy('started_at', 'desc')
+      .executeTakeFirst();
+  }
+
+  /** The student's unfinished attempt of any category (improvement plan tests resume by id). */
+  findOpenAttemptAny(studentId: string) {
+    return this.db
+      .selectFrom('practice_attempts')
+      .selectAll()
+      .where('student_id', '=', studentId)
       .where('status', 'in', ['CREATED', 'IN_PROGRESS'])
       .orderBy('started_at', 'desc')
       .executeTakeFirst();

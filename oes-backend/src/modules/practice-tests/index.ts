@@ -27,6 +27,17 @@ export const studentResultsModule: AppModule = {
   routes: studentResultsController,
 };
 
+export {
+  countPracticePool,
+  type PracticePoolCounts,
+  practiceSecondsPerQuestion,
+} from './practice-tests.pool.js';
+export type { PracticePoolFilter } from './practice-tests.repository.js';
 export { PracticeTestsRepository } from './practice-tests.repository.js';
 export { effectiveDailyLimit, limitState } from './practice-tests.rules.js';
 export { isNumericCorrect, isNumericKey, parseNumeric } from './practice-tests.rules.js';
+export {
+  type ImprovementPracticeStart,
+  type PracticeTestsDeps,
+  PracticeTestsService,
+} from './practice-tests.service.js';

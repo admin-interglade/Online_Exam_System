@@ -293,6 +293,79 @@ export const RESULT_DOWNLOAD_SETTING = {
 
 export const DEFAULT_RESULT_DOWNLOAD_ENABLED = true;
 
+/**
+ * Personalised improvement plan (docs/improvement-plan-api.md, decision 4): the thresholds that
+ * classify a Level 1 section or topic, the target score, and the plan's recommendation limits.
+ * Every field is optional and merged over `DEFAULT_IMPROVEMENT_PLAN_CONFIG`; `byLevel` overrides
+ * them for one exam level (keyed by the exam level id). The merged values must satisfy
+ * `0 < critical < weak <= 100` and `target >= weak`. A plan copies the values it was generated
+ * with (`config_snapshot`), so changing this setting never alters an existing plan.
+ */
+export interface ImprovementPlanConfig {
+  weakThresholdPercentage: number;
+  criticalThresholdPercentage: number;
+  targetScorePercentage: number;
+  refreshAfterPracticeTests: number;
+  minimumPracticeQuestions: number;
+  maxMaterialsPerTopic: number;
+  minimumReadSeconds: number;
+}
+
+export const DEFAULT_IMPROVEMENT_PLAN_CONFIG: ImprovementPlanConfig = {
+  weakThresholdPercentage: 60,
+  criticalThresholdPercentage: 40,
+  targetScorePercentage: 70,
+  refreshAfterPracticeTests: 2,
+  minimumPracticeQuestions: 5,
+  maxMaterialsPerTopic: 3,
+  minimumReadSeconds: 20,
+};
+
+/** The reason a merged configuration is not acceptable, or null. */
+export function improvementConfigIssue(config: ImprovementPlanConfig): string | null {
+  if (!(config.criticalThresholdPercentage > 0)) {
+    return 'criticalThresholdPercentage must be greater than 0';
+  }
+  if (!(config.criticalThresholdPercentage < config.weakThresholdPercentage)) {
+    return 'criticalThresholdPercentage must be lower than weakThresholdPercentage';
+  }
+  if (config.weakThresholdPercentage > 100) return 'weakThresholdPercentage must be at most 100';
+  if (config.targetScorePercentage < config.weakThresholdPercentage) {
+    return 'targetScorePercentage must be at least weakThresholdPercentage';
+  }
+  return null;
+}
+
+const improvementOverrides = {
+  weakThresholdPercentage: z.number().gt(0).max(100),
+  criticalThresholdPercentage: z.number().gt(0).max(100),
+  targetScorePercentage: z.number().gt(0).max(100),
+  refreshAfterPracticeTests: z.int().min(1).max(50),
+  minimumPracticeQuestions: z.int().min(1).max(100),
+  maxMaterialsPerTopic: z.int().min(1).max(10),
+  minimumReadSeconds: z.int().min(0).max(3600),
+};
+
+export const IMPROVEMENT_PLAN_CONFIG_SETTING = {
+  key: 'improvement-plan.config',
+  schema: z
+    .strictObject({
+      ...improvementOverrides,
+      byLevel: z.record(z.uuid(), z.strictObject(improvementOverrides).partial()).optional(),
+    })
+    .partial()
+    .superRefine((value, context) => {
+      const { byLevel, ...own } = value;
+      const base = { ...DEFAULT_IMPROVEMENT_PLAN_CONFIG, ...own };
+      const baseIssue = improvementConfigIssue(base);
+      if (baseIssue) context.addIssue({ code: 'custom', message: baseIssue });
+      for (const [levelId, override] of Object.entries(byLevel ?? {})) {
+        const issue = improvementConfigIssue({ ...base, ...override });
+        if (issue) context.addIssue({ code: 'custom', path: ['byLevel', levelId], message: issue });
+      }
+    }),
+} as const;
+
 export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodType>([
   [REGISTRATION_FEE_SETTING.key, REGISTRATION_FEE_SETTING.schema],
   [PRACTICE_DAILY_LIMIT_SETTING.key, PRACTICE_DAILY_LIMIT_SETTING.schema],
@@ -303,5 +376,9 @@ export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodT
   [EXAM_RESUME_POLICY_SETTING.key, EXAM_RESUME_POLICY_SETTING.schema],
   [EXAM_PROCTORING_POLICY_SETTING.key, EXAM_PROCTORING_POLICY_SETTING.schema],
   [RESULT_DOWNLOAD_SETTING.key, RESULT_DOWNLOAD_SETTING.schema],
+<<<<<<< Updated upstream
   [EXAM_CONCURRENT_SESSION_POLICY_SETTING.key, EXAM_CONCURRENT_SESSION_POLICY_SETTING.schema],
+=======
+  [IMPROVEMENT_PLAN_CONFIG_SETTING.key, IMPROVEMENT_PLAN_CONFIG_SETTING.schema],
+>>>>>>> Stashed changes
 ]);

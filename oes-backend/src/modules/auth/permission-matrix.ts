@@ -228,6 +228,12 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     description: 'Browse, open and download published study materials',
     roles: [STUDENT],
   },
+  // Personalised improvement plan (migration 202612180001)
+  {
+    code: 'improvement-plan:view',
+    description: 'View own improvement plan, recommendations and progress',
+    roles: [STUDENT],
+  },
   // Reporting, audit, configuration
   { code: 'reports:read', description: 'View reports', roles: ADMINS },
   { code: 'audit-logs:read', description: 'View the audit trail', roles: [ORGANIZATION_ADMIN] },

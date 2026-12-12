@@ -29,6 +29,14 @@ export const ROUTES = {
   PRIVACY_POLICY: '/privacy-policy',
   REFUND_POLICY: '/refund-policy',
   APP: '/app',
+  /** The student's personalised improvement plan after Level 1 (`?planId=` picks an earlier plan). */
+  STUDENT_IMPROVEMENT_PLAN: '/app/student/improvement-plan',
+  /** Student pages the improvement plan links to. Kept in step with their features' own paths. */
+  STUDENT_LEVEL_2: '/app/student/level-2',
+  STUDENT_STUDY_MATERIALS: '/app/student/study-materials',
+  STUDENT_EXAM_EVENTS: '/app/student/exam-events',
+  /** Practice test home; `/app/practice/:attemptId` opens an attempt by id. */
+  PRACTICE: '/app/practice',
   DASHBOARD: '/app/dashboard',
   /** Account security for every signed-in role: change password, session details (R5). */
   ACCOUNT_SECURITY: '/app/account/security',

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Link, useLocation, useParams } from 'react-router';
 import { BookX } from 'lucide-react';
 
@@ -8,8 +9,10 @@ import { EmptyState } from '@/components/feedback/EmptyState';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
 import { DIFFICULTY_LABEL, TYPE_LABEL } from '@/constants/study-materials';
+import { useRecordMaterialActivity } from '@/hooks/use-improvement-plan';
 import { useStudentMaterial } from '@/hooks/use-study-material-queries';
 import { normalizeApiError } from '@/services/api/api-error';
+import { logger } from '@/utils/logger';
 
 import { DownloadButton } from '../components/DownloadButton';
 import { MaterialViewer } from '../components/MaterialViewer';
@@ -17,12 +20,39 @@ import { listPathFrom } from '../paths';
 
 import styles from '../StudentStudyMaterials.module.css';
 
+/**
+ * Opened from the improvement plan (location state carries the plan): tell the server once, after
+ * the material has loaded, so the plan counts it as opened. A failure never affects reading.
+ */
+function useRecordPlanOpen(materialId: string, loaded: boolean, state: unknown) {
+  const fromPlan =
+    typeof state === 'object' &&
+    state !== null &&
+    'improvementPlanId' in state &&
+    typeof state.improvementPlanId === 'string';
+  const activity = useRecordMaterialActivity();
+  const sent = useRef<string | null>(null);
+  useEffect(() => {
+    if (!fromPlan || !loaded || sent.current === materialId) return;
+    sent.current = materialId;
+    activity.mutate(
+      { materialId, activityType: 'OPENED' },
+      {
+        onError: (error) => {
+          logger.warn('Improvement plan activity was not recorded', error);
+        },
+      },
+    );
+  }, [fromPlan, loaded, materialId, activity]);
+}
+
 /** One material: its content, and a Download button only when downloads are allowed. */
 export function StudentMaterialPage() {
   const { materialId = '' } = useParams();
   const location = useLocation();
   const material = useStudentMaterial(materialId);
   const backTo = listPathFrom(location.state);
+  useRecordPlanOpen(materialId, material.isSuccess, location.state);
   const back = <Link to={backTo}>Back to study materials</Link>;
 
   if (material.isPending) {

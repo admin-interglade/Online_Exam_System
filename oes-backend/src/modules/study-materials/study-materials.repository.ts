@@ -248,6 +248,23 @@ export class StudyMaterialsRepository {
     return { rows, total };
   }
 
+  /**
+   * The materials among `ids` this student may see (the same predicate as the library list),
+   * or, when `ids` is omitted, those matching the classification filters. For lists of a
+   * student's own recommendations, not for paging.
+   */
+  async visibleForStudent(
+    scope: StudentScope,
+    options: { ids?: readonly string[]; filters?: StudentFilters; limit: number },
+  ): Promise<MaterialListRow[]> {
+    const conditions = [...studentConditions(scope), ...filterConditions(options.filters ?? {})];
+    if (options.ids) {
+      if (options.ids.length === 0) return [];
+      conditions.push(sql<SqlBool>`m.id = any(${sql.val([...options.ids])}::uuid[])`);
+    }
+    return this.run(conditions, sql`m.published_at desc nulls last, m.id`, options.limit, 0);
+  }
+
   /** One material, only when it is visible to this student. */
   async findForStudent(scope: StudentScope, id: string): Promise<MaterialListRow | undefined> {
     const rows = await this.run(
