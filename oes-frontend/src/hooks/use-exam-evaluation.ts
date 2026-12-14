@@ -103,10 +103,6 @@ export function useRunRankings(examId: string) {
   return useEvaluationAction(examId, () => examEvaluationService.runRankings(examId));
 }
 
-export function usePublishResults(examId: string) {
-  return useEvaluationAction(examId, () => examEvaluationService.publish(examId));
-}
-
 export function useReEvaluate(examId: string) {
   return useEvaluationAction(examId, (input: ReEvaluationInput) =>
     examEvaluationService.reEvaluate(examId, input),

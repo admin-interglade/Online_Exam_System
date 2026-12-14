@@ -26,13 +26,6 @@ export const reEvaluateResultSchema = z
   })
   .meta({ id: 'ReEvaluateExamResult' });
 
-export const publishBodySchema = z
-  .strictObject({ confirm: z.literal(true) })
-  .meta({ id: 'PublishResults' });
-export const publishResultSchema = z
-  .object({ examId: z.uuid(), published: z.number().int(), publishedAt: z.string() })
-  .meta({ id: 'PublishResultsResult' });
-
 export const retryResultSchema = z
   .object({ retried: z.number().int() })
   .meta({ id: 'RetryFailedResult' });

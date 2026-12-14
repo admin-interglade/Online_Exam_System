@@ -65,6 +65,7 @@ export { PUBLIC_SITE_ENDPOINTS } from './public-site-endpoints';
 export { QUESTION_IMPORT_ENDPOINTS } from './question-import-endpoints';
 export { REATTEMPT_ENDPOINTS } from './reattempt-endpoints';
 export { REGISTRATION_ENDPOINTS } from './registration-endpoints';
+export { RESULT_REVIEW_ENDPOINTS } from './result-review-endpoints';
 export { SCHOOL_ADMIN_DASHBOARD_ENDPOINTS } from './school-admin-dashboard-endpoints';
 export { SCHOOL_ADMIN_ENDPOINTS } from './school-admin-endpoints';
 export { BULK_UPLOAD_ENDPOINTS } from './school-bulk-upload-endpoints';

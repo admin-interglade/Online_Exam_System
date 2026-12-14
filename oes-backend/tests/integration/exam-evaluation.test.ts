@@ -965,7 +965,8 @@ describe.skipIf(!url)('exam evaluation (PostgreSQL)', () => {
       confirm: true,
     });
     expect(refused.statusCode).toBe(409);
-    expect(errorOf(refused).code).toBe('RESULTS_NOT_READY');
+    // Publication moved to result-review (docs/result-review-api.md): same blockers, new code.
+    expect(errorOf(refused).code).toBe('PUBLISH_VALIDATION_FAILED');
     expect(errorOf(refused).details?.length).toBeGreaterThan(0);
 
     // Evaluated but not ranked: still blocked; the student still sees no marks.

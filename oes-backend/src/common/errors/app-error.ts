@@ -205,6 +205,12 @@ export const ERROR_CODES = {
   REGISTRATION_NOT_FOUND: 'REGISTRATION_NOT_FOUND',
   REGISTRATION_NOT_PAYABLE: 'REGISTRATION_NOT_PAYABLE',
   INSUFFICIENT_NEW_QUESTIONS: 'INSUFFICIENT_NEW_QUESTIONS',
+  // Result review and publication (docs/result-review-api.md)
+  PUBLISH_VALIDATION_FAILED: 'PUBLISH_VALIDATION_FAILED',
+  REVIEW_TRANSITION_NOT_ALLOWED: 'REVIEW_TRANSITION_NOT_ALLOWED',
+  RESULT_NOT_EVALUATED: 'RESULT_NOT_EVALUATED',
+  PUBLICATION_ALREADY_SCHEDULED: 'PUBLICATION_ALREADY_SCHEDULED',
+  PUBLICATION_NOT_SCHEDULED: 'PUBLICATION_NOT_SCHEDULED',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -381,6 +387,11 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   REGISTRATION_NOT_FOUND: 404,
   REGISTRATION_NOT_PAYABLE: 409,
   INSUFFICIENT_NEW_QUESTIONS: 409,
+  PUBLISH_VALIDATION_FAILED: 409,
+  REVIEW_TRANSITION_NOT_ALLOWED: 409,
+  RESULT_NOT_EVALUATED: 409,
+  PUBLICATION_ALREADY_SCHEDULED: 409,
+  PUBLICATION_NOT_SCHEDULED: 409,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -585,6 +596,13 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   REGISTRATION_NOT_FOUND: 'This registration was not found.',
   REGISTRATION_NOT_PAYABLE: 'This registration does not need a payment right now.',
   INSUFFICIENT_NEW_QUESTIONS: 'There are not enough new questions available for this attempt.',
+  PUBLISH_VALIDATION_FAILED: 'The results cannot be published yet.',
+  REVIEW_TRANSITION_NOT_ALLOWED:
+    'This decision is not possible for the result in its current state.',
+  RESULT_NOT_EVALUATED: 'This attempt has not been evaluated yet, so it cannot be reviewed.',
+  PUBLICATION_ALREADY_SCHEDULED:
+    'A publication is already scheduled for this exam. Cancel it before scheduling another.',
+  PUBLICATION_NOT_SCHEDULED: 'No publication is scheduled for this exam.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

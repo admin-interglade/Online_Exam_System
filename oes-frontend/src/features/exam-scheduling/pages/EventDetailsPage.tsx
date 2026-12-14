@@ -7,6 +7,7 @@ import {
   ClipboardList,
   MapPin,
   Pencil,
+  SearchCheck,
   Trophy,
   UserPlus,
   Users,
@@ -29,6 +30,8 @@ import {
   LEVEL_ELIGIBILITY_READ,
 } from '@/features/level-eligibility/access';
 import { LEVEL_3_RESULTS_PATHS } from '@/features/level3-results/access';
+import { RESULT_REVIEW_READ } from '@/features/result-review/access';
+import { RESULT_REVIEW_PATHS } from '@/features/result-review/paths';
 import { useAccess } from '@/hooks/use-access';
 import { useExamEvent, useSchedulingOptions } from '@/hooks/use-exam-scheduling';
 import { type ExamEventDetail, type SchedulingOptions } from '@/types/exam-scheduling';
@@ -171,6 +174,8 @@ function Details({
   const assign = can(EXAM_SCHEDULING_ASSIGN) && allowed?.assign === true;
   const evaluation =
     can(EXAM_EVALUATION_READ) && event.phase !== 'DRAFT' && event.phase !== 'CANCELLED';
+  const resultReview =
+    can(RESULT_REVIEW_READ) && event.phase !== 'DRAFT' && event.phase !== 'CANCELLED';
   const eligibility =
     can(LEVEL_ELIGIBILITY_READ) && event.phase !== 'DRAFT' && event.phase !== 'CANCELLED';
   const level3 =
@@ -249,6 +254,16 @@ function Details({
           leadingIcon={<ClipboardCheck aria-hidden="true" />}
         >
           Evaluation
+        </CtaLink>
+      )}
+      {resultReview && (
+        <CtaLink
+          to={RESULT_REVIEW_PATHS.review(event.id)}
+          variant="secondary"
+          size="md"
+          leadingIcon={<SearchCheck aria-hidden="true" />}
+        >
+          Review results
         </CtaLink>
       )}
       {evaluation && (

@@ -4,19 +4,19 @@ import { ArrowLeft, BarChart3, RefreshCw, RotateCcw, Send } from 'lucide-react';
 
 import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
+import { CtaLink } from '@/components/buttons/CtaLink';
 import { Badge } from '@/components/common/Badge';
 import { Card } from '@/components/common/Card';
 import { PageHeader } from '@/components/common/PageHeader';
 import { StatCard } from '@/components/common/StatCard';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
-import { ConfirmDialog } from '@/components/modals/ConfirmDialog';
 import { EXAM_SCHEDULING_PATHS } from '@/features/exam-scheduling/access';
+import { RESULT_REVIEW_PATHS } from '@/features/result-review/paths';
 import { useAccess } from '@/hooks/use-access';
 import {
   evaluationInFlight,
   useEvaluationOverview,
-  usePublishResults,
   useRetryFailedJobs,
   useRunRankings,
 } from '@/hooks/use-exam-evaluation';
@@ -234,7 +234,7 @@ function ReEvaluationsCard({ items }: { items: readonly ReEvaluationSummary[] })
   );
 }
 
-type Dialog = 'publish' | 're-evaluate' | null;
+type Dialog = 're-evaluate' | null;
 
 /**
  * Evaluation of one exam for central admins: how far the workers are, the ranking, whether the
@@ -248,7 +248,6 @@ export function ExamEvaluationPage() {
   const query = useEvaluationOverview(examId);
   const retry = useRetryFailedJobs(examId);
   const rankings = useRunRankings(examId);
-  const publish = usePublishResults(examId);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [failure, setFailure] = useState<EvaluationFailure | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -285,7 +284,7 @@ export function ExamEvaluationPage() {
   }
 
   const overview = query.data;
-  const busy = retry.isPending || rankings.isPending || publish.isPending;
+  const busy = retry.isPending || rankings.isPending;
 
   const run = (action: EvaluationAction, work: Promise<unknown>, done: string) => {
     setFailure(null);
@@ -340,17 +339,13 @@ export function ExamEvaluationPage() {
       >
         Re-evaluate
       </Button>
-      <Button
+      <CtaLink
+        to={RESULT_REVIEW_PATHS.review(examId)}
+        size="md"
         leadingIcon={<Send aria-hidden="true" />}
-        disabled={busy || !canPublish(overview)}
-        onClick={() => {
-          setFailure(null);
-          setNotice(null);
-          setDialog('publish');
-        }}
       >
-        Publish results
-      </Button>
+        Review and publish
+      </CtaLink>
     </div>
   ) : undefined;
 
@@ -398,19 +393,6 @@ export function ExamEvaluationPage() {
       <FailedJobsCard overview={overview} />
       <ReEvaluationsCard items={overview.reEvaluations} />
 
-      <ConfirmDialog
-        open={dialog === 'publish'}
-        title="Publish the results?"
-        description="Students will see their score, result and rank straight away. Published results stay visible; a later re-evaluation updates the values and is audited."
-        confirmLabel="Publish results"
-        onCancel={() => {
-          setDialog(null);
-        }}
-        onConfirm={async () => {
-          await run('publish', publish.mutateAsync(undefined), 'The results were published.');
-          setDialog(null);
-        }}
-      />
       {dialog === 're-evaluate' && (
         <ReEvaluateDialog
           examId={examId}

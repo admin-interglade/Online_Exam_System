@@ -37,6 +37,7 @@ import { questionImportModule } from '@/features/question-import/routes';
 import { reattemptModule } from '@/features/reattempt/routes';
 import { reattemptRulesModule } from '@/features/reattempt-rules/routes';
 import { registrationModule } from '@/features/registration/routes';
+import { resultReviewModule } from '@/features/result-review/routes';
 import { schoolAdminsModule } from '@/features/school-admins/routes';
 import { schoolBulkUploadsModule } from '@/features/school-bulk-uploads/routes';
 import { schoolPerformanceModule } from '@/features/school-performance/routes';
@@ -105,6 +106,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   studentExamResultModule,
   certificatesModule,
   leaderboardModule,
+  resultReviewModule,
   guardianConsentModule,
   notificationsModule,
   competitionRegistrationModule,

@@ -24,8 +24,6 @@ export const EXAM_EVALUATION_ENDPOINTS = {
   retryFailed: (examId: string) => `${exam(examId)}/evaluation/retry-failed`,
   /** POST: queues a ranking run now. */
   rankings: (examId: string) => `${exam(examId)}/evaluation/rankings`,
-  /** POST { confirm: true }: publishes the results (only when ready). */
-  publish: (examId: string) => `${exam(examId)}/results/publish`,
   /** POST { answerKeyVersion, reason, scope, questionIds? }: queues a re-evaluation (202). */
   reEvaluate: (examId: string) => `${exam(examId)}/re-evaluate`,
 } as const;

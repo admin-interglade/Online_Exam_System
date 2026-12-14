@@ -15,8 +15,6 @@ import {
   attemptParamsSchema,
   evaluationStatusSchema,
   examParamsSchema,
-  publishBodySchema,
-  publishResultSchema,
   rankingQueuedSchema,
   reEvaluateBodySchema,
   reEvaluateResultSchema,
@@ -116,25 +114,6 @@ export function examEvaluationAdminController(api: ApiRouter, deps: AppDependenc
       response.status(202);
       return ok(await service.queueRanking(await authenticate(request), request.params.examId));
     },
-  );
-
-  api.post(
-    '/:examId/results/publish',
-    {
-      preHandler: canManage,
-      schema: {
-        tags,
-        security,
-        summary: 'Publish the exam results to students',
-        description:
-          '409 RESULTS_NOT_READY (with the blockers as details) unless every evaluation finished and the ranking is current.',
-        params: examParamsSchema,
-        body: publishBodySchema,
-        response: { 200: dataResponseSchema(publishResultSchema), ...errors },
-      },
-    },
-    async (request) =>
-      ok(await service.publish(await authenticate(request), request.params.examId)),
   );
 
   api.post(

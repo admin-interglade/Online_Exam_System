@@ -733,12 +733,15 @@ export class ExamEvaluationService {
 
   /** Why results cannot be published yet; empty means ready. */
   private async blockersOf(examId: string, repository: ExamEvaluationRepository) {
-    const [counts, coverage, lastRanking, latestEvaluation] = await Promise.all([
-      repository.jobCounts(examId, null),
-      repository.coverage(examId),
-      repository.lastCompletedRanking(examId),
-      repository.latestEvaluationAt(examId),
-    ]);
+    const [counts, coverage, lastRanking, latestEvaluation, latestRun, populationChange] =
+      await Promise.all([
+        repository.jobCounts(examId, null),
+        repository.coverage(examId),
+        repository.lastCompletedRanking(examId),
+        repository.latestEvaluationAt(examId),
+        repository.latestRankingRun(examId),
+        repository.latestPopulationChangeAt(examId),
+      ]);
     const unfinished = (counts.QUEUED ?? 0) + (counts.PROCESSING ?? 0) + (counts.RETRYING ?? 0);
     const failed = counts.FAILED ?? 0;
     const blockers: string[] = [];
@@ -749,14 +752,65 @@ export class ExamEvaluationService {
     if (missing > 0 && unfinished === 0 && failed === 0) {
       blockers.push(`${missing} submitted attempts have no evaluation.`);
     }
-    if (
+    const rankingRunning = latestRun?.status === 'QUEUED' || latestRun?.status === 'RUNNING';
+    // A review decision that withheld, disqualified or re-admitted a result changes the ranking
+    // population (docs/result-review-api.md), so it makes the last ranking stale as well.
+    const changedAfterRanking = (at: Date | null) =>
+      at !== null && lastRanking?.started_at != null && at > lastRanking.started_at;
+    if (coverage.evaluated > 0 && rankingRunning) {
+      blockers.push('The rankings are being calculated. Publish once they are complete.');
+    } else if (
       coverage.evaluated > 0 &&
       (!lastRanking ||
-        (latestEvaluation && lastRanking.started_at && latestEvaluation > lastRanking.started_at))
+        changedAfterRanking(latestEvaluation) ||
+        changedAfterRanking(populationChange))
     ) {
       blockers.push('The rankings must be calculated again before publishing.');
     }
     return { blockers, counts, coverage, lastRanking };
+  }
+
+  /**
+   * The exam-wide reasons results cannot be published (evaluation, ranking), read with `db` (the
+   * caller's transaction, under its exam lock). Used by result publication
+   * (docs/result-review-api.md), which adds the review reasons of the scope.
+   */
+  async publicationBlockers(db: DbExecutor, examId: string): Promise<string[]> {
+    return (await this.blockersOf(examId, new ExamEvaluationRepository(db))).blockers;
+  }
+
+  /**
+   * Queues a SYSTEM ranking run (e.g. after a review decision changed the population). Returns
+   * false when a run is already queued or running: that one reads the population when it runs.
+   */
+  async queueSystemRanking(
+    db: DbExecutor,
+    input: { organizationId: string; examId: string; requestedBy: string | null },
+  ): Promise<boolean> {
+    const id = await new ExamEvaluationRepository(db).createRankingRun({
+      ...input,
+      triggeredBy: 'SYSTEM',
+    });
+    return id !== undefined;
+  }
+
+  /**
+   * After results were published (committed): drops dependent caches, then creates next-level
+   * eligibility and improvement plans. Each step is idempotent and has its own sweep, so a
+   * failure here is logged and retried there; it never undoes the publication.
+   */
+  async resultsPublished(examId: string): Promise<void> {
+    await this.invalidateResults(examId).catch((error: unknown) => {
+      this.deps.logger?.error({ err: error, examId }, 'result cache invalidation failed');
+    });
+    // Qualified students become eligible for the next level once the results are official
+    // (docs/level-eligibility-api.md). A failure is retried by the eligibility sweep.
+    await this.deps.levels?.processExamResults(examId).catch((error: unknown) => {
+      this.deps.logger?.error({ err: error, examId }, 'level eligibility failed');
+    });
+    await this.deps.improvementPlans?.processExamResults(examId).catch((error: unknown) => {
+      this.deps.logger?.error({ err: error, examId }, 'improvement plan failed');
+    });
   }
 
   async status(principal: Principal, examId: string): Promise<EvaluationStatusDto> {
@@ -872,42 +926,6 @@ export class ExamEvaluationService {
       .executeTakeFirst();
     if (exam)
       await cache.deleteByPattern(CacheKeys.dashboardOrganizationPattern(exam.organization_id));
-  }
-
-  async publish(
-    principal: Principal,
-    examId: string,
-  ): Promise<{ examId: string; published: number; publishedAt: string }> {
-    await this.examIn(principal, examId);
-    const now = this.now();
-    const published = await withTransaction(this.deps.db, async (trx) => {
-      const repository = new ExamEvaluationRepository(trx);
-      // The exam row lock keeps a re-evaluation from slipping in between the check and the update.
-      await repository.lockExam(examId);
-      const readiness = await this.blockersOf(examId, repository);
-      if (readiness.blockers.length > 0) {
-        throw new AppError('RESULTS_NOT_READY', {
-          details: readiness.blockers.map((issue) => ({ field: 'readiness', issue })),
-        });
-      }
-      return repository.publishResults(examId, principal.userId, now);
-    });
-    await this.invalidateResults(examId);
-    await this.audit({
-      action: 'exam-evaluation.results.published',
-      outcome: 'success',
-      resource: { type: 'exam', id: examId },
-      metadata: { published },
-    });
-    // Qualified students become eligible for the next level once the results are official
-    // (docs/level-eligibility-api.md). A failure is retried by the eligibility sweep.
-    await this.deps.levels?.processExamResults(examId).catch((error: unknown) => {
-      this.deps.logger?.error({ err: error, examId }, 'level eligibility failed');
-    });
-    await this.deps.improvementPlans?.processExamResults(examId).catch((error: unknown) => {
-      this.deps.logger?.error({ err: error, examId }, 'improvement plan failed');
-    });
-    return { examId, published, publishedAt: now.toISOString() };
   }
 
   async reEvaluate(

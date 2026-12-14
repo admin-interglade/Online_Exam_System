@@ -121,11 +121,12 @@ Student route `GET /api/v1/student/exam-attempts/:attemptId/result` (`attempts:t
     boolean, blockers: string[], reEvaluations: [last 5], failedJobs: [ { jobId, attemptId, errorCode, errorMessage,
     attempts, lastAttemptAt } ] (max 50), queue: <evaluationQueueStats> }`; `POST .../evaluation/retry-failed` (re-queues
     FAILED jobs: status QUEUED, attempts 0; audit); `POST .../evaluation/rankings` (queue a ranking run now);
-    `POST .../results/publish` (`results:publish`, body `{ "confirm": true }`) publishes only when `readyToPublish`
-    (no job unfinished or FAILED, ranking completed after the latest evaluation, no result without a COMPLETED active
-    evaluation among finished non-disqualified attempts), else 409 `RESULTS_NOT_READY` with `details` = the blockers;
-    sets `results.status = 'PUBLISHED'`, `published_at`, `published_by` for the exam's PROVISIONAL results in one statement,
-    audit `exam-evaluation.results.published`, queues no emails. A later re-evaluation of a published exam keeps results
+    `POST .../results/publish` **moved to the result review module** ([result-review-api.md](result-review-api.md)):
+    `{ "confirm": true }` still publishes the whole exam now, but only after review (no attempt pending review), as a
+    versioned publication with notifications; a refusal is now 409 `PUBLISH_VALIDATION_FAILED` (was
+    `RESULTS_NOT_READY`) with the blockers in `details`. `readyToPublish`/`blockers` here also list a ranking that is
+    QUEUED/RUNNING and rankings made stale by a review decision. Withheld and disqualified results are left out of
+    the ranking population. A later re-evaluation of a published exam keeps results
     PUBLISHED but updates values (visible immediately; the audit and `evaluation_version` show it). Level progression
     (exam-attempts rules) keeps reading `results` PASS + PUBLISHED.
 12. **Student result API** (superseded by [student-result-api.md](student-result-api.md): unpublished results are now 409 `RESULT_NOT_PUBLISHED`) `GET /student/exam-attempts/:attemptId/result` (own attempt; 404 otherwise; terminal attempts only,

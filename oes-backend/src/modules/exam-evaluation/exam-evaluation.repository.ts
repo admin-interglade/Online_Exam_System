@@ -606,7 +606,11 @@ export class ExamEvaluationRepository {
     await sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`.execute(this.db);
   }
 
-  /** The population: each student's latest finished attempt, with its active evaluation. */
+  /**
+   * The population: each student's latest finished attempt, with its active evaluation. A result
+   * an admin withheld or disqualified (docs/result-review-api.md) takes no part in ranking or
+   * rank-based qualification until a later decision re-admits it.
+   */
   async population(
     examId: string,
   ): Promise<(RankRow & { attemptId: string; studentId: string; result: 'PASS' | 'FAIL' })[]> {
@@ -631,6 +635,9 @@ export class ExamEvaluationRepository {
       join exam_attempts a on a.id = ev.attempt_id
       where ev.exam_id = ${examId} and ev.is_active and ev.status = 'COMPLETED'
         and a.status in ('SUBMITTED', 'AUTO_SUBMITTED', 'FORCED_SUBMITTED')
+        and not exists (
+          select 1 from results rv
+          where rv.attempt_id = a.id and rv.review_status in ('WITHHELD', 'DISQUALIFIED'))
         and a.attempt_number = (
           select max(b.attempt_number) from exam_attempts b
           where b.exam_id = a.exam_id and b.student_id = a.student_id
@@ -880,13 +887,16 @@ export class ExamEvaluationRepository {
     };
   }
 
-  async publishResults(examId: string, userId: string, now: Date): Promise<number> {
-    const result = await sql`
-      update results
-      set status = 'PUBLISHED', published_at = ${now}, published_by = ${userId}
-      where exam_id = ${examId} and status = 'PROVISIONAL'
+  /**
+   * The latest review decision that withheld, disqualified or re-admitted a result of the exam
+   * (docs/result-review-api.md): it changes the ranking population.
+   */
+  async latestPopulationChangeAt(examId: string): Promise<Date | null> {
+    const result = await sql<{ latest: Date | null }>`
+      select max(created_at) as latest from result_reviews
+      where exam_id = ${examId} and population_changed
     `.execute(this.db);
-    return Number(result.numAffectedRows ?? 0);
+    return result.rows[0]?.latest ?? null;
   }
 
   async lastPublishedAt(examId: string): Promise<Date | null> {

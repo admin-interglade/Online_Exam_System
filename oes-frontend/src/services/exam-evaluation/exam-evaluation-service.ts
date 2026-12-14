@@ -85,10 +85,6 @@ export const examEvaluationService = {
     await http.post<unknown>(ADMIN.rankings(examId), {});
   },
 
-  async publish(examId: string): Promise<void> {
-    await http.post<unknown>(ADMIN.publish(examId), { confirm: true });
-  },
-
   async reEvaluate(examId: string, input: ReEvaluationInput): Promise<ReEvaluationResult> {
     return parseReEvaluationResult(
       await http.post<unknown>(ADMIN.reEvaluate(examId), {

@@ -72,7 +72,6 @@ const WITH_FAILURES: EvaluationOverview = {
 let overviewSpy: MockInstance<typeof examEvaluationService.fetchOverview>;
 let retrySpy: MockInstance<typeof examEvaluationService.retryFailed>;
 let rankingsSpy: MockInstance<typeof examEvaluationService.runRankings>;
-let publishSpy: MockInstance<typeof examEvaluationService.publish>;
 let reEvaluateSpy: MockInstance<typeof examEvaluationService.reEvaluate>;
 
 function signIn(permissions: string[] = ['results:read', 'results:publish']) {
@@ -105,7 +104,6 @@ beforeEach(() => {
   overviewSpy = vi.spyOn(examEvaluationService, 'fetchOverview').mockResolvedValue(READY);
   retrySpy = vi.spyOn(examEvaluationService, 'retryFailed').mockResolvedValue();
   rankingsSpy = vi.spyOn(examEvaluationService, 'runRankings').mockResolvedValue();
-  publishSpy = vi.spyOn(examEvaluationService, 'publish').mockResolvedValue();
   reEvaluateSpy = vi.spyOn(examEvaluationService, 'reEvaluate').mockResolvedValue({
     reEvaluationId: 're-1',
     examId: EXAM_ID,
@@ -136,25 +134,24 @@ describe('exam evaluation: status', () => {
     expect(ranking.getByText('Completed')).toBeInTheDocument();
     expect(ranking.getByText('1250')).toBeInTheDocument();
     expect(screen.getByText('Ready to publish')).toBeInTheDocument();
-    expect(button('Publish results')).toBeEnabled();
   });
 
-  it('lists what blocks publication and keeps Publish disabled', async () => {
+  it('lists what blocks publication', async () => {
     overviewSpy.mockResolvedValue(BUSY);
     await open();
     expect(screen.getByText('Not ready to publish')).toBeInTheDocument();
     expect(screen.getByText('35 attempts are still being evaluated')).toBeInTheDocument();
-    expect(button('Publish results')).toBeDisabled();
     expect(
       screen.getByText(/35 attempts are still being evaluated\. This page refreshes/),
     ).toBeInTheDocument();
     expect(screen.getByText(/Rankings have not been calculated yet/)).toBeInTheDocument();
   });
 
-  it('never offers Publish when the response says ready but lists a blocker', async () => {
+  it('is not ready when the response says ready but lists a blocker', async () => {
     overviewSpy.mockResolvedValue({ ...READY, readyToPublish: true, blockers: ['A blocker'] });
     await open();
-    expect(button('Publish results')).toBeDisabled();
+    expect(screen.getByText('Not ready to publish')).toBeInTheDocument();
+    expect(screen.getByText('A blocker')).toBeInTheDocument();
   });
 
   it('warns when workers are behind', async () => {
@@ -266,9 +263,10 @@ describe('exam evaluation: loading and access', () => {
     signIn(['results:read']);
     await open();
     expect(screen.getByText('View only')).toBeInTheDocument();
-    for (const name of ['Publish results', 'Re-evaluate', 'Run ranking', 'Retry failed jobs']) {
+    for (const name of ['Re-evaluate', 'Run ranking', 'Retry failed jobs']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
+    expect(screen.queryByRole('link', { name: 'Review and publish' })).not.toBeInTheDocument();
     expect(screen.getByText('Ready to publish')).toBeInTheDocument();
   });
 });
@@ -301,56 +299,13 @@ describe('exam evaluation: actions', () => {
     expect(button('Retry failed jobs')).toBeDisabled();
   });
 
-  it('publishes only after confirmation, and once', async () => {
-    const user = userEvent.setup();
+  it('sends publication to the result review screens', async () => {
     await open();
-    await user.click(button('Publish results'));
-    const dialog = await screen
-      .findByRole('alertdialog', { name: 'Publish the results?' })
-      .catch(() => screen.findByRole('dialog', { name: 'Publish the results?' }));
-    expect(publishSpy).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole('button', { name: 'Publish results' }));
-    expect(await screen.findByText('The results were published.')).toBeInTheDocument();
-    expect(publishSpy).toHaveBeenCalledTimes(1);
-    expect(publishSpy).toHaveBeenCalledWith(EXAM_ID);
-    await waitFor(() => {
-      expect(overviewSpy.mock.calls.length).toBeGreaterThan(1);
-    });
-  });
-
-  it('publishes nothing when the confirmation is cancelled', async () => {
-    const user = userEvent.setup();
-    await open();
-    await user.click(button('Publish results'));
-    const dialog = await screen
-      .findByRole('alertdialog', { name: 'Publish the results?' })
-      .catch(() => screen.findByRole('dialog', { name: 'Publish the results?' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(publishSpy).not.toHaveBeenCalled();
-  });
-
-  it('explains a refused publication with the blockers and reloads the status', async () => {
-    const user = userEvent.setup();
-    publishSpy.mockRejectedValue(
-      new ApiError('conflict', {
-        status: 409,
-        code: 'RESULTS_NOT_READY',
-        fieldErrors: [{ field: 'blockers', issue: 'Rankings must be recalculated' }],
-      }),
+    expect(screen.getByRole('link', { name: 'Review and publish' })).toHaveAttribute(
+      'href',
+      `/app/admin/exams/${EXAM_ID}/results/review`,
     );
-    await open();
-    await user.click(button('Publish results'));
-    const dialog = await screen
-      .findByRole('alertdialog', { name: 'Publish the results?' })
-      .catch(() => screen.findByRole('dialog', { name: 'Publish the results?' }));
-    await user.click(within(dialog).getByRole('button', { name: 'Publish results' }));
-    expect(await screen.findByText('The results are not ready to publish')).toBeInTheDocument();
-    expect(screen.getByText('Rankings must be recalculated')).toBeInTheDocument();
-    expect(screen.getByText(/Nothing was published/)).toBeInTheDocument();
-    expect(screen.queryByText('The results were published.')).not.toBeInTheDocument();
-    await waitFor(() => {
-      expect(overviewSpy.mock.calls.length).toBeGreaterThan(1);
-    });
+    expect(screen.queryByRole('button', { name: 'Publish results' })).not.toBeInTheDocument();
   });
 });
 

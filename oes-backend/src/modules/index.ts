@@ -69,6 +69,7 @@ import { publicSiteModule } from './public-site/index.js';
 import { questionImportModule } from './question-import/index.js';
 import { queueOperationsModule } from './queue-operations/index.js';
 import { reattemptAdminModule, reattemptStudentModule } from './reattempt/index.js';
+import { resultReviewAttemptsModule, resultReviewModule } from './result-review/index.js';
 import { schoolAdminDashboardModule } from './school-admin-dashboard/index.js';
 import { schoolAdminManagementModule } from './school-admin-management/index.js';
 import { bulkUploadsModule } from './school-bulk-uploads/index.js';
@@ -150,6 +151,8 @@ export const appModules: readonly AppModule[] = [
   examMonitoringModule,
   examMonitoringReviewModule,
   examEvaluationModule,
+  resultReviewModule,
+  resultReviewAttemptsModule,
   levelEligibilityModule,
   improvementPlanModule,
   reattemptAdminModule,
