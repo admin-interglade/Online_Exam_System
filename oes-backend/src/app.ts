@@ -6,6 +6,7 @@ import express, { type Express } from 'express';
 import type { Kysely } from 'kysely';
 import type { Logger } from 'pino';
 
+import type { CacheService } from './common/cache/index.js';
 import { AppError } from './common/errors/app-error.js';
 import { ApiRouter, type RouteRecord } from './common/http/api-router.js';
 import type { PasswordHasher } from './common/security/password.js';
@@ -14,12 +15,16 @@ import type { AppConfig } from './config/index.js';
 import type { FeatureFlagProvider, TenantSettingsProvider } from './config/settings.js';
 import type { Database } from './database/schema.js';
 import type { Integrations } from './integrations/index.js';
+import { correlationMiddleware } from './middleware/correlation.middleware.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
-import { requestContext, requestIdentity } from './middleware/request-context.js';
+import { errorLoggerMiddleware } from './middleware/error-logger.middleware.js';
+import { requestContext } from './middleware/request-context.js';
+import { requestLoggerMiddleware } from './middleware/request-logger.middleware.js';
 import { registerSecurity } from './middleware/security.js';
 import type { Auditor } from './observability/audit/audit-service.js';
 import type { HealthRegistry } from './observability/health.js';
 import type { MetricsRecorder } from './observability/metrics.js';
+import type { QueueRuntime } from './queue/index.js';
 import { registerRoutes } from './routes/index.js';
 import { buildOpenApiDocument, type OpenApiDocument, registerOpenApi } from './routes/openapi.js';
 
@@ -38,6 +43,10 @@ export interface AppDependencies {
   readonly tenantSettings: TenantSettingsProvider;
   readonly metrics: MetricsRecorder;
   readonly health: HealthRegistry;
+  /** Distributed cache (docs/caching.md). Disabled (always a miss) when REDIS_URL is unset. */
+  readonly cache: CacheService;
+  /** Message queue (docs/message-queue.md): broker, publisher and dead letters. */
+  readonly queue: QueueRuntime;
 }
 
 export interface App {
@@ -87,7 +96,9 @@ export function buildApp(deps: AppDependencies): App {
   // false, a hop count, or a list of proxy IPs/CIDRs. Drives `request.ip` and `request.protocol`.
   app.set('trust proxy', config.server.trustProxy);
 
-  app.use(requestIdentity(deps));
+  app.use(correlationMiddleware(deps));
+  app.use(requestLoggerMiddleware());
+  app.use(requestLoggerMiddleware());
   app.use((_request, response, next) => {
     if (!closing) {
       next();
@@ -114,6 +125,7 @@ export function buildApp(deps: AppDependencies): App {
   app.use(api.router);
 
   app.use(notFoundHandler);
+  app.use(errorLoggerMiddleware);
   app.use(errorHandler);
 
   const server = createServer(config, app);

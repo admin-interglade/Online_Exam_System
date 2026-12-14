@@ -82,7 +82,8 @@ describe('health endpoints', () => {
     const response = await app.inject({ method: 'GET', url: '/health/live' });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({ status: 'ok' });
-    expect(response.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(response.headers['x-request-id']).toMatch(/^req_[0-9a-hjkmnp-tv-z]{26}$/);
+    expect(response.headers['x-correlation-id']).toMatch(/^cor_[0-9a-hjkmnp-tv-z]{26}$/);
     expect(response.headers['x-content-type-options']).toBe('nosniff');
     expect(response.headers['content-security-policy']).toContain("default-src 'none'");
     expect(response.headers['cache-control']).toBe('no-store');
@@ -132,7 +133,7 @@ describe('correlation IDs', () => {
       headers: { 'x-request-id': 'bad id <script>; Injected=1' },
     });
     expect(replaced.headers['x-request-id']).not.toContain('Injected');
-    expect(replaced.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(replaced.headers['x-request-id']).toMatch(/^req_[0-9a-hjkmnp-tv-z]{26}$/);
   });
 });
 
@@ -145,7 +146,8 @@ describe('error responses', () => {
       error: {
         code: 'NOT_FOUND',
         message: 'The requested resource was not found.',
-        correlationId: response.headers['x-request-id'],
+        correlationId: response.headers['x-correlation-id'],
+        requestId: response.headers['x-request-id'],
       },
     });
   });
@@ -342,7 +344,7 @@ describe('authentication and authorization guards', () => {
     const response = await app.inject({
       method: 'GET',
       url: '/probe/audit',
-      headers: { 'x-request-id': 'audit-corr-01' },
+      headers: { 'x-correlation-id': 'audit-corr-01' },
     });
     expect(response.json()).toEqual({
       data: { correlationId: 'audit-corr-01', actorId: 'user-1' },
@@ -376,6 +378,8 @@ describe('OpenAPI', () => {
         CAPTCHA_SECRET_KEY: 'test-captcha-secret',
         AUTH_PASSWORD_RESET_URL: 'https://exams.test/reset-password',
         AUTH_INVITATION_URL: 'https://exams.test/accept-invitation',
+        CERTIFICATES_PUBLIC_API_URL: 'https://exams.test/api/v1',
+        CERTIFICATES_VERIFY_URL: 'https://exams.test/verify',
       },
     });
     const response = await app.inject({

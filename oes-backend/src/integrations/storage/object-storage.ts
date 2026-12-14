@@ -17,12 +17,33 @@ export interface StoredObject {
   readonly contentType: string;
 }
 
+/** Optional shape of a signed URL (additive; omitted = the provider's default). */
+export interface SignedUrlOptions {
+  /** `attachment` asks the provider to send `Content-Disposition: attachment`. */
+  readonly disposition?: 'inline' | 'attachment';
+  /** Display file name used in the disposition header. */
+  readonly fileName?: string;
+}
+
+export interface ScanResult {
+  readonly clean: boolean;
+}
+
 export interface ObjectStorageProvider {
   putObject(input: PutObjectInput): Promise<void>;
   getObject(key: string): Promise<StoredObject | null>;
   deleteObject(key: string): Promise<void>;
   /** Short-lived download URL. Keep `expiresInSeconds` small (minutes, not days). */
-  createSignedDownloadUrl(key: string, expiresInSeconds: number): Promise<string>;
+  createSignedDownloadUrl(
+    key: string,
+    expiresInSeconds: number,
+    options?: SignedUrlOptions,
+  ): Promise<string>;
+  /**
+   * Malware scan hook, called before an upload is stored. Port point only: no scanner is wired,
+   * and the mock adapter reports every file clean. Absent = not scanned.
+   */
+  scanUpload?(bytes: Uint8Array): Promise<ScanResult>;
 }
 
 export class InMemoryObjectStorage implements ObjectStorageProvider {
@@ -46,8 +67,19 @@ export class InMemoryObjectStorage implements ObjectStorageProvider {
     return Promise.resolve();
   }
 
-  createSignedDownloadUrl(key: string, expiresInSeconds: number): Promise<string> {
+  createSignedDownloadUrl(
+    key: string,
+    expiresInSeconds: number,
+    options: SignedUrlOptions = {},
+  ): Promise<string> {
     const expires = Math.floor(Date.now() / 1000) + expiresInSeconds;
-    return Promise.resolve(`mock-storage://${encodeURIComponent(key)}?expires=${String(expires)}`);
+    const query = new URLSearchParams({ expires: String(expires) });
+    if (options.disposition) query.set('disposition', options.disposition);
+    if (options.fileName) query.set('fileName', options.fileName);
+    return Promise.resolve(`mock-storage://${encodeURIComponent(key)}?${query.toString()}`);
+  }
+
+  scanUpload(): Promise<ScanResult> {
+    return Promise.resolve({ clean: true });
   }
 }

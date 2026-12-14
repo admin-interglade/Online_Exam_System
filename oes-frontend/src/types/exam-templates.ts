@@ -57,6 +57,182 @@ export interface TemplateSection extends TemplateSectionInput {
   readonly position: number;
 }
 
+/**
+ * What a student may do when an attempt is interrupted (docs/exam-recovery-api.md). Captured per
+ * attempt when it starts. The clock never pauses while a student is offline, so
+ * `timerContinuesWhileOffline` is always true.
+ */
+export interface ResumePolicy {
+  readonly enabled: boolean;
+  readonly maxResumes: number;
+  readonly allowNewTabResume: boolean;
+  readonly allowBrowserRestart: boolean;
+  readonly timerContinuesWhileOffline: true;
+}
+
+export const MAX_RESUMES_LIMIT = 20;
+
+/** The built-in policy, used when a template has none and the organization sets none. */
+export const DEFAULT_RESUME_POLICY: ResumePolicy = {
+  enabled: true,
+  maxResumes: 5,
+  allowNewTabResume: true,
+  allowBrowserRestart: true,
+  timerContinuesWhileOffline: true,
+};
+
+/** What a proctoring violation count leads to (docs/exam-submission-api.md). */
+export type ProctoringAction = 'WARN' | 'FLAG_FOR_REVIEW' | 'FORCE_SUBMIT';
+
+/**
+ * When violations are flagged for review or end the attempt. The server counts the violations
+ * from the events it stored, never from the browser. Captured per attempt when it starts.
+ */
+export interface ProctoringPolicy {
+  readonly enabled: boolean;
+  readonly maxViolations: number;
+  readonly flagAfter: number;
+  readonly action: ProctoringAction;
+}
+
+export const PROCTORING_ACTIONS: readonly ProctoringAction[] = [
+  'WARN',
+  'FLAG_FOR_REVIEW',
+  'FORCE_SUBMIT',
+];
+export const MAX_VIOLATIONS_LIMIT = 50;
+
+/** The built-in policy, used when a template has none and the organization sets none. */
+export const DEFAULT_PROCTORING_POLICY: ProctoringPolicy = {
+  enabled: true,
+  maxViolations: 5,
+  flagAfter: 3,
+  action: 'FLAG_FOR_REVIEW',
+};
+
+/**
+ * Configurable violation rules (docs/proctoring-rules-api.md): a weight per event type taken off
+ * the integrity score (100 at the start), which types count as violations, and thresholds that
+ * act once per attempt. Configured by Portal Admins; they replace the simple policy when set.
+ */
+export type ViolationRuleAction =
+  'WARN' | 'FINAL_WARNING' | 'FLAG_FOR_REVIEW' | 'PAUSE' | 'AUTO_SUBMIT';
+/** From the mildest to the harshest. */
+export const VIOLATION_RULE_ACTIONS: readonly ViolationRuleAction[] = [
+  'WARN',
+  'FINAL_WARNING',
+  'FLAG_FOR_REVIEW',
+  'PAUSE',
+  'AUTO_SUBMIT',
+];
+export type ViolationRuleMetric = 'EVENT_COUNT' | 'VIOLATION_COUNT' | 'SCORE_AT_OR_BELOW';
+export const VIOLATION_RULE_METRICS: readonly ViolationRuleMetric[] = [
+  'EVENT_COUNT',
+  'VIOLATION_COUNT',
+  'SCORE_AT_OR_BELOW',
+];
+/** The event types the runner records (browser events and webcam/audio detections). */
+export const RULE_EVENT_TYPES = [
+  'TAB_SWITCH',
+  'WINDOW_BLUR',
+  'FULLSCREEN_EXIT',
+  'COPY_PASTE',
+  'RIGHT_CLICK',
+  'KEYBOARD_SHORTCUT',
+  'WINDOW_RESIZE',
+  'PAGE_RELOAD',
+  'MULTIPLE_DISPLAYS',
+  'CAMERA_DENIED',
+  'CAMERA_LOST',
+  'NETWORK_LOST',
+  'NETWORK_DISCONNECTED',
+  'NETWORK_RECONNECTED',
+  'AUDIO_ACTIVITY',
+  'NO_FACE',
+  'MULTIPLE_FACES',
+  'FACE_TURNED_AWAY',
+  'FACE_MISMATCH',
+  'OTHER',
+] as const;
+export type RuleEventType = (typeof RULE_EVENT_TYPES)[number];
+export const MAX_RULE_COUNT = 200;
+export const MAX_RULE_THRESHOLDS = 20;
+export const MAX_RULE_MESSAGE = 200;
+
+export interface ViolationRuleEvent {
+  readonly eventType: RuleEventType;
+  /** Points taken off the integrity score per event, 0 to 100 (two decimals). */
+  readonly weight: number;
+  readonly countsAsViolation: boolean;
+}
+
+export interface ViolationThreshold {
+  /** Stable id: each threshold acts at most once per attempt. */
+  readonly id: string;
+  readonly metric: ViolationRuleMetric;
+  /** EVENT_COUNT only. */
+  readonly eventType?: RuleEventType;
+  /** A count (1 to 200) or, for SCORE_AT_OR_BELOW, a score (0 to 99.99). */
+  readonly value: number;
+  readonly action: ViolationRuleAction;
+  /** What the student is told; the default wording for the action when absent. */
+  readonly message?: string;
+}
+
+export interface ViolationRules {
+  readonly enabled: boolean;
+  readonly events: readonly ViolationRuleEvent[];
+  readonly thresholds: readonly ViolationThreshold[];
+}
+
+/** How ties in the ranking are broken (docs/exam-evaluation-api.md); empty = ties share a rank. */
+export type TieBreaker =
+  'MORE_CORRECT' | 'FEWER_INCORRECT' | 'HIGHER_SECTION_SCORE' | 'EARLIER_SUBMISSION';
+
+export const TIE_BREAKERS: readonly TieBreaker[] = [
+  'MORE_CORRECT',
+  'FEWER_INCORRECT',
+  'HIGHER_SECTION_SCORE',
+  'EARLIER_SUBMISSION',
+];
+
+export type MultipleChoiceScoring = 'ALL_OR_NOTHING' | 'PARTIAL_MARKING';
+export const MULTIPLE_CHOICE_SCORING: readonly MultipleChoiceScoring[] = [
+  'ALL_OR_NOTHING',
+  'PARTIAL_MARKING',
+];
+
+/**
+ * How the evaluation workers score the exam (docs/exam-evaluation-api.md). Rounding happens only
+ * when scores and percentages are stored. `sections` (per-section marking overrides) is kept as
+ * the server sent it: this form does not edit it, but saving never drops it.
+ */
+export interface ScoringConfig {
+  readonly scorePrecision: number;
+  readonly percentagePrecision: number;
+  readonly allowNegativeScores: boolean;
+  readonly multipleChoice: MultipleChoiceScoring | null;
+  readonly sectionMinimumPercentage: number | null;
+  readonly tieBreakers: readonly TieBreaker[];
+  readonly qualification: { readonly nextLevel: string | null };
+  readonly sections: readonly Readonly<Record<string, unknown>>[];
+}
+
+export const MAX_PRECISION = 4;
+export const NEXT_LEVEL_MAX_LENGTH = 40;
+
+/** The built-in scoring, used when a template has none. */
+export const DEFAULT_SCORING_CONFIG: ScoringConfig = {
+  scorePrecision: 2,
+  percentagePrecision: 2,
+  allowNegativeScores: false,
+  multipleChoice: null,
+  sectionMinimumPercentage: null,
+  tieBreakers: [],
+  qualification: { nextLevel: null },
+  sections: [],
+};
+
 /** The whole configuration of a draft version (POST and PUT body). */
 export interface TemplateConfiguration {
   readonly name: string;
@@ -71,6 +247,12 @@ export interface TemplateConfiguration {
   };
   readonly passing: { readonly overallPercentage: number | null };
   readonly progression: { readonly type: ProgressionType; readonly value: number | null };
+  readonly resumePolicy: ResumePolicy;
+  /** Null when the template uses violation rules instead. */
+  readonly proctoringPolicy: ProctoringPolicy | null;
+  /** Portal Admins only. Omitted: unchanged; null: none (the simple policy applies). */
+  readonly violationRules?: ViolationRules | null;
+  readonly scoringConfig: ScoringConfig;
   readonly sections: readonly TemplateSectionInput[];
 }
 
@@ -138,6 +320,14 @@ export interface ExamTemplate {
   readonly negativeMarking: TemplateConfiguration['negativeMarking'];
   readonly passing: TemplateConfiguration['passing'];
   readonly progression: TemplateConfiguration['progression'];
+  /** Null: the template sets none, the organization setting or the built-in policy applies. */
+  readonly resumePolicy: ResumePolicy | null;
+  /** Null: the template sets none, the organization setting or the built-in policy applies. */
+  readonly proctoringPolicy: ProctoringPolicy | null;
+  /** Null: no custom rules (the proctoring policy is evaluated). */
+  readonly violationRules: ViolationRules | null;
+  /** Null: the template sets none, the built-in scoring applies. */
+  readonly scoringConfig: ScoringConfig | null;
   readonly sections: readonly TemplateSection[];
   readonly totalQuestions: number;
   readonly totalMarks: number;

@@ -19,7 +19,11 @@ import { RoundsSection } from './sections/RoundsSection';
 import { WelcomeHeader } from './sections/WelcomeHeader';
 import { isEnrolledInExam } from './student-dashboard-model';
 import { STUDENT_DESTINATIONS } from './student-destinations';
+import { ImprovementPlanCard } from './widgets/ImprovementPlanCard';
+import { LevelInvitationCard } from './widgets/LevelInvitationCard';
+import { LevelThreeCard } from './widgets/LevelThreeCard';
 import { NotificationsCard } from './widgets/NotificationsCard';
+import { ReattemptCard } from './widgets/ReattemptCard';
 import { StudyMaterialsCard } from './widgets/StudyMaterialsCard';
 
 import styles from './StudentDashboard.module.css';
@@ -123,6 +127,10 @@ export function StudentDashboardPage() {
         receivedAt={dashboard.dataUpdatedAt}
         onWindowChange={onWindowChange}
       />
+      <LevelInvitationCard />
+      <LevelThreeCard />
+      <ImprovementPlanCard />
+      <ReattemptCard />
       <PracticeSection practice={data.practice} level={data.level} />
       <ChallengeSection />
       {updates}

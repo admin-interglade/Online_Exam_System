@@ -23,6 +23,7 @@ export type PaymentEventSource =
   'STUDENT' | 'GATEWAY' | 'WEBHOOK' | 'ADMIN' | 'SYSTEM' | 'RECONCILIATION';
 
 export type ExamRegistrationStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED';
+export type ExamRegistrationType = 'INITIAL' | 'REATTEMPT';
 
 export interface ExamRegistrationsTable {
   id: Generated<string>;
@@ -46,6 +47,15 @@ export interface ExamRegistrationsTable {
   slot_assigned_at: Generated<Date | null>;
   slot_assigned_by: Generated<string | null>;
   slot_assigned_via: Generated<'ADMIN' | 'SCHOOL' | 'STUDENT' | null>;
+  /**
+   * Re-attempts (migration 202612190001, docs/reattempt-api.md). A database trigger fills the
+   * level and the attempt number when an insert leaves them out (enrolment, level eligibility).
+   */
+  exam_level_id: Generated<string>;
+  attempt_number: Generated<number>;
+  registration_type: Generated<ExamRegistrationType>;
+  reattempt_rule_id: Generated<string | null>;
+  idempotency_key: Generated<string | null>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

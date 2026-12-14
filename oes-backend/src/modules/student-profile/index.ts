@@ -8,3 +8,11 @@ export const studentProfileModule: AppModule = {
   prefix: '/student/profile',
   routes: studentProfileController,
 };
+
+/** Image checks shared with pre-exam identity verification (selfie and ID card evidence). */
+export {
+  inspectPhoto,
+  PHOTO_MIME,
+  PHOTO_PROBLEM_MESSAGES,
+  type PhotoInspection,
+} from './student-profile.rules.js';

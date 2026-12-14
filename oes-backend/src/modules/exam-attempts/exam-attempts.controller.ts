@@ -1,4 +1,5 @@
 import type { AppDependencies } from '../../app.js';
+import { cacheTtlPolicy } from '../../common/cache/index.js';
 import { ROLES } from '../../common/constants/roles.js';
 import type { ApiRouter } from '../../common/http/api-router.js';
 import {
@@ -8,6 +9,7 @@ import {
   standardErrorResponses,
 } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
+import { deviceFingerprintOf } from '../exams/index.js';
 
 import {
   consentBodySchema,
@@ -15,6 +17,7 @@ import {
   eligibilitySchema,
   examParamsSchema,
   instructionsSchema,
+  levelInvitationSchema,
   startBodySchema,
   startResultSchema,
   systemCheckBodySchema,
@@ -22,20 +25,50 @@ import {
 } from './exam-attempts.schemas.js';
 import { ExamAttemptsService } from './exam-attempts.service.js';
 
-/**
- * Exam start eligibility for students: `/api/v1/student/exams` (docs/exam-eligibility-api.md).
- * HTTP only: the signed-in student is always the one acting, and every rule lives in the service.
- */
-export function examAttemptsController(api: ApiRouter, deps: AppDependencies): void {
-  const service = new ExamAttemptsService({
+/** The service of the app (also used by the module registry for the re-attempt exam access). */
+export function examAttemptsService(deps: AppDependencies): ExamAttemptsService {
+  return new ExamAttemptsService({
     db: deps.db,
     audit: deps.audit,
     settings: deps.tenantSettings,
+    timeZone: deps.config.publicSite.timeZone,
+    cache: deps.cache,
+    cacheTtl: cacheTtlPolicy(deps.config),
+    logger: deps.logger.child({ component: 'exam-attempts' }),
   });
+}
+
+/**
+ * Exam start eligibility for students: `/api/v1/student/exams` (docs/exam-eligibility-api.md).
+ * HTTP only: the signed-in student is always the one acting, and every rule lives in the service.
+ * (`GET /level-1/reattempt-eligibility` moved to the re-attempt module, docs/reattempt-api.md.)
+ */
+export function examAttemptsController(api: ApiRouter, deps: AppDependencies): void {
+  const service = examAttemptsService(deps);
   const tags = ['exam-attempts'];
   const security = [{ sessionCookie: [] }];
   const canView = requireAccess({ allPermissions: ['exams:read'], anyRole: [ROLES.STUDENT] });
   const canTake = requireAccess({ allPermissions: ['attempts:take'], anyRole: [ROLES.STUDENT] });
+
+  // Registered before the `/:examId/...` routes (a fixed path never reads as an exam id).
+  api.get(
+    '/level-2',
+    {
+      preHandler: canView,
+      schema: {
+        tags,
+        security,
+        summary: 'The Level 2 invitation: eligibility, the exam and its schedule, or why not',
+        description:
+          'Always 200. Only the signed-in student’s own eligibility is read. Starting still re-checks everything (`POST /:examId/start`).',
+        response: { 200: dataResponseSchema(levelInvitationSchema), ...standardErrorResponses },
+      },
+    },
+    async (request, response) => {
+      response.setHeader('Cache-Control', 'private, no-store');
+      return ok(await service.levelInvitation(await authenticate(request), 2));
+    },
+  );
 
   api.get(
     '/:examId/eligibility',
@@ -168,7 +201,9 @@ export function examAttemptsController(api: ApiRouter, deps: AppDependencies): v
         {
           ip: request.ip ?? null,
           userAgent: request.headers['user-agent'] ?? null,
+          fingerprint: deviceFingerprintOf(request.headers),
         },
+        request.body,
       );
       response.status(created ? 201 : 200);
       return ok(attempt);

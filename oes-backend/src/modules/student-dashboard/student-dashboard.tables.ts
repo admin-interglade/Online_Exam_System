@@ -2,6 +2,8 @@ import type { ColumnType, Generated } from 'kysely';
 
 // Side-effect import: brings the payments module's table declarations into scope.
 import type {} from '../payments/payments.tables.js';
+// `study_materials` is declared by the study-materials module, which owns the table.
+import type {} from '../study-materials/study-materials.tables.js';
 
 /**
  * Kysely types for the tables the dashboard READS. They are declared here, with the module that
@@ -22,21 +24,6 @@ export interface ResultsTable {
   published_at: Date | null;
 }
 
-export interface StudyMaterialsTable {
-  id: Generated<string>;
-  organization_id: string;
-  school_id: string | null;
-  category_id: string | null;
-  exam_level_id: string | null;
-  exam_id: string | null;
-  title: string;
-  description: string | null;
-  material_type: 'PDF' | 'DOCUMENT' | 'VIDEO' | 'IMAGE' | 'LINK';
-  external_url: string | null;
-  is_published: boolean;
-  published_at: Date | null;
-}
-
 /**
  * `practice_attempts` (migrations 202612030004 and 202612070003). One practice-test sitting; it
  * counts toward the daily limit once created. The practice-tests module owns the writes.
@@ -53,6 +40,8 @@ export interface PracticeAttemptsTable {
   visitor_key_hash: string | null;
   exam_level_id: string | null;
   category_id: string | null;
+  /** The improvement plan practice test this attempt belongs to (migration 202612180001). */
+  improvement_test_id: string | null;
   test_type: Generated<string>;
   title: string | null;
   status: Generated<'CREATED' | 'IN_PROGRESS' | 'COMPLETED' | 'EXPIRED' | 'ABANDONED'>;
@@ -97,7 +86,6 @@ export interface AnnouncementsTable {
 declare module '../../database/schema.js' {
   interface Database {
     results: ResultsTable;
-    study_materials: StudyMaterialsTable;
     practice_attempts: PracticeAttemptsTable;
     announcements: AnnouncementsTable;
   }

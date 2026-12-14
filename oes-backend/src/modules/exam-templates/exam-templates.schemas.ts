@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 import { paginationQuerySchema, sortQuerySchema } from '../../common/http/pagination.js';
 import { text } from '../../common/validation/schemas.js';
+import {
+  proctoringPolicySchema,
+  resumePolicySchema,
+  scoringConfigSchema,
+  violationRulesSchema,
+} from '../system-settings/index.js';
 
 import {
   DIFFICULTIES,
@@ -76,13 +82,55 @@ const configurationShape = {
     /** RANK: lowest qualifying rank. PERCENTILE: minimum percentile. NONE: null. */
     value: z.number().positive().max(TEMPLATE_LIMITS.maxRank).multipleOf(0.01).nullable(),
   }),
+  /**
+   * What happens when a student comes back to a running exam (resume limit, new tab, browser
+   * restart). Omitted on create: the organization default applies. Omitted on update: unchanged;
+   * null clears it. Attempts capture the policy when they start.
+   */
+  resumePolicy: resumePolicySchema.nullable().optional(),
+  /**
+   * What the server does with a student's proctoring violations (flag, force a submission).
+   * Omitted on create: the organization default applies. Omitted on update: unchanged; null
+   * clears it. Attempts capture the policy when they start.
+   */
+  proctoringPolicy: proctoringPolicySchema.nullable().optional(),
+  /**
+   * Configurable violation rules (docs/proctoring-rules-api.md): event weights, thresholds and
+   * actions. Portal Admins only. When set they replace the simple `proctoringPolicy` (the two are
+   * never sent together). Omitted on update: unchanged; null clears them.
+   */
+  violationRules: violationRulesSchema.nullable().optional(),
+  /**
+   * How attempts are scored (precision, negative scores, tie-breakers, next level, section
+   * overrides). Omitted on create: defaults. Omitted on update: unchanged; null clears it.
+   */
+  scoringConfig: scoringConfigSchema.nullable().optional(),
   /** In display order: the first section is section 1. */
   sections: z.array(sectionBodySchema).min(1).max(TEMPLATE_LIMITS.maxSections),
 };
 
 /** `strictObject` rejects unknown fields. A new template always starts as a DRAFT version 1. */
+const oneProctoringSource = (
+  body: { proctoringPolicy?: unknown; violationRules?: unknown },
+  context: z.RefinementCtx,
+) => {
+  if (
+    body.proctoringPolicy !== undefined &&
+    body.proctoringPolicy !== null &&
+    body.violationRules !== undefined &&
+    body.violationRules !== null
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['violationRules'],
+      message: 'Use either the simple proctoring policy or violation rules, not both.',
+    });
+  }
+};
+
 export const createTemplateBodySchema = z
   .strictObject(configurationShape)
+  .superRefine(oneProctoringSource)
   .meta({ id: 'CreateExamTemplate' });
 export type TemplateConfigurationBody = z.infer<typeof createTemplateBodySchema>;
 
@@ -91,6 +139,7 @@ const expectedUpdatedAt = z.iso.datetime({ offset: true });
 /** Replaces the whole configuration of the DRAFT version. A stale `expectedUpdatedAt` is a 409. */
 export const updateTemplateBodySchema = z
   .strictObject({ ...configurationShape, expectedUpdatedAt })
+  .superRefine(oneProctoringSource)
   .meta({ id: 'UpdateExamTemplate' });
 export type UpdateTemplateBody = z.infer<typeof updateTemplateBodySchema>;
 
@@ -186,6 +235,14 @@ export const templateSchema = z
     }),
     passing: z.object({ overallPercentage: z.number().nullable() }),
     progression: z.object({ type: z.enum(PROGRESSION_TYPES), value: z.number().nullable() }),
+    /** Null: the organization setting `exams.resume-policy` (or the built-in default) applies. */
+    resumePolicy: resumePolicySchema.nullable(),
+    /** Null: the organization setting `exams.proctoring-policy` (or the built-in default) applies. */
+    proctoringPolicy: proctoringPolicySchema.nullable(),
+    /** Null: no custom rules; the proctoring policy above (or its default) is evaluated. */
+    violationRules: violationRulesSchema.nullable(),
+    /** Null: the default scoring configuration applies. */
+    scoringConfig: scoringConfigSchema.nullable(),
     sections: z.array(
       z.object({
         id: z.uuid(),

@@ -36,6 +36,8 @@ export const LOGIN_MESSAGES = {
   verificationRequired:
     'Your email address and mobile number must be verified before you can sign in.',
   disabled: "This account can't sign in right now. Please contact support.",
+  examActive:
+    'You have an exam in progress on another device. Continue it there. If you cannot, ask your invigilator or support for help.',
   generic: "We couldn't sign you in. Please try again in a moment.",
 } as const;
 
@@ -75,6 +77,7 @@ export type LoginFailure =
   | { kind: 'locked'; message: string }
   | { kind: 'verification'; message: string }
   | { kind: 'disabled'; message: string }
+  | { kind: 'examActive'; message: string }
   | { kind: 'other'; message: string };
 
 /** Our own copy for a failed sign-in, chosen by the backend's error code. */
@@ -93,6 +96,8 @@ export function describeLoginFailure(error: unknown): LoginFailure {
       return { kind: 'verification', message: LOGIN_MESSAGES.verificationRequired };
     case 'ACCOUNT_DISABLED':
       return { kind: 'disabled', message: LOGIN_MESSAGES.disabled };
+    case 'ACTIVE_EXAM_SESSION':
+      return { kind: 'examActive', message: LOGIN_MESSAGES.examActive };
     default:
       break;
   }

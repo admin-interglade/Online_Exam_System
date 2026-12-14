@@ -84,8 +84,15 @@ export const examRegistrationsModule: AppModule = {
 };
 
 export {
+  ExamFeePayments,
+  type ExamFeePaymentsDeps,
+  type ExamFeeRequest,
+  notifyRegistrationConfirmed,
+} from './exam-fee-payments.js';
+export {
   PaymentLifecycle,
   type PaymentLifecycleDeps,
   type TransitionResult,
 } from './payment-lifecycle.js';
+export { type PaymentOrderDto } from './student-payments.schemas.js';
 export { type ResolvedFee, resolveRegistrationFee } from './student-payments.service.js';

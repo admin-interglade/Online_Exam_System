@@ -6,6 +6,7 @@ import { Alert } from '@/components/alerts/Alert';
 import { Button } from '@/components/buttons/Button';
 import { PageHeader } from '@/components/common/PageHeader';
 import { UnsavedChangesDialog } from '@/components/forms/UnsavedChangesDialog';
+import { useAccess } from '@/hooks/use-access';
 import {
   useCreateExamTemplate,
   useCreateExamTemplateVersion,
@@ -38,12 +39,16 @@ import {
   DurationNavigationCard,
   MarkingCard,
   PassingCard,
+  ProctoringPolicyCard,
+  ResumePolicyCard,
+  ScoringConfigCard,
 } from './ConfigurationCards';
 import { ErrorSummary } from './ErrorSummary';
 import { PublicationCard } from './PublicationCard';
 import { PublishDialog } from './PublishDialog';
 import { SectionsEditor } from './SectionsEditor';
 import { TemplateNotices } from './TemplateNotices';
+import { ViolationRulesCard } from './ViolationRulesCard';
 
 import styles from '../ExamTemplates.module.css';
 
@@ -63,6 +68,9 @@ export function TemplateEditor({ template, options }: TemplateEditorProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const notify = useNotify();
+  const can = useAccess();
+  // The backend refuses anyone else's changes to the rules (docs/proctoring-rules-api.md).
+  const rulesEditable = can({ anyRole: ['PORTAL_ADMIN'] });
   const limits = { ...FALLBACK_LIMITS, ...options.limits };
   const create = useCreateExamTemplate();
   const update = useUpdateExamTemplate(template?.id ?? '');
@@ -156,7 +164,7 @@ export function TemplateEditor({ template, options }: TemplateEditorProps) {
       await work();
     } catch (error: unknown) {
       const described = describeFailure(error, kind);
-      const mapped = serverErrors(error, values.sections.length);
+      const mapped = serverErrors(error, values.sections.length, values);
       setFromServer(mapped.fields);
       setFailure({ ...described, details: mapped.general });
       if (kind === 'publish') setPublishFailure(described.message);
@@ -184,7 +192,7 @@ export function TemplateEditor({ template, options }: TemplateEditorProps) {
       return;
     }
     void run('save', async () => {
-      const input = toConfiguration(values);
+      const input = toConfiguration(values, { rules: rulesEditable });
       if (template === null) {
         const created = await create.mutateAsync(input);
         setLeft(true);
@@ -337,7 +345,24 @@ export function TemplateEditor({ template, options }: TemplateEditorProps) {
           onChange={change}
           options={options}
         />
+        <ResumePolicyCard values={values} errors={errors} readOnly={readOnly} onChange={change} />
+        <ViolationRulesCard
+          values={values}
+          errors={errors}
+          readOnly={readOnly}
+          onChange={change}
+          rulesEditable={rulesEditable}
+        />
+        {values.proctorMode === 'SIMPLE' && (
+          <ProctoringPolicyCard
+            values={values}
+            errors={errors}
+            readOnly={readOnly}
+            onChange={change}
+          />
+        )}
         <MarkingCard values={values} errors={errors} readOnly={readOnly} onChange={change} />
+        <ScoringConfigCard values={values} errors={errors} readOnly={readOnly} onChange={change} />
         <PassingCard
           values={values}
           errors={errors}

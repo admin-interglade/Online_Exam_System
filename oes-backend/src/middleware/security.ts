@@ -37,6 +37,11 @@ export interface RateLimitOptions {
   readonly windowMs: number;
   /** Requests for which this limiter does not count. */
   readonly skip?: (request: Request) => boolean;
+  /**
+   * Counts per this key instead of per client IP. Use it after an authentication preHandler to
+   * limit per account, so students behind one school network address do not share a limit.
+   */
+  readonly key?: (request: Request) => string | undefined;
 }
 
 /**
@@ -55,6 +60,12 @@ export function createRateLimiter(options: RateLimitOptions): RequestHandler {
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     ...(options.skip ? { skip: options.skip } : {}),
+    ...(options.key
+      ? {
+          keyGenerator: (request: Request) => options.key?.(request) ?? 'anonymous',
+          validate: { keyGeneratorIpFallback: false },
+        }
+      : {}),
     handler: (request, _response, next) => {
       const resetTime = (request as AugmentedRequest).rateLimit?.resetTime;
       const seconds = resetTime
@@ -121,11 +132,17 @@ export function registerSecurity(app: Express, config: AppConfig): void {
         'Content-Type',
         'Accept',
         'X-Request-Id',
+        // The business operation's id, kept by the browser across related calls (structured logging).
+        'X-Correlation-ID',
         'Idempotency-Key',
         // A visitor's practice attempt secret (practice-tests module).
         'X-Practice-Token',
+        // The exam session of a running attempt (exam-runner module).
+        'X-Exam-Session-Id',
+        // Non-reversible device hash for the single-exam-session policy (exam-single-session-api.md).
+        'X-Device-Fingerprint',
       ],
-      exposedHeaders: ['X-Request-Id', 'Retry-After'],
+      exposedHeaders: ['X-Request-Id', 'X-Correlation-ID', 'Retry-After', 'Idempotent-Replay'],
       maxAge: 600,
     }),
   );

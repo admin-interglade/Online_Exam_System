@@ -7,6 +7,7 @@ import {
   type StartedAttempt,
   type TechnicalRequirements,
 } from '@/types/exam-eligibility';
+import { type IdentityVerification } from '@/types/exam-identity';
 
 import { type CheckEnvironment } from './system-check/environment';
 
@@ -112,7 +113,13 @@ export function instructions(overrides: Partial<ExamInstructions> = {}): ExamIns
     submissionRules: ['The exam is submitted automatically when the time ends.'],
     instructions: ['Read each question carefully.', 'Do not refresh the browser.'],
     technicalRequirements: REQUIREMENTS,
-    proctoring: { enabled: true, summary: 'Your webcam and microphone must stay on.' },
+    proctoring: {
+      enabled: true,
+      summary: 'Your webcam and microphone must stay on.',
+      maxViolations: null,
+    },
+    fullscreenRequired: false,
+    resumePolicy: null,
     declaration: { version: '1.0', text: 'I have read and understood the exam instructions.' },
     eligibility: eligibility(),
     ...overrides,
@@ -134,7 +141,7 @@ export function minimalInstructions(overrides: Partial<ExamInstructions> = {}): 
     passingPercentage: null,
     submissionRules: [],
     instructions: [],
-    proctoring: { enabled: false, summary: '' },
+    proctoring: { enabled: false, summary: '', maxViolations: null },
     ...overrides,
   });
 }
@@ -249,4 +256,60 @@ export function fakeEnvironment(options: FakeOptions = {}): FakeEnvironment {
     },
   };
   return environment;
+}
+
+/** The server's identity verification: by default required and verified (start allowed). */
+export function identityVerification(
+  overrides: Partial<IdentityVerification> = {},
+): IdentityVerification {
+  return {
+    examId: EXAM_ID,
+    required: true,
+    policy: {
+      idCard: 'NOT_REQUIRED',
+      onMismatch: 'ALLOW_WITH_REVIEW',
+      onMissingProfilePhoto: 'ALLOW_WITH_REVIEW',
+      onServiceUnavailable: 'ALLOW_WITH_REVIEW',
+      maxSubmissions: 5,
+    },
+    profilePhotoAvailable: true,
+    status: 'VERIFIED',
+    reason: null,
+    message: 'Your identity is verified.',
+    faceMatchScore: 0.92,
+    reviewStatus: 'NOT_REQUIRED',
+    completedAt: SERVER_TIME,
+    selfie: { submissions: 1, maxSubmissions: 5, canSubmit: false, lastSubmittedAt: SERVER_TIME },
+    idCard: {
+      requirement: 'NOT_REQUIRED',
+      submitted: false,
+      submittedAt: null,
+      documentStatus: 'NOT_SUBMITTED',
+      canSubmit: false,
+    },
+    gate: { canStart: true, blockers: [] },
+    serverTime: SERVER_TIME,
+    ...overrides,
+  };
+}
+
+/** Before any selfie: the start is blocked by the server's gate. */
+export function pendingIdentity(overrides: Partial<IdentityVerification> = {}) {
+  return identityVerification({
+    status: 'PENDING',
+    message: 'Take a selfie so we can confirm you are the registered student.',
+    faceMatchScore: null,
+    completedAt: null,
+    selfie: { submissions: 0, maxSubmissions: 5, canSubmit: true, lastSubmittedAt: null },
+    gate: {
+      canStart: false,
+      blockers: [
+        {
+          code: 'IDENTITY_NOT_VERIFIED',
+          message: 'Take a selfie to verify your identity before you start.',
+        },
+      ],
+    },
+    ...overrides,
+  });
 }

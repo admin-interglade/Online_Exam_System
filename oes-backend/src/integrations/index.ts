@@ -5,6 +5,11 @@ import type { AppConfig } from '../config/index.js';
 import { type CaptchaVerifier, createCaptchaVerifier } from './captcha/captcha-verifier.js';
 import { type EmailProvider, MockEmailProvider } from './email/email-provider.js';
 import { ProviderError } from './errors.js';
+import {
+  type FaceAnalysisProvider,
+  MockFaceAnalysisProvider,
+} from './face-match/face-analysis-provider.js';
+import { type FaceMatchProvider, MockFaceMatchProvider } from './face-match/face-match-provider.js';
 import { type IdentityProvider, MockIdentityProvider } from './identity/identity-provider.js';
 import { MockPaymentGateway, type PaymentGateway } from './payments/payment-gateway.js';
 import { RazorpayPaymentGateway } from './payments/razorpay-gateway.js';
@@ -29,6 +34,10 @@ export interface Integrations {
   readonly identity: IdentityProvider;
   readonly idempotency: IdempotencyStore;
   readonly captcha: CaptchaVerifier;
+  /** Pre-exam identity verification: selfie vs registered profile photo. */
+  readonly faceMatch: FaceMatchProvider;
+  /** Webcam monitoring: faces in an exam snapshot (count, turned away). */
+  readonly faceAnalysis: FaceAnalysisProvider;
 }
 
 export function createIntegrations(config: AppConfig, logger: Logger): Integrations {
@@ -54,6 +63,9 @@ export function createIntegrations(config: AppConfig, logger: Logger): Integrati
       timeoutMs: config.integrations.http.timeoutMs,
       logger: log,
     }),
+    // No face-matching vendor is approved yet: the mock does not inspect images.
+    faceMatch: new MockFaceMatchProvider(),
+    faceAnalysis: new MockFaceAnalysisProvider(),
   };
 }
 
@@ -80,4 +92,16 @@ export {
   MockCaptchaVerifier,
 } from './captcha/captcha-verifier.js';
 export { isProviderError, ProviderError } from './errors.js';
+export {
+  type DetectedFace,
+  type FaceAnalysisProvider,
+  type FaceAnalysisResult,
+  MockFaceAnalysisProvider,
+} from './face-match/face-analysis-provider.js';
+export {
+  type FaceImage,
+  type FaceMatchProvider,
+  type FaceMatchResult,
+  MockFaceMatchProvider,
+} from './face-match/face-match-provider.js';
 export { createHttpClient, type HttpClient } from './http/http-client.js';

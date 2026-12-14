@@ -9,6 +9,7 @@ interface ImportMetaEnv {
   readonly VITE_CAPTCHA_PROVIDER?: string;
   readonly VITE_CAPTCHA_SITE_KEY?: string;
   readonly VITE_PASSWORD_RECOVERY_METHODS?: string;
+  readonly VITE_CLIENT_LOG_LEVEL?: string;
 }
 
 interface ImportMeta {

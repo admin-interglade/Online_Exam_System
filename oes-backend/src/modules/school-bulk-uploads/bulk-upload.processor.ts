@@ -48,6 +48,7 @@ const PROCESSING_ERROR: RowIssue = {
  */
 export class BulkUploadProcessor implements BackgroundJob {
   readonly name = 'bulk-student-uploads';
+  readonly queue = { name: 'bulk.uploads', source: 'bulk_student_uploads' } as const;
   private readonly registrar: SchoolStudentRegistrar;
   private readonly options: ProcessorOptions;
   private lastHousekeeping = 0;

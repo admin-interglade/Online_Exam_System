@@ -181,7 +181,11 @@ export class SchoolReportExportsService {
 
   /** The background job: builds one export, or deletes expired files when the queue is empty. */
   job(): BackgroundJob {
-    return { name: 'school-report-exports', runOnce: () => this.runOnce() };
+    return {
+      name: 'school-report-exports',
+      runOnce: () => this.runOnce(),
+      queue: { name: 'reports', source: 'school_report_exports' },
+    };
   }
 
   async runOnce(): Promise<boolean> {

@@ -8,6 +8,7 @@ import { delay } from '../common/utils/async.js';
 import type { AppConfig } from '../config/index.js';
 
 import type { Database } from './schema.js';
+import { installTransactionCorrelation } from './transaction-correlation.js';
 
 export interface DatabaseHandle {
   readonly db: Kysely<Database>;
@@ -35,6 +36,7 @@ function buildSslOptions(config: AppConfig['database']['ssl']): pg.PoolConfig['s
 }
 
 export function createDatabase(config: AppConfig, logger: Logger): DatabaseHandle {
+  installTransactionCorrelation();
   const log = logger.child({ component: 'database' });
   const { database } = config;
 
@@ -82,7 +84,8 @@ export function createDatabase(config: AppConfig, logger: Logger): DatabaseHandl
       for (let attempt = 0; ; attempt++) {
         try {
           await ping();
-          log.info('database connection established');
+          // Pinned to info so it prints even when LOG_LEVEL hides other info logs.
+          log.child({}, { level: 'info' }).info('database connected');
           return;
         } catch (error: unknown) {
           if (attempt >= retries) {

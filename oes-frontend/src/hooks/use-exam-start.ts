@@ -2,10 +2,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { type ApiError } from '@/services/api/api-error';
 import {
+  examIdentityService,
+  identityVerificationQueryKey,
+} from '@/services/student-exam-start/exam-identity-service';
+import {
   examInstructionsQueryKey,
   studentExamStartService,
 } from '@/services/student-exam-start/student-exam-start-service';
 import { type SystemCheckLog } from '@/types/exam-eligibility';
+import { type EvidenceSubmission, type IdentityVerification } from '@/types/exam-identity';
 
 const OWN_ERROR_UI = { suppressErrorNotification: true } as const;
 const retryServerErrors = (failureCount: number, error: ApiError) =>
@@ -51,7 +56,12 @@ export function useStartExam(examId: string) {
     mutationFn: () => studentExamStartService.startExam(examId),
     retry: false,
     meta: OWN_ERROR_UI,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: examInstructionsQueryKey(examId) }),
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: examInstructionsQueryKey(examId) }),
+        queryClient.invalidateQueries({ queryKey: identityVerificationQueryKey(examId) }),
+      ]);
+    },
   });
 }
 
@@ -62,4 +72,56 @@ export function useLogSystemCheck(examId: string) {
     retry: false,
     meta: OWN_ERROR_UI,
   });
+}
+
+/**
+ * The exam's identity verification: the requirements, the server's outcome and the start gate.
+ * Never served from a cache (a reviewer's decision or an outcome can change it), and re-read
+ * while a selfie is being checked so the page follows the server's state.
+ */
+export function useIdentityVerification(examId: string, enabled = true) {
+  return useQuery({
+    queryKey: identityVerificationQueryKey(examId),
+    queryFn: ({ signal }) => examIdentityService.fetchIdentityVerification(examId, signal),
+    enabled: enabled && examId !== '',
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) => (query.state.data?.status === 'IN_PROGRESS' ? 3000 : false),
+    retry: retryServerErrors,
+    meta: OWN_ERROR_UI,
+  });
+}
+
+/**
+ * Submits a selfie or an ID card image. Never retried; the server's answer replaces the cached
+ * state, and the instructions are re-read whatever happened.
+ */
+function useEvidenceMutation(
+  examId: string,
+  send: (examId: string, submission: EvidenceSubmission) => Promise<IdentityVerification>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (submission: EvidenceSubmission) => send(examId, submission),
+    retry: false,
+    meta: OWN_ERROR_UI,
+    onSuccess: (verification) => {
+      queryClient.setQueryData(identityVerificationQueryKey(examId), verification);
+    },
+    onError: () =>
+      queryClient.invalidateQueries({ queryKey: identityVerificationQueryKey(examId) }),
+  });
+}
+
+export function useSubmitSelfie(examId: string) {
+  return useEvidenceMutation(examId, (id, submission) =>
+    examIdentityService.submitSelfie(id, submission),
+  );
+}
+
+export function useSubmitIdCard(examId: string) {
+  return useEvidenceMutation(examId, (id, submission) =>
+    examIdentityService.submitIdCard(id, submission),
+  );
 }

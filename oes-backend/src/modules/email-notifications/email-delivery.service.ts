@@ -59,7 +59,11 @@ export class EmailDeliveryService {
   }
 
   job(): BackgroundJob {
-    return { name: 'email-notification-delivery', runOnce: () => this.runOnce() };
+    return {
+      name: 'email-notification-delivery',
+      runOnce: () => this.runOnce(),
+      queue: { name: 'notifications', source: 'email_notifications' },
+    };
   }
 
   /** Sends at most one email. True when one was claimed. */
@@ -163,14 +167,32 @@ export class EmailDeliveryService {
     // Anything that is not a known provider failure may be temporary too.
     const retryable = provider ? provider.retryable : true;
     if (!retryable || row.attempts >= this.deps.maxAttempts) {
-      this.deps.logger.error({ err: error, notificationId: row.id }, 'email delivery failed');
+      this.deps.logger.error(
+        {
+          err: error,
+          notificationId: row.id,
+          operation: 'notification.email.delivery',
+          errorCode: failure.code,
+          retryCount: row.attempts,
+        },
+        'email delivery failed',
+      );
       await this.fail(row, failure, startedAt, true);
       return;
     }
     const at = this.now();
     const delay = retryDelaySeconds(row.attempts, this.deps.retryBaseSeconds);
     const nextAttemptAt = new Date(at.getTime() + delay * 1000);
-    this.deps.logger.warn({ err: error, notificationId: row.id }, 'email delivery will retry');
+    this.deps.logger.warn(
+      {
+        err: error,
+        notificationId: row.id,
+        operation: 'notification.email.delivery',
+        errorCode: failure.code,
+        retryCount: row.attempts,
+      },
+      'email delivery will retry',
+    );
     await withTransaction(this.deps.db, async (trx) => {
       const repository = new EmailNotificationsRepository(trx);
       const updated = await repository.requeue(row.id, {

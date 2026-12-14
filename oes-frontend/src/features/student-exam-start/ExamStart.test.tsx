@@ -7,12 +7,15 @@ import { queryClient } from '@/app/providers/app-services';
 import { AppProviders } from '@/app/providers/AppProviders';
 import { router } from '@/app/routes/router';
 import { ApiError } from '@/services/api/api-error';
+import { examIdentityService } from '@/services/student-exam-start/exam-identity-service';
 import { studentExamStartService } from '@/services/student-exam-start/student-exam-start-service';
 import { store } from '@/store';
 import { sessionCleared, sessionEstablished } from '@/store/slices/auth-slice';
 import { notificationDismissed, notificationsSlice } from '@/store/slices/notifications-slice';
 import { type SessionUser } from '@/types/auth';
 
+import type * as cameraModule from './identity/camera';
+import { CameraError, captureFrame, openCamera } from './identity/camera';
 import { STUDENT_EXAM_START_PATHS } from './paths';
 import { systemCheckEnvironment } from './system-check/environment';
 import {
@@ -20,13 +23,22 @@ import {
   EXAM_ID,
   type FakeEnvironment,
   fakeEnvironment,
+  identityVerification,
   instructions,
   minimalInstructions,
+  pendingIdentity,
   REQUIREMENTS,
   STARTED,
 } from './test-support';
 
 vi.setConfig({ testTimeout: 30_000 });
+
+// The camera is the browser's: the identity tests supply a stream and a captured picture.
+vi.mock('./identity/camera', async (original) => ({
+  ...(await original<typeof cameraModule>()),
+  openCamera: vi.fn(),
+  captureFrame: vi.fn(),
+}));
 
 const EXAM_URL = STUDENT_EXAM_START_PATHS.detail(EXAM_ID);
 const ATTEMPT_URL = STUDENT_EXAM_START_PATHS.attempt(EXAM_ID, STARTED.attemptId);
@@ -61,6 +73,7 @@ let instructionsSpy: MockInstance;
 let consentSpy: MockInstance;
 let startSpy: MockInstance;
 let logSpy: MockInstance;
+let identitySpy: MockInstance;
 
 const startButton = () => screen.getByRole('button', { name: /^(Start Exam|Resume exam)$/ });
 const checksTable = () => screen.findByRole('table', { name: 'System checks and their results' });
@@ -86,6 +99,9 @@ beforeEach(() => {
     recordedAt: '2026-12-10T09:00:00.000Z',
   });
   startSpy = vi.spyOn(studentExamStartService, 'startExam').mockResolvedValue(STARTED);
+  identitySpy = vi
+    .spyOn(examIdentityService, 'fetchIdentityVerification')
+    .mockResolvedValue(identityVerification());
   logSpy = vi.spyOn(studentExamStartService, 'logSystemCheck').mockResolvedValue({
     recorded: true,
     checkSessionId: 'CHECK-X',
@@ -589,12 +605,9 @@ describe('starting the exam', () => {
       finish(STARTED);
       await Promise.resolve();
     });
-    expect(
-      await screen.findByText('The exam screen is not available in this version yet.'),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(ATTEMPT_URL);
-    expect(screen.getByText('Attempt started')).toBeInTheDocument();
-    expect(screen.getByRole('timer')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(ATTEMPT_URL);
+    });
   });
 
   it('stays on the page, shows every returned reason and re-reads the eligibility when refused', async () => {
@@ -677,61 +690,139 @@ describe('loading and errors', () => {
   });
 });
 
-describe('exam started page', () => {
-  it('confirms the attempt with the server times and counts down from the server clock', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-10T09:10:00.000Z'));
-    await renderAt(ATTEMPT_URL, { attempt: STARTED, offsetMs: 0 });
+describe('identity verification', () => {
+  // The loaded panel (its status row), not the loading placeholder with the same title.
+  const panel = async () => (await screen.findByText('Status:')).closest('section') as HTMLElement;
+
+  it('keeps Start disabled while the server’s gate blocks, and says why', async () => {
+    identitySpy.mockResolvedValue(pendingIdentity());
+    await renderAt(EXAM_URL);
+    await systemReady();
+    const card = await panel();
+    expect(within(card).getByText('Pending')).toBeInTheDocument();
     expect(
-      await screen.findByText('The exam screen is not available in this version yet.'),
+      within(card).getByText('Take a selfie so we can confirm you are the registered student.'),
     ).toBeInTheDocument();
-    expect(screen.getByText('Attempt started')).toBeInTheDocument();
-    expect(screen.getByText('Started (server time)')).toBeInTheDocument();
-    expect(screen.getByText('Ends (server time)')).toBeInTheDocument();
-    expect(screen.getByRole('timer')).toHaveTextContent('35 min 00 sec');
-    const backLinks = screen.getAllByRole('link', { name: 'Back to the exam page' });
-    expect(backLinks.length).toBeGreaterThan(0);
-    for (const link of backLinks) expect(link).toHaveAttribute('href', EXAM_URL);
-    expect(screen.getByRole('link', { name: 'Go to the exam schedule' })).toBeInTheDocument();
-    // It never shows questions or answers.
-    expect(screen.queryByRole('radio')).toBeNull();
-    expect(instructionsSpy).not.toHaveBeenCalled();
+    expect(startButton()).toBeDisabled();
+    expect(
+      screen.getByText('Take a selfie to verify your identity before you start.'),
+    ).toBeInTheDocument();
   });
 
-  it('shows when the time is up', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-10T10:00:00.000Z'));
-    await renderAt(ATTEMPT_URL, { attempt: STARTED, offsetMs: 0 });
-    expect(await screen.findByRole('timer')).toHaveTextContent('Time is up');
-  });
-
-  it('finds the running attempt again after a reload, from the server', async () => {
-    instructionsSpy.mockResolvedValue(
-      instructions({
-        eligibility: eligibility({
-          attempt: {
-            number: 1,
-            used: 0,
-            max: 1,
-            existing: {
-              attemptId: STARTED.attemptId,
-              status: 'IN_PROGRESS',
-              startedAt: STARTED.startedAt,
-              expiresAt: STARTED.expiresAt,
-            },
-          },
-        }),
+  it('shows a mismatch as review required without blocking when the policy allows it', async () => {
+    identitySpy.mockResolvedValue(
+      identityVerification({
+        status: 'MISMATCH',
+        reason: 'BELOW_THRESHOLD',
+        reviewStatus: 'PENDING',
+        faceMatchScore: 0.41,
+        message:
+          'Your selfie did not clearly match your registered photo and has been sent for review. You can still start the exam.',
       }),
     );
-    await renderAt(ATTEMPT_URL);
-    expect(await screen.findByText('Attempt in progress')).toBeInTheDocument();
-    expect(screen.getByRole('timer')).toBeInTheDocument();
-    expect(instructionsSpy).toHaveBeenCalledTimes(1);
+    await renderAt(EXAM_URL);
+    await systemReady();
+    const card = await panel();
+    expect(within(card).getByText('Mismatch — review required')).toBeInTheDocument();
+    expect(within(card).getByText(/41%/)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(startButton()).toBeEnabled();
+    });
   });
 
-  it('says so when no running attempt has this reference', async () => {
-    await renderAt(ATTEMPT_URL);
-    expect(await screen.findByText('No running attempt found')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to the exam schedule' })).toBeInTheDocument();
+  it('never enables Start when the status cannot be loaded', async () => {
+    identitySpy.mockRejectedValue(new ApiError('notFound', { status: 404 }));
+    await renderAt(EXAM_URL);
+    await systemReady();
+    expect(
+      await screen.findByText('We could not load your identity verification'),
+    ).toBeInTheDocument();
+    expect(startButton()).toBeDisabled();
+  });
+
+  it('captures, reviews and sends one selfie, then shows the server’s outcome', async () => {
+    identitySpy.mockResolvedValue(pendingIdentity());
+    vi.mocked(openCamera).mockResolvedValue({ getTracks: () => [] } as unknown as MediaStream);
+    vi.mocked(captureFrame).mockResolvedValue({
+      contentType: 'image/jpeg',
+      data: 'AAAA',
+      previewUrl: 'blob:selfie',
+      sizeBytes: 3,
+    });
+    const verified = identityVerification();
+    let finish: (value: typeof verified) => void = () => undefined;
+    const submitSpy = vi.spyOn(examIdentityService, 'submitSelfie').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await renderAt(EXAM_URL);
+    await systemReady();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Turn on camera' }));
+    await user.click(await screen.findByRole('button', { name: 'Take selfie' }));
+    expect(screen.getByRole('img', { name: 'Your selfie, ready to send' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Use this selfie' }));
+    await user.click(screen.getByRole('button', { name: 'Use this selfie' }));
+    expect(submitSpy).toHaveBeenCalledTimes(1);
+    const [examId, submission] = submitSpy.mock.calls[0] ?? [];
+    expect(examId).toBe(EXAM_ID);
+    expect(submission).toMatchObject({
+      submissionId: expect.stringMatching(/^SELFIE-[A-Za-z0-9_-]+$/) as unknown,
+      image: { contentType: 'image/jpeg', data: 'AAAA' },
+    });
+    // Nothing says "verified" until the server does.
+    expect(screen.queryByText('Verified')).not.toBeInTheDocument();
+    await act(async () => {
+      finish(verified);
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('Verified')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(startButton()).toBeEnabled();
+    });
+  });
+
+  it('explains a blocked camera and offers to try again', async () => {
+    identitySpy.mockResolvedValue(pendingIdentity());
+    vi.mocked(openCamera).mockRejectedValue(new CameraError('DENIED'));
+    await renderAt(EXAM_URL);
+    await systemReady();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Turn on camera' }));
+    expect(await screen.findByText('Camera access was blocked.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try the camera again' })).toBeInTheDocument();
+  });
+
+  it('shows a received ID card as evidence, not as a checked document', async () => {
+    identitySpy.mockResolvedValue(
+      identityVerification({
+        policy: { ...identityVerification().policy, idCard: 'REQUIRED' },
+        idCard: {
+          requirement: 'REQUIRED',
+          submitted: true,
+          submittedAt: '2026-12-10T09:00:00.000Z',
+          documentStatus: 'NOT_VERIFIED',
+          canSubmit: true,
+        },
+      }),
+    );
+    await renderAt(EXAM_URL);
+    const heading = await screen.findByRole('heading', { name: 'ID card (required)' });
+    const card = heading.closest('section') as HTMLElement;
+    expect(within(card).getByText('Received — not yet checked')).toBeInTheDocument();
+    expect(
+      within(card).getByText(/Receiving it does not mean your document has been checked/),
+    ).toBeInTheDocument();
+  });
+
+  it('hides the panel when the exam asks for nothing', async () => {
+    identitySpy.mockResolvedValue(
+      identityVerification({ required: false, status: 'PENDING', faceMatchScore: null }),
+    );
+    await renderAt(EXAM_URL);
+    await systemReady();
+    expect(screen.queryByRole('heading', { name: 'Identity verification' })).toBeNull();
   });
 });

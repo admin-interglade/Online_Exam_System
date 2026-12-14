@@ -8,6 +8,7 @@ import type { Auditor } from '../../observability/audit/audit-service.js';
 import { activateStudentAfterFeePayment, todayInTimeZone } from '../auth/index.js';
 import { EmailNotificationQueue } from '../email-notifications/index.js';
 
+import { notifyRegistrationConfirmed } from './exam-fee-payments.js';
 import { toMinor } from './money.js';
 import type { PaymentEventSource, PaymentRowStatus } from './payments.tables.js';
 import { formatReceiptNumber, isPaid, OPEN_STATUSES } from './pricing.js';
@@ -59,7 +60,9 @@ export class PaymentLifecycle {
    * SUCCESS: the gateway captured `charge` for the payment. Sets SUCCEEDED, paid_at, the gateway
    * payment id and a receipt number; records the CHARGE transaction, the event, the coupon
    * redemption; activates a PENDING_PAYMENT account and confirms registrations waiting for the
-   * fee. After commit: audit and the receipt email (best effort).
+   * fee. An exam fee (a re-attempt registration, docs/reattempt-api.md decision 7) confirms its
+   * own registration in the same transaction, once. After commit: audit and the receipt email
+   * (best effort).
    *
    * Accepted from any unpaid state (a FAILED or CANCELLED attempt can still be captured: money
    * was taken). A capture whose amount or currency differs is not applied. A second capture when
@@ -157,6 +160,25 @@ export class PaymentLifecycle {
       }
       let accountStatus: string | null = null;
       let confirmedRegistrations = 0;
+      let confirmedExamRegistration:
+        NonNullable<Awaited<ReturnType<typeof repository.confirmExamFeeRegistration>>> | undefined;
+      if (payment.purpose === 'EXAM_FEE' && payment.exam_registration_id) {
+        confirmedExamRegistration = await repository.confirmExamFeeRegistration(
+          payment.exam_registration_id,
+          now,
+        );
+        if (confirmedExamRegistration?.registration_type === 'REATTEMPT') {
+          const registration = await repository.findExamRegistration(confirmedExamRegistration.id);
+          if (registration) {
+            await notifyRegistrationConfirmed(trx, {
+              organizationId: registration.organization_id,
+              studentId: registration.student_id,
+              examId: registration.exam_id,
+              examTitle: registration.exam_title,
+            });
+          }
+        }
+      }
       if (payment.purpose === 'REGISTRATION_FEE') {
         accountStatus = await activateStudentAfterFeePayment(trx, payment.student_id);
         confirmedRegistrations = await repository.confirmPendingRegistrations(
@@ -173,6 +195,7 @@ export class PaymentLifecycle {
         payment,
         receiptNumber,
         confirmedRegistrations,
+        confirmedExamRegistration,
       };
     });
 
@@ -197,10 +220,33 @@ export class PaymentLifecycle {
             'confirmedRegistrations' in outcome ? outcome.confirmedRegistrations : 0,
         },
       });
+      const examRegistration =
+        'confirmedExamRegistration' in outcome ? outcome.confirmedExamRegistration : undefined;
+      if (examRegistration?.registration_type === 'REATTEMPT') {
+        await this.deps.audit.record({
+          action: 'reattempt.registration.confirmed',
+          outcome: 'success',
+          resource: { type: 'exam-registration', id: examRegistration.id },
+          actor,
+          tenant,
+          metadata: {
+            examId: examRegistration.exam_id,
+            attemptNumber: examRegistration.attempt_number,
+            paymentId: payment.id,
+            source: options.source,
+          },
+        });
+      }
       await this.sendReceiptEmail(payment.student_id, payment.id);
     } else if (result.kind === 'amount_mismatch' || result.kind === 'duplicate_capture') {
       this.deps.logger.error(
-        { paymentId: payment.id, gatewayPaymentId: charge.paymentId, kind: result.kind },
+        {
+          paymentId: payment.id,
+          gatewayPaymentId: charge.paymentId,
+          kind: result.kind,
+          operation: 'payment.capture.rejected',
+          errorCode: result.kind.toUpperCase(),
+        },
         'gateway capture not applied to the payment',
       );
       await this.deps.audit.record({
@@ -303,6 +349,21 @@ export class PaymentLifecycle {
         tenant: { organizationId: payment.organization_id, schoolId: payment.school_id },
         metadata: { source: options.source, gatewayPaymentId: charge?.paymentId ?? null },
       });
+      if (payment.purpose === 'EXAM_FEE' && payment.exam_registration_id) {
+        // The registration stays PENDING_PAYMENT (the API reads it as PAYMENT_FAILED).
+        const registration = await new StudentPaymentsRepository(this.deps.db).findExamRegistration(
+          payment.exam_registration_id,
+        );
+        if (registration?.registration_type === 'REATTEMPT') {
+          await this.deps.audit.record({
+            action: 'reattempt.registration.payment-failed',
+            outcome: 'failure',
+            resource: { type: 'exam-registration', id: registration.id },
+            tenant: { organizationId: payment.organization_id, schoolId: payment.school_id },
+            metadata: { examId: registration.exam_id, paymentId: payment.id },
+          });
+        }
+      }
     }
     return result;
   }
@@ -373,7 +434,10 @@ export class PaymentLifecycle {
       await repository.markReceiptEmailed(paymentId, this.now());
       return 'queued';
     } catch (error) {
-      this.deps.logger.error({ err: error, paymentId }, 'payment receipt email failed');
+      this.deps.logger.error(
+        { err: error, paymentId, operation: 'payment.receipt.email', errorCode: 'RECEIPT_EMAIL_FAILED' },
+        'payment receipt email failed',
+      );
       return 'failed';
     }
   }

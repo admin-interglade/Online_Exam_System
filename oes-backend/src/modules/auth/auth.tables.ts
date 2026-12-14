@@ -61,7 +61,9 @@ export type SessionRevokedReason =
   | 'PASSWORD_RESET'
   | 'PASSWORD_CHANGED'
   /** A refresh token that had already been rotated away was presented again (replay). */
-  | 'REFRESH_REUSE';
+  | 'REFRESH_REUSE'
+  /** A second sign-in during a running exam signed this session out (single exam session). */
+  | 'EXAM_SESSION_REPLACED';
 
 /**
  * `auth_sessions`: server-side sessions (ADR 0002, ADR 0007). Only SHA-256 hashes of the access
@@ -88,6 +90,8 @@ export interface AuthSessionsTable {
   revoked_reason: SessionRevokedReason | null;
   ip: string | null;
   user_agent: string | null;
+  /** Browser device hash sent at sign-in (migration 202612190001). */
+  device_fingerprint: Generated<string | null>;
 }
 
 export type LoginIdentifierType = 'email' | 'mobile' | 'username';
@@ -96,7 +100,9 @@ export type LoginFailureReason =
   | 'ACCOUNT_LOCKED'
   | 'ACCOUNT_DISABLED'
   | 'VERIFICATION_REQUIRED'
-  | 'NO_ROLE';
+  | 'NO_ROLE'
+  /** The student has a running exam on another device and the policy blocks a new sign-in. */
+  | 'ACTIVE_EXAM_SESSION';
 
 /** `login_events`: one row per login attempt. No passwords, hashes or tokens. */
 export interface LoginEventsTable {

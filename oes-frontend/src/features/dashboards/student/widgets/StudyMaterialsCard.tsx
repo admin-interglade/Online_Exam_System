@@ -4,9 +4,11 @@ import { BookOpen, ExternalLink } from 'lucide-react';
 import { Card } from '@/components/common/Card';
 import { Tag } from '@/components/common/Tag';
 import { EmptyState } from '@/components/feedback/EmptyState';
+import { useAccess } from '@/hooks/use-access';
 import { type DashboardStudyMaterial } from '@/types/student-dashboard';
 
 import { materialLink } from '../student-dashboard-model';
+import { STUDENT_DESTINATIONS } from '../student-destinations';
 
 import styles from '../StudentDashboard.module.css';
 
@@ -21,6 +23,11 @@ const TYPE_LABELS = {
 /** Recommended study materials, as returned by the backend (no recommendation logic here). */
 export function StudyMaterialsCard({ materials }: { materials: DashboardStudyMaterial[] }) {
   const title = 'Recommended study materials';
+  const can = useAccess();
+  const libraryPath = can({ allPermissions: ['study-materials:view'] })
+    ? STUDENT_DESTINATIONS.studyMaterials
+    : null;
+  const library = libraryPath && <Link to={libraryPath}>Browse all study materials</Link>;
   if (materials.length === 0) {
     return (
       <Card as="section" aria-label={title} title={title}>
@@ -28,6 +35,7 @@ export function StudyMaterialsCard({ materials }: { materials: DashboardStudyMat
           icon={BookOpen}
           title="No recommendations yet"
           description="Study materials picked for your level will appear here."
+          action={library || undefined}
         />
       </Card>
     );
@@ -60,6 +68,7 @@ export function StudyMaterialsCard({ materials }: { materials: DashboardStudyMat
           );
         })}
       </ul>
+      {library && <p className={styles.muted}>{library}</p>}
     </Card>
   );
 }

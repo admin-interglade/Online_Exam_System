@@ -21,6 +21,7 @@ import {
   type InstructionSection,
   KNOWN_CHECK_KEYS,
   type RequirementLevel,
+  type ResumePolicy,
   type StartedAttempt,
   type SystemCheckLog,
   type SystemCheckLogged,
@@ -87,7 +88,7 @@ function readAttemptInfo(value: unknown): AttemptInfo {
   };
 }
 
-function readEligibility(data: unknown): ExamEligibility {
+export function readEligibility(data: unknown): ExamEligibility {
   const raw = record(data);
   const checks = readChecks(raw.checks);
   return {
@@ -166,6 +167,26 @@ function readSection(value: unknown): InstructionSection {
   };
 }
 
+function readMaxViolations(value: unknown): number | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return raw.maxViolations === null || raw.maxViolations === undefined
+    ? null
+    : count(raw.maxViolations);
+}
+
+function readResumePolicy(value: unknown): ResumePolicy | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return {
+    enabled: bool(raw.enabled),
+    maxResumes: count(raw.maxResumes),
+    allowNewTabResume: raw.allowNewTabResume === undefined ? true : bool(raw.allowNewTabResume),
+    allowBrowserRestart:
+      raw.allowBrowserRestart === undefined ? true : bool(raw.allowBrowserRestart),
+  };
+}
+
 export function parseInstructions(payload: unknown): ExamInstructions {
   return parseEnvelope(payload, 'exam instructions', (data) => {
     const raw = record(data);
@@ -174,6 +195,7 @@ export function parseInstructions(payload: unknown): ExamInstructions {
     const navigation = record(raw.navigation);
     const proctoring = record(raw.proctoring);
     const declaration = record(raw.declaration);
+    const requirements = readRequirements(raw.technicalRequirements);
     return {
       examId: text(raw.examId),
       examName: text(raw.examName),
@@ -197,11 +219,17 @@ export function parseInstructions(payload: unknown): ExamInstructions {
       navigation: { mode: text(navigation.mode), summary: text(navigation.summary) },
       submissionRules: texts(raw.submissionRules),
       instructions: texts(raw.instructions),
-      technicalRequirements: readRequirements(raw.technicalRequirements),
+      technicalRequirements: requirements,
       proctoring: {
         enabled: bool(proctoring.enabled),
         summary: nullableText(proctoring.summary) ?? '',
+        maxViolations: readMaxViolations(proctoring.policy),
       },
+      fullscreenRequired:
+        raw.fullscreenRequired === undefined || raw.fullscreenRequired === null
+          ? requirements.fullscreen === 'REQUIRED'
+          : bool(raw.fullscreenRequired),
+      resumePolicy: readResumePolicy(raw.resumePolicy),
       declaration: { version: text(declaration.version), text: text(declaration.text) },
       eligibility: readEligibility(raw.eligibility),
     };

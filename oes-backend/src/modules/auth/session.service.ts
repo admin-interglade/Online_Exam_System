@@ -149,6 +149,7 @@ export class SessionService {
       readonly existing: PresentedTokens;
       readonly ip: string | null;
       readonly userAgent: string | null;
+      readonly fingerprint?: string | null;
       readonly now: Date;
     },
   ): Promise<{ tokens: IssuedTokens; expiresAt: Date; record: SessionRecord }> {
@@ -178,7 +179,11 @@ export class SessionService {
       rememberMe: input.rememberMe,
       idleTimeoutMinutes: input.idlePolicy.idleTimeoutMinutes,
     };
-    await store.create(record, { ip: input.ip, userAgent: input.userAgent });
+    await store.create(record, {
+      ip: input.ip,
+      userAgent: input.userAgent,
+      fingerprint: input.fingerprint ?? null,
+    });
     return {
       tokens: this.cookieTokens(accessToken, refreshToken, record, now, null),
       expiresAt,
@@ -481,6 +486,12 @@ export class SessionService {
       accessCookieMaxAgeMs: this.deps.config.security.session.accessTokenTtlMinutes * 60_000,
       refreshCookieMaxAgeMs: Math.max(0, until - now.getTime()),
     };
+  }
+
+  /** The id of the live sign-in a browser already holds (null when none or revoked). */
+  async presentedSessionId(executor: DbExecutor, tokens: PresentedTokens): Promise<string | null> {
+    const found = await this.findPresented(new DbSessionStore(executor), tokens);
+    return found && !found.revokedAt ? found.id : null;
   }
 
   private async findPresented(

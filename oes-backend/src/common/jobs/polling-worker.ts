@@ -1,5 +1,8 @@
 import type { Logger } from 'pino';
 
+import { runWithCorrelation } from '../../observability/request-context.js';
+import type { QueueName } from '../../queue/queue.constants.js';
+
 /**
  * A unit of background work a module offers (bulk student uploads, report exports). Jobs live in
  * the module's own table; `runOnce` claims at most one with `FOR UPDATE SKIP LOCKED`, does it, and
@@ -12,6 +15,13 @@ export interface BackgroundJob {
   readonly name: string;
   /** Processes at most one job. Resolves `true` when a job was found (done or failed). */
   runOnce(): Promise<boolean>;
+  /**
+   * The queue that wakes this job (docs/message-queue.md). `source` is the job table whose
+   * trigger writes a `job.available` outbox event whenever a row becomes ready. In a process that
+   * consumes the queue, the job runs as soon as a message arrives and is polled only for recovery
+   * (QUEUE_RECOVERY_POLL_INTERVAL_MS); a process that does not consume it leaves it alone.
+   */
+  readonly queue?: { readonly name: QueueName; readonly source: string };
 }
 
 export interface PollingWorkerOptions {
@@ -61,14 +71,37 @@ export class PollingWorker {
 
   private async drain(): Promise<void> {
     while (!this.stopped) {
-      let found: boolean;
-      try {
-        found = await this.job.runOnce();
-      } catch (error: unknown) {
-        this.options.logger.error({ err: error, job: this.job.name }, 'background job failed');
-        return;
-      }
-      if (!found) return;
+      // One correlation id per run (docs/structured-logging-api.md): everything the job logs,
+      // writes to the outbox or audits carries it. A job that knows the id of the operation it
+      // continues (a queue message) opens its own, nested, context.
+      const outcome = await runWithCorrelation(
+        { service: `${this.job.name}-worker`, fields: { operation: `job.${this.job.name}` } },
+        async (): Promise<'found' | 'idle' | 'failed'> => {
+          const startedAt = performance.now();
+          try {
+            const found = await this.job.runOnce();
+            if (found) {
+              this.options.logger.info(
+                { job: this.job.name, durationMs: Math.round(performance.now() - startedAt) },
+                'background job processed work',
+              );
+            }
+            return found ? 'found' : 'idle';
+          } catch (error: unknown) {
+            this.options.logger.error(
+              {
+                err: error,
+                job: this.job.name,
+                errorCode: 'BACKGROUND_JOB_FAILED',
+                durationMs: Math.round(performance.now() - startedAt),
+              },
+              'background job failed',
+            );
+            return 'failed';
+          }
+        },
+      );
+      if (outcome !== 'found') return;
     }
   }
 }

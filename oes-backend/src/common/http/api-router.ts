@@ -3,6 +3,7 @@ import type { ParamsDictionary } from 'express-serve-static-core';
 import type { ParsedQs } from 'qs';
 import type { z, ZodType } from 'zod';
 
+import { setLogFields } from '../../observability/request-context.js';
 import { AppError, type ErrorDetail } from '../errors/app-error.js';
 import { zodIssuesToDetails } from '../validation/schemas.js';
 
@@ -78,6 +79,18 @@ function joinPath(base: string, path: string): string {
 
 function toOpenApiPath(path: string): string {
   return path.replace(/:([A-Za-z0-9_]+)/g, '{$1}');
+}
+
+/** Business ids in the path become part of every log line of the request. */
+function setLogFieldsFromParams(params: Record<string, string | string[] | undefined>): void {
+  const attemptId = params.attemptId;
+  const examId = params.examId;
+  const questionId = params.questionId;
+  setLogFields({
+    ...(typeof attemptId === 'string' ? { attemptId } : {}),
+    ...(typeof examId === 'string' ? { examId } : {}),
+    ...(typeof questionId === 'string' ? { questionId } : {}),
+  });
 }
 
 function validateRequest(request: Request, schema: RouteSchema<unknown, unknown, unknown>): void {
@@ -206,8 +219,12 @@ export class ApiRouter {
       schema,
     });
 
+    // The Express-style template (`/api/v1/x/:id`): logs carry it instead of the raw URL.
+    const template = joinPath(this.basePath, path);
     const validate: RequestHandler = (request, _response, next) => {
+      request.routeTemplate = template;
       validateRequest(request, schema);
+      setLogFieldsFromParams(request.params);
       next();
     };
 

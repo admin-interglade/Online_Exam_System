@@ -13,6 +13,7 @@ export const examAttemptsModule: AppModule = {
   routes: examAttemptsController,
 };
 
+export { examAttemptsService } from './exam-attempts.controller.js';
 export {
   CHECK_KEYS,
   type Checks,

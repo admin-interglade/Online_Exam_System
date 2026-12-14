@@ -15,6 +15,15 @@ export const STUDENT_EXAM_START_ENDPOINTS = {
   systemCheck: (examId: string) => `${exam(examId)}/system-check`,
   /** POST { consentConfirmed: true }: creates (or returns) the attempt after re-checking all. */
   start: (examId: string) => `${exam(examId)}/start`,
+  /**
+   * Pre-exam identity verification (oes-backend docs/exam-identity-verification-api.md).
+   * GET: the requirements, the authoritative state and the start gate.
+   */
+  identityVerification: (examId: string) => `${exam(examId)}/identity-verification`,
+  /** POST { submissionId, contentType, data }: the selfie; the server compares and decides. */
+  identitySelfie: (examId: string) => `${exam(examId)}/identity-verification/selfie`,
+  /** POST { submissionId, contentType, data }: an ID card image, stored as evidence only. */
+  identityIdCard: (examId: string) => `${exam(examId)}/identity-verification/id-card`,
 } as const;
 
 /** The browser's connectivity test (public, tiny). Paths relative to VITE_API_BASE_URL. */

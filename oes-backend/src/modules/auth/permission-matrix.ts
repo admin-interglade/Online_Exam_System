@@ -99,6 +99,21 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
   { code: 'questions:manage', description: 'Create and change questions', roles: CENTRAL },
   { code: 'attempts:take', description: 'Start and submit exam attempts', roles: [STUDENT] },
   { code: 'attempts:read', description: 'View exam attempts', roles: EVERYONE },
+  {
+    code: 'attempts:force-submit',
+    description: 'Force-submit a running exam attempt (proctoring action)',
+    roles: CENTRAL,
+  },
+  {
+    code: 'logging:manage',
+    description: 'Read and temporarily change the runtime log level (audited)',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'level3:correct',
+    description: 'Correct finalized Level 3 attendance and results',
+    roles: CENTRAL,
+  },
   { code: 'results:read', description: 'View results and performance', roles: EVERYONE },
   { code: 'results:publish', description: 'Compute, override and publish results', roles: CENTRAL },
   // Payments
@@ -210,6 +225,52 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
       'Create, schedule, change and cancel broadcast announcements; configure exam reminders',
     roles: [PORTAL_ADMIN],
   },
+  // Study material library (migration 202612170001)
+  // `study-materials:read` and `:manage` come from the OES-1 matrix above (the library routes also
+  // require the PORTAL_ADMIN role). Students get their own permission.
+  {
+    code: 'study-materials:view',
+    description: 'Browse, open and download published study materials',
+    roles: [STUDENT],
+  },
+  // Personalised improvement plan (migration 202612180001)
+  {
+    code: 'improvement-plan:view',
+    description: 'View own improvement plan, recommendations and progress',
+    roles: [STUDENT],
+  },
+  // Certificates and scorecards (migration 202612180001, docs/certificates-api.md)
+  {
+    code: 'certificates:read',
+    description: 'View issued certificates, their history and templates',
+    roles: CENTRAL,
+  },
+  {
+    code: 'certificates:manage',
+    description: 'Regenerate and revoke certificates; retry failed generation',
+    roles: CENTRAL,
+  },
+  {
+    code: 'certificate-templates:manage',
+    description: 'Create, version, activate and deactivate certificate templates',
+    roles: CENTRAL,
+  },
+  // Level 1 re-attempts (migration 202612190001, docs/reattempt-api.md)
+  {
+    code: 'reattempt-rules:read',
+    description: 'View the Level 1 re-attempt rules and their versions',
+    roles: [PORTAL_ADMIN, ORGANIZATION_ADMIN],
+  },
+  {
+    code: 'reattempt-rules:manage',
+    description: 'Change the Level 1 re-attempt rules and approve re-attempts',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'reattempt:use',
+    description: 'Check re-attempt eligibility and register for a re-attempt',
+    roles: [STUDENT],
+  },
   // Reporting, audit, configuration
   { code: 'reports:read', description: 'View reports', roles: ADMINS },
   { code: 'audit-logs:read', description: 'View the audit trail', roles: [ORGANIZATION_ADMIN] },
@@ -228,6 +289,17 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
   {
     code: 'system-settings:manage',
     description: 'Create, change and delete system settings',
+    roles: [ORGANIZATION_ADMIN],
+  },
+  // Message queue operations (migration 202612180001, docs/message-queue.md)
+  {
+    code: 'queues:read',
+    description: 'View queue depth, consumers and dead-lettered messages',
+    roles: [ORGANIZATION_ADMIN],
+  },
+  {
+    code: 'queues:manage',
+    description: 'Replay or resolve dead-lettered messages',
     roles: [ORGANIZATION_ADMIN],
   },
 ];

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
 
@@ -676,6 +676,20 @@ describe('event details and slots', () => {
     const evening = screen.getByText('Evening').closest('tr') as HTMLElement;
     expect(evening).toHaveTextContent('Full');
     expect(screen.getByText('1 slot is full')).toBeInTheDocument();
+  });
+
+  it('links to the evaluation only for admins who may read results', async () => {
+    await renderAt(DETAIL);
+    await heading('Level 1 Junior 2027');
+    expect(screen.queryByRole('link', { name: 'Evaluation' })).not.toBeInTheDocument();
+    cleanup();
+    signIn(['PORTAL_ADMIN'], [...ADMIN_PERMISSIONS, 'results:read']);
+    await renderAt(DETAIL);
+    await heading('Level 1 Junior 2027');
+    expect(screen.getByRole('link', { name: 'Evaluation' })).toHaveAttribute(
+      'href',
+      `/app/admin/exams/${EVENT_ID}/evaluation`,
+    );
   });
 
   it('validates a new slot, then sends its times in the organization zone', async () => {

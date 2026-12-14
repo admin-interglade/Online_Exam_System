@@ -2,8 +2,8 @@ node_modules
 dist
 coverage
 *.local
-.env
-.env.*
+# .env
+# .env.*
 !.env.example
 *.log
 .DS_Store

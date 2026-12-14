@@ -10,7 +10,7 @@ file is the map and the rules you must not break. The READMEs cover the details.
 OES is a single platform for a central organization, its schools, and every user role (Student,
 School Admin, Portal Admin, Organization Admin).
 
-**Current state (foundations as of 2026-12-02; later modules listed below, last updated 2026-12-11):** the repository holds two **foundations** and no business
+**Current state (foundations as of 2026-12-02; later modules listed below, last updated 2026-12-12):** the repository holds two **foundations** and no business
 modules (no exams, question banks, results, and so on).
 
 - **Frontend (`oes-frontend/`):** project setup, design system, component library, layouts,
@@ -31,6 +31,10 @@ registered student cannot sign in. Everything else the frontend calls is still u
 - Student categories & exam age config (epic 52): `/api/v1/admin/student-categories` and `/api/v1/admin/exams` (R20-R22); see `oes-backend/docs/student-categories-api.md`.
 - Bulk question import (epic 55): `/api/v1/admin/question-imports`; see `oes-backend/docs/question-import-api.md`.
 - Exam templates (Portal Admin): `/api/v1/admin/exam-templates`; see `oes-backend/docs/exam-templates-api.md` and ADR 0020.
+- Student result view (2026-12-12): published result with section comparison, qualification and next steps, PDF download and Level 1 re-attempt eligibility; unpublished results are 409 `RESULT_NOT_PUBLISHED`. See `oes-backend/docs/student-result-api.md`; frontend `features/student-exam-result/`.
+- Certificates and scorecards (2026-12-12): scorecard PDF per attempt (`/student/exam-attempts/:id/scorecard`), automatic certificates from published results (participation, Level 1/2 qualified, Level 3 winner/merit), public verification at `/verify/:certificateNumber` (QR on the PDF), versioned admin templates and admin list/detail/regenerate/revoke. PDFs are served only through short-lived HMAC-signed links (`/api/v1/certificates/files/:token`); 410 means ask for a new link. Migration `202612180001_certificates`; see `oes-backend/docs/certificates-api.md` (thresholds and exam cycle "to confirm"); frontend `features/certificates/` (`/app/student/certificates`, `/app/certificates`).
+- Leaderboard (2026-12-14): immutable, versioned ranking snapshots per organization + exam cycle + level, calculated and published by admins (`/api/v1/admin/exams/:examId/leaderboard/{rules,calculate,status,publish}`), with ranking rules per level (TOTAL_SCORE, PERCENTAGE, SECTION_SCORE, TIME_TAKEN, SUBMISSION_TIME; final tie-break on student id). Students read `/api/v1/student/leaderboard` (scope OVERALL/LEVEL/SCHOOL/CATEGORY/REGION, filters, pagination, own position; 409 `LEADERBOARD_NOT_PUBLISHED` before publication) and `/student/leaderboard/options`. Names are masked server-side per the `leaderboard.privacy` setting (default MASKED, school shown). Pages are cached per snapshot and filter; per-account rate limit `LEADERBOARD_RATE_LIMIT_*`. Migration `202612200001_leaderboard`; see `oes-backend/docs/leaderboard-api.md` ("To confirm" list); frontend `features/leaderboard/` (`/app/student/leaderboard`, `/app/admin/exams/:examId/leaderboard[/rules]`).
+- Result review and publication (2026-12-14): admins review evaluated results and proctoring flags per exam (`/api/v1/admin/exams/:examId/results/{review-summary,review,review/options,publication-readiness,publish,publication-schedule,publication-status}`, `/admin/exam-attempts/:attemptId/{result-review,review}`), record append-only APPROVE / WITHHOLD / DISQUALIFY decisions (reason required except approve), then publish all or selected categories now or on a schedule. Publications are versioned and idempotent, update the leaderboard, notify students (in-app + EXAM_RESULT email) and are audited. `POST …/results/publish` moved here from exam-evaluation; a refusal is 409 `PUBLISH_VALIDATION_FAILED`. Migration `202612220001_result_review_publication`; see `oes-backend/docs/result-review-api.md` ("To confirm" list); frontend `features/result-review/` (`/app/admin/exams/:examId/results/{review,publish}`, `/app/admin/exam-attempts/:attemptId/review`).
 
 **Login (OES-35).** `POST /api/v1/auth/login` (email, mobile or username + password, optional
 "Remember me"), `GET /api/v1/auth/me`, `POST /api/v1/auth/logout`. The session is an opaque token
@@ -195,6 +199,84 @@ to the Figma designs, using new tokens in `tokens.css` and no new backend routes
 
 Backend: the `student-dashboard` module no longer declares the `exam_attempts` table in its own
 `student-dashboard.tables.ts` (build fix).
+
+**Pre-exam identity verification (proctoring epic, sub-ticket 1), 2026-12-12.** Backend module
+`exam-identity`: `GET /api/v1/student/exams/:examId/identity-verification` plus
+`POST …/selfie` and `POST …/id-card` (student; base64 images, idempotent per `submissionId`).
+The selfie is compared with the registered profile photo through the new `faceMatch`
+integration port (**mock only: it does not inspect images**), the threshold and the
+mismatch / missing-photo / service-unavailable policies come from the setting
+`exams.identity-verification` (default: required when the exam is proctored, never blocking,
+flagged for review). `POST /start` now refuses (403 `EXAM_NOT_ELIGIBLE`, field
+`IDENTITY_VERIFICATION` / `ID_CARD`) until the gate passes and links the evidence to the new
+attempt. Migration `202612170001` (`exam_identity_verifications`, `exam_identity_evidence`);
+contract in `oes-backend/docs/exam-identity-verification-api.md`. Frontend: an "Identity
+verification" card on the exam start page (`features/student-exam-start/identity/`: camera
+capture with review and retake, server status, optional ID card), and Start Exam also waits for
+the server's identity gate. Reviewer endpoints and screens are not built yet.
+
+**Browser activity monitoring (proctoring epic, sub-ticket 2), 2026-12-12.** `POST
+/student/exam-attempts/:id/proctor-events` gains the types `RIGHT_CLICK`, `KEYBOARD_SHORTCUT`,
+`WINDOW_RESIZE`, `PAGE_RELOAD` and `MULTIPLE_DISPLAYS` (metadata checked per type), an optional
+client `eventId` (stored once per attempt, so retries are safe) and the raw client time
+(`client_occurred_at`; `created_at` is the receipt time). Right-click and keyboard shortcuts now
+count as violations; resize, reload and a second display are review signals only. The response
+and the attempt payload carry the server's violation count and the captured policy. Migration
+`202612180001`; contract in `oes-backend/docs/exam-runner-api.md`. Frontend:
+`features/student-exam-runner/proctor-monitor.ts` (shortcut rules, reload and display
+detection, a retrying event buffer) used by `use-proctoring.ts`, plus a warning alert in the
+runner showing the server's "Violation X of Y". There is no review or retrieval endpoint yet: it
+belongs to the admin review console.
+
+**Webcam snapshots and face/audio detection (proctoring epic, sub-ticket 3), 2026-12-12.** New
+backend module `exam-monitoring`: `GET /student/exam-attempts/:id/monitoring` (the effective
+config), `POST /student/exam-attempts/:id/snapshots` (idempotent on the client `snapshotId`,
+capped per attempt), and the reviewer routes `GET /proctor/exam-attempts/:id/evidence` and
+`.../snapshots/:snapshotId/image` (`proctoring:read`, tenant-checked, audited). The setting
+`exams.webcam-monitoring` tunes interval, image size and quality, face-match cadence and
+threshold, optional audio and the snapshot cap. The server analyses each snapshot through the
+`faceAnalysis` and `faceMatch` integration ports. Both are mock adapters only, so real
+detection needs a provider. `NO_FACE` and `MULTIPLE_FACES` are recorded as violations;
+`FACE_TURNED_AWAY`, `FACE_MISMATCH` and `AUDIO_ACTIVITY` are review signals with a confidence.
+An hourly `proctoring-retention` job purges expired images and events. Migration
+`202612190001`; contract in `oes-backend/docs/exam-monitoring-api.md`. Frontend:
+`features/student-exam-runner/webcam/` (camera and microphone access, a capture scheduler that
+adapts to bandwidth, a bounded upload queue with retries, an on-device face count where the
+browser supports it, and `WebcamPanel` in the runner).
+
+**Proctoring event log (proctoring epic, sub-ticket 4), 2026-12-12.** `POST
+/student/exam-attempts/:id/proctor-events/batch` takes up to 50 events in one transaction. Each
+event comes back STORED, DUPLICATE, DROPPED or REJECTED. Events buffered offline are accepted for
+24 hours after the attempt ended, for review only. Each event now records the student, question
+and section, the browser's snapshot id (`snapshotRef`), its source, IP, user agent, correlation id
+and device details. Severity stays server-assigned. A trigger makes `proctoring_events`
+append-only: only the retention job may delete, in a transaction that sets
+`oes.proctoring_purge`. The new setting `proctoring.retention` (`eventDays`, `snapshotDays`,
+default 90) replaces the old constant. Reviewers get `GET /proctor/exam-attempts/:id/events`
+(filters, cursor paging) and `.../events/:eventId`, both audited. Migration `202612200001`;
+contract and capacity notes in `oes-backend/docs/proctoring-events-api.md`; load-test script
+`oes-backend/scripts/load/proctor-events-load.mjs` (not yet run against staging). Frontend:
+`features/student-exam-runner/proctor-outbox.ts` (a per-attempt outbox in localStorage, shared by
+tabs, sent in batches and replayed after reload or reconnection), used by `use-proctoring.ts`,
+plus `deviceInfo()`; `captureNow` returns the snapshot id that a violation event links to.
+Network disconnect/reconnect events still use the single-event route.
+
+**Proctoring violation rules (proctoring epic, sub-ticket 5), 2026-12-14.** A template version
+can carry `violationRules` (instead of the simple `proctoringPolicy`): event weights, an initial
+integrity score of 100, and thresholds on event count, violation count or score that trigger
+WARN, FINAL_WARNING, FLAG_FOR_REVIEW, PAUSE or AUTO_SUBMIT. Only Portal Admins may set or change
+them (FORBIDDEN otherwise); rules are frozen onto the attempt at start, so later template
+versions never affect it. `rule-engine.ts` (exam-runner) evaluates each stored event in the
+recording transaction; every firing is written to the append-only
+`proctoring_rule_evaluations` table, unique per (attempt, threshold), so replayed, duplicate or
+concurrent events never fire an action twice. A paused attempt refuses answers and submit with
+`ATTEMPT_PAUSED`, its clock is frozen, and an Org/Portal Admin resumes it from
+`POST /proctor/exam-attempts/:id/resume-paused` (time is given back). Reviewers get the review
+queue (`GET /proctor/exam-attempts`) and `GET .../:id/integrity` (audited). Migration
+`202612210001`; contract in `oes-backend/docs/proctoring-rules-api.md`. Frontend:
+`ViolationRulesCard` in the template editor (preset: 3 tab switches give a final warning, 5
+auto-submit), the runner's rule notices and `PausedOverlay`, and the new `proctoring-review`
+feature (`/app/proctoring/review`).
 
 ## Repository layout
 
@@ -516,10 +598,41 @@ These modules were added after the sections above. Each has a backend module und
 - **Practice tests** (`practice-tests`, frontend `practice-test`): a student starts a practice test from the dashboard. The daily limit is a system setting (default 10 per student). Visitor attempts and practice scoring marks have their own migrations (`202612090003`, `202612090004`).
 - **Payments, fees and reconciliation** (`payments`; frontend `fee-configuration`, `payment-management`, `payment-reconciliation`, `payments`): migrations `202612090001_payments_fees_and_reconciliation` and `202612090002_payments_reconcile_permission`.
 - **Exam scheduling** (`exam-scheduling`; frontend `exam-scheduling`, `student-exam-events`): ADR 0021, migration `202612090002_exam_scheduling`. Exams link to an exam template version (`202612090001_exam_template_version_link`).
-- **Student exam start and eligibility (OES-64/65)** (`exam-attempts`, `connectivity`; frontend `student-exam-start`): the student reads the instructions, signs the declaration, passes a browser system check (internet, devices, fullscreen, resolution), and then starts the attempt. Consents and system checks are stored (migrations `202612110001_exam_consents`, `202612110002_exam_system_checks`). ADR 0022; `oes-backend/docs/exam-eligibility-api.md`, `exam-instructions-api.md`; frontend contract `oes-frontend/docs/api-contracts/exam-eligibility.md`. The student events pages link into it. Exam taking itself (questions, answers, submission) is not built.
+- **Student exam start and eligibility (OES-64/65)** (`exam-attempts`, `connectivity`; frontend `student-exam-start`): the student reads the instructions, signs the declaration, passes a browser system check (internet, devices, fullscreen, resolution), and then starts the attempt. Consents and system checks are stored (migrations `202612110001_exam_consents`, `202612110002_exam_system_checks`). ADR 0022; `oes-backend/docs/exam-eligibility-api.md`, `exam-instructions-api.md`; frontend contract `oes-frontend/docs/api-contracts/exam-eligibility.md`. The student events pages link into it. Exam taking is described in the next section.
 - **Other frontend features now present:** `student-results`, `student-profile`, `guardian-consent`, `account`, `notifications`.
 
 **Date of birth and phone numbers (2026-12-11).** Registration checks the date of birth against a configurable age basis: `modules/auth/age-basis.ts` reads the age cut-off date (a new system setting in `setting-catalog.ts`, with a control on the Settings page), and school-student, bulk-upload, student-management and public-site code use it. The frontend has a shared `PhoneInput` with a country code (`components/inputs/PhoneInput.tsx`, `phone-number.ts`) used on all contact fields, and the `Calendar` input enforces the date limits.
 
-**Demo seeds.** `npm run db:seed` (local/development only) now also runs `030_demo_schools.ts` (schools with differing boards, states and status, for list filters, search and export) and `031_demo_students.ts` (100 students across the age groups and statuses; password `Student@123`, emails `studentNNN@demo-students.example.com`). Both are new and not yet committed. They belong to the demo organization of seed 010.
+**Demo seeds.** `npm run db:seed` (local/development only) now also runs `030_demo_schools.ts` (schools with differing boards, states and status, for list filters, search and export) and `031_demo_students.ts` (100 students across the age groups and statuses; password `Student@123`, emails `studentNNN@demo-students.example.com`). Both are committed. They belong to the demo organization of seed 010.
 
+## Exam taking, recovery, submission, evaluation and Level 2 (OES-66 to 70, 2026-12-12)
+
+Each step has a backend module under `oes-backend/src/modules/` and a frontend part; the API doc is the shared contract for both, and rules to confirm are listed in each doc. Migrations `202612120001` to `202612160001`.
+
+- **Exam runner (OES-66)** (`exam-runner`; frontend `student-exam-runner`, `services/student-exam-runner`, `hooks/use-exam-runner.ts`): routes under `/api/v1/student/exam-attempts/:attemptId` (questions, answers, review flags, navigate, status, proctor events, submit; role `STUDENT`, permission `attempts:take`). The question set is fixed when the attempt starts (`exam_attempt_questions`) and comes from the exam's own questions or the template version's sections. The server owns time, order, navigation and palette status; the client timer is display only. SEQUENTIAL navigation closes earlier sections and hides later ones as stubs. A pool too small gives 409 `EXAM_NOT_READY`. `oes-backend/docs/exam-runner-api.md`.
+- **Answer recovery (OES-67)** (same modules): answer versions (`STALE_ANSWER_VERSION` 409), bulk sync of the offline queue, `POST /resume`, one ACTIVE session per attempt (`X-Exam-Session-Id` header, 60 s heartbeat), and a resume policy (`exams.resume-policy` setting or per template version, captured at start). The clock never pauses. `oes-backend/docs/exam-recovery-api.md`.
+- **Submission (OES-68)**: `finalizeExamAttempt` is the only code that ends an attempt (`MANUAL`, `TIMEOUT`, `PROCTOR_FORCED`). It writes one submission, a receipt and a queued receipt email in one transaction, and `POST /submit` takes an `Idempotency-Key`. A 30 s job finalizes expired attempts. New attempt status `FORCED_SUBMITTED`. The proctoring policy (`exams.proctoring-policy` or per template version) can warn, flag or force-submit. `oes-backend/docs/exam-submission-api.md`.
+- **Evaluation (OES-69)** (`exam-evaluation`; frontend `features/exam-evaluation`, `services/exam-evaluation`): scoring no longer runs inside submit. Submit queues a row in `exam_evaluation_jobs`, and workers (`EVALUATION_WORKER_*` env variables) score it with retries and a dead-letter state. The module also does ranking, result publication and re-evaluation. Admin routes are under `/api/v1/admin/exams/:examId/...` (`results:read`, `results:publish`); the student reads `GET /api/v1/student/exam-attempts/:attemptId/result`. `oes-backend/docs/exam-evaluation-api.md`.
+- **Level eligibility (OES-70)** (`level-eligibility`; frontend `features/level-eligibility`, `features/student-level-2`, `hooks/use-level-eligibility.ts`): a student whose result is PUBLISHED and QUALIFIED gets an `exam_level_eligibilities` row for the next level's exam, a registration (CONFIRMED when free, else PENDING_PAYMENT) and a notification. It runs on result publication, when a target exam is published, and in a 5-minute sweep; all of it is idempotent. At start, level 2 and up require an unexpired ELIGIBLE row (`LEVEL_NOT_QUALIFIED`, `ELIGIBILITY_EXPIRED`). Level 3 stays in person. The Level 2 exam reuses the same runner, recovery, submission and evaluation code. Frontend page: the Level 2 invitation (`student-level-2`). `oes-backend/docs/level-eligibility-api.md`.
+
+Other changes in this commit: `common/errors/app-error.ts` gained error codes, `config` gained the evaluation worker variables (see `.env.example`), and new email templates were added to the catalog.
+
+## Study material library (re-attempt engagement epic, 2026-12-12)
+
+Portal Admins manage study materials at `/app/study-materials` (`oes-frontend/src/features/study-materials/`, sidebar "Study materials"); students browse them at `/app/student/study-materials` (`features/student-study-materials/`, also linked from the dashboard's study materials card). Backend: `oes-backend/src/modules/study-materials` (`/api/v1/admin/study-materials/*`, Portal Admin with `study-materials:read|manage`; `/api/v1/student/study-materials/*`, permission `study-materials:view`; migration `202612170001_study_materials_library`). The existing `study_materials` table was extended, not replaced: `status` (DRAFT/PUBLISHED/ARCHIVED) is the truth and `is_published` is kept in step (a trigger covers older code that writes only `is_published`). New types are PDF, VIDEO, VIDEO_LINK, ARTICLE and WORKSHEET; the legacy DOCUMENT, IMAGE and LINK rows still show on the dashboard but not in the library. Level and category are the existing `exam_level_id` and `category_id`; sections and topics are new org-level tables (`study_material_sections`, `study_material_topics`; a topic must belong to its section). Visibility is `ALL_STUDENTS`, `NON_QUALIFIED_STUDENTS` (uses the material's level, via `qualifiedLevelIds` exported by `level-eligibility`) or `SPECIFIC_CATEGORIES`, and is evaluated on the server for every list, open and download; a hidden or unknown id is 404. Files go to private object storage under generated keys (type checked by extension, MIME and magic bytes) and students get only signed URLs (`STUDY_MATERIALS_SIGNED_URL_TTL_SECONDS`, default 600); `downloadAllowed: false` makes the download endpoint 403. Articles are sanitized on write (`sanitize-html`) and again on display (`dompurify`, `components/media/SanitizedHtml`). Video links are limited to `STUDY_MATERIALS_VIDEO_PROVIDERS`. Opens and downloads are logged (`study_material_access_logs`, `study_material_downloads`; IP stored only as a peppered hash). Archive is a soft delete, with restore. Not built yet in this epic: recommendations from weak sections, re-attempt registration and reminder campaigns. Contract and rules to confirm: `oes-backend/docs/study-materials-api.md`, `oes-frontend/docs/api-contracts/study-materials.md`.
+
+## Distributed cache (Redis) and exam paper pre-warming (2026-12-12)
+
+`oes-backend/src/common/cache/` holds the only Redis client: `CacheService` (`deps.cache`; get/set/delete/exists/getOrSet/deleteByPattern/healthCheck, per-category hit/miss counters, circuit breaker, single-flight plus a short Redis lock against stampedes, TTL jitter) and `CacheKeys`, the key catalog. Redis is a performance layer only: PostgreSQL stays the source of truth, a Redis failure becomes a read from PostgreSQL, and `REDIS_URL` unset turns the cache off (local and tests). Exam papers are now immutable `exam_paper_snapshots` rows (student-visible content only, never answer keys). The new `exam-paper-cache` module's `exam-paper-prewarm` job pre-generates them before the exam window and caches and verifies them. Start uses a valid pre-generated paper (`exam_attempts.paper_snapshot_id`), and `GET /questions` serves stems and options from the snapshot through Redis. `exams.config_version` and `paper_version` are bumped by triggers and are part of the keys. Also cached: exam template config (instructions), tenant settings (invalidated after settings writes), the student dashboard's leaderboard count, and the admin dashboards (both invalidated on result publication or ranking). Answers, the timer and sessions are not cached. Admin readiness: `/api/v1/admin/exam-cache/exams/:examId` (+ `/prewarm`, `/stats`). Internal probe: `GET /health/redis`. Migration `202612170001_exam_paper_cache`; ADR 0023; full design, TTLs, alerts, capacity and runbook: `oes-backend/docs/caching.md`. ElastiCache itself is not provisioned yet (`REQUIREMENTS.md` item 13).
+
+## Message queue for background work (2026-12-12)
+
+`oes-backend/src/queue/` is the queue infrastructure: a standard versioned envelope, a `QueueBroker` port with a PostgreSQL provider (default, `queue_messages`) and an AWS SQS provider (`QUEUE_PROVIDER=sqs`, untested against real SQS), a publisher, per-queue consumers with their own concurrency, retries with backoff (0 s, 5 s, 30 s, 2 min, 10 min), dead letters in `queue_dead_letters`, the transactional outbox (`outbox_events` + relay), `processOnce` for idempotent consumers, and a monitor (gauges, `queue alert` logs, purges). The job tables stay the record of the work: a trigger on each (`queue_outbox_wake`) writes a `job.available` outbox event in the same transaction that queues a job, and a module binds its job with `BackgroundJob.queue`. Queues: `exam.evaluation` (high), `notifications` and `bulk.uploads` (normal), `reports` (low); `QUEUE_WORKER_QUEUES` picks what a process consumes; `QUEUE_WORKERS_ENABLED=false` falls back to plain polling. Answer saves and proctoring events stay synchronous by decision. Organization Admins see queue health and their dead letters at `/api/v1/admin/queues` (replay/resolve audited; permissions `queues:read|manage`). Migration `202612180001_message_queue`; ADR 0024; design, failure handling, alerts, provisioning and the local load test: `oes-backend/docs/message-queue.md`. No frontend screen.
+
+## Personalised improvement plan after Level 1 (re-attempt engagement epic, 2026-12-12)
+
+A student whose Level 1 result is PUBLISHED and NOT_QUALIFIED gets a plan at `/app/student/improvement-plan` (`oes-frontend/src/features/improvement-plan/`, nav "My improvement plan", plus a dashboard card). Backend: `oes-backend/src/modules/improvement-plan` (`/api/v1/student/improvement-plan/*`, `/api/v1/student/practice-tests/:id/start`; permission `improvement-plan:view`; migration `202612180001_improvement_plan`). Generation runs after commit from the exam-evaluation publish, re-evaluation and ranking paths (same pattern as level eligibility) and in a sweep job that also sends the one in-app notification (`notified_at`); it is idempotent per `(student, source attempt)`. Weak topics come from the stored evaluation; thresholds (weak 60, critical 40, target 70, per-level overrides) are the system setting `improvement-plan.config`, copied into each plan, and editable only through the system-settings API. Results store section names only, so plan topics are matched to the study-material library by name; unmatched ones appear in the plan without recommendations. Materials use the library's visibility rules (`visibleForStudent`); a plan practice test is a plan-scoped row that starts a normal practice attempt filtered to the topic (`practice_attempts.improvement_test_id`), so the existing practice engine scores it and progress is computed from evaluated attempts only. Material completion is checked on the server (minimum reading time, or 90% of a video). New plans supersede old ones; refresh keeps snapshots. All student copy is supportive (a test scans the content for banned words). Not built: re-attempt registration, reminder campaigns, admin screens for plans. Contract and as-built differences: `oes-backend/docs/improvement-plan-api.md`, `oes-frontend/docs/api-contracts/improvement-plan.md`.
+
+## Level 1 re-attempt eligibility and re-registration (re-attempt engagement epic, 2026-12-14)
+
+A student whose Level 1 result is published and not qualified can register for the next Level 1 cycle at `/app/student/reattempt` (`oes-frontend/src/features/reattempt/`; nav "Next attempt", dashboard card "Ready for another attempt?"), see all attempts at `/app/student/exam-history` (`features/exam-history/`), and Portal Admins set the rules at `/app/exams/level-1/reattempt-rules` (`features/reattempt-rules/`). Backend: `oes-backend/src/modules/reattempt` (`/api/v1/student/exams/level-1/{reattempt-eligibility,reattempt-cycles,reattempt/register,reattempt/create-order,reattempt/registration/:id,attempt-history}`, `/api/v1/admin/exams/level-1/{reattempt-rules,reattempt-grants}`; permissions `reattempt:use`, `reattempt-rules:read|manage`; migration `202612190001_reattempt`). A re-attempt is a registration for a different Level 1 exam: `exam_registrations` gained `exam_level_id`, `attempt_number`, `registration_type`, `reattempt_rule_id`, `idempotency_key` (still unique per exam and student; attempt numbers are generated on the server under a lock). Rules are versioned (`exam_reattempt_rules`; a save closes the current row and adds the next; defaults when none exist: 3 attempts, 30-day cooling, free). Eligibility is computed only on the server with a fixed order of reason codes; the frontend shows the server's code and message. Fees use the existing payment flow and `POST /payments/verify`, so a registration is confirmed only after server-side verification (a successful registration-fee payment confirms only INITIAL registrations). Question exposure is recorded at attempt start in `student_question_exposures` (answered or not); with `EXCLUDE_PREVIOUSLY_SEEN` the new paper excludes them, `STRICT_EXCLUSION` refuses with 409 `INSUFFICIENT_NEW_QUESTIONS`, `ALLOW_LIMITED_REUSE` fills with the least recently seen up to a limit and records them in `exam_attempts.question_selection`. The old eligibility endpoint in exam-attempts was replaced; the unlinked `student-exam-result/pages/ReattemptPage.tsx` is dead code to remove. Not built: coupons on re-attempt fees, an admin screen for grants (API only), reminder campaigns. Contract and as-built differences: `oes-backend/docs/reattempt-api.md`, `oes-frontend/docs/api-contracts/reattempt.md`.

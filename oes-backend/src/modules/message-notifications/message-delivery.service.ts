@@ -86,7 +86,11 @@ export class MessageDeliveryService {
   }
 
   job(): BackgroundJob {
-    return { name: 'message-notification-delivery', runOnce: () => this.runOnce() };
+    return {
+      name: 'message-notification-delivery',
+      runOnce: () => this.runOnce(),
+      queue: { name: 'notifications', source: 'message_notifications' },
+    };
   }
 
   /** Sends at most one message. True when one was claimed. */
@@ -208,14 +212,30 @@ export class MessageDeliveryService {
       at.getTime() + retryDelaySeconds(row.attempts, this.deps.retryBaseSeconds) * 1000,
     );
     if (!retryable || row.attempts >= row.max_attempts || expiresBeforeRetry(nextAttemptAt)) {
-      this.deps.logger.error({ err: error, notificationId: row.id }, 'message delivery failed');
+      this.deps.logger.error(
+        {
+          err: error,
+          notificationId: row.id,
+          operation: 'notification.message.delivery',
+          retryCount: row.attempts,
+        },
+        'message delivery failed',
+      );
       // The provider refusing the message itself is a rejection, not a delivery failure.
       const status = providerError?.kind === 'bad_request' ? 'REJECTED' : 'FAILED';
       await this.end(row, status, failure, startedAt, true);
       return;
     }
     const provider = this.providerName(row);
-    this.deps.logger.warn({ err: error, notificationId: row.id }, 'message delivery will retry');
+    this.deps.logger.warn(
+      {
+        err: error,
+        notificationId: row.id,
+        operation: 'notification.message.delivery',
+        retryCount: row.attempts,
+      },
+      'message delivery will retry',
+    );
     await withTransaction(this.deps.db, async (trx) => {
       const repository = new MessageNotificationsRepository(trx);
       const updated = await repository.requeue(row, {

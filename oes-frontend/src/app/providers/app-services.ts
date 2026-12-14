@@ -2,7 +2,14 @@ import { apiClient } from '@/services/api/api-client';
 import { createQueryClient } from '@/services/api/query-client';
 import { authService, SESSION_QUERY_KEY } from '@/services/auth/auth-service';
 import { broadcastSession } from '@/services/auth/session-channel';
-import { installAuthInterceptor, installLoggingInterceptor } from '@/services/interceptors';
+import {
+  installAuthInterceptor,
+  installCorrelationInterceptor,
+  installDeviceFingerprintInterceptor,
+  installLoggingInterceptor,
+} from '@/services/interceptors';
+import { logger, setLogIdentity } from '@/services/logger';
+import { installNetworkLogging } from '@/services/logger/network-logging';
 import { store } from '@/store';
 import { sessionCleared, sessionExpired, sessionRefreshed } from '@/store/slices/auth-slice';
 import { notificationAdded, notificationsCleared } from '@/store/slices/notifications-slice';
@@ -38,6 +45,9 @@ export const queryClient = createQueryClient({
  */
 export function endSession(reason: SessionEndReason, options: { broadcast?: boolean } = {}) {
   const wasAuthenticated = store.getState().auth.status === 'authenticated';
+  if (wasAuthenticated) {
+    logger.info('Session ended', { operation: 'auth.session_ended', details: { reason } });
+  }
   if (reason === 'expired' || reason === 'idle') store.dispatch(sessionExpired(reason));
   else store.dispatch(sessionCleared(reason));
   queryClient.cancelQueries().catch(() => undefined);
@@ -62,6 +72,10 @@ export async function refreshSession(): Promise<boolean> {
 function handleUnauthorized(): void {
   // Only an existing session can expire; a 401 while signed out is the expected answer.
   if (store.getState().auth.status !== 'authenticated') return;
+  logger.warn('Session expired or rejected by the server', {
+    operation: 'auth.session_error',
+    errorCode: 'unauthorized',
+  });
   endSession('expired');
   store.dispatch(
     notificationAdded({
@@ -73,4 +87,18 @@ function handleUnauthorized(): void {
 }
 
 installLoggingInterceptor(apiClient);
+installCorrelationInterceptor(apiClient);
+installDeviceFingerprintInterceptor(apiClient);
 installAuthInterceptor(apiClient, { refresh: refreshSession, onUnauthorized: handleUnauthorized });
+
+/** The log lines say who the user is (id and role only: never a name, e-mail or phone). */
+function syncLogIdentity(): void {
+  const user = store.getState().auth.user;
+  setLogIdentity(
+    user ? { userId: user.id, role: user.roles[0] ?? user.dashboard ?? undefined } : {},
+  );
+}
+syncLogIdentity();
+store.subscribe(syncLogIdentity);
+
+if (typeof window !== 'undefined') installNetworkLogging(window);

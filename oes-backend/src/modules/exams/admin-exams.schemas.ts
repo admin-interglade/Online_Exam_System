@@ -70,6 +70,11 @@ export const updateExamBodySchema = z
     passMarks: marks.nullable(),
     /** Links the exam to a template version, or clears the link (`null`). DRAFT exams only. */
     templateVersionId: z.uuid().nullable(),
+    /**
+     * Whether an exam of Level 2 or higher charges its exam fee before the first attempt
+     * (docs/level-eligibility-api.md). Off by default.
+     */
+    feeRequiredForFirstAttempt: z.boolean(),
     /** Practice tests per student per day for the exam's category; 0 allows none. */
     practiceDailyLimit: z.number().int().min(0).max(1000),
     /** Switches the category's override on or off (off: the default limit applies). */
@@ -114,6 +119,8 @@ export const examConfigurationSchema = z
     durationMinutes: z.number().int(),
     totalMarks: z.number(),
     passMarks: z.number().nullable(),
+    /** Whether the exam charges its exam fee before the first attempt (Level 2 and above). */
+    feeRequiredForFirstAttempt: z.boolean(),
     /** The category's practice daily-limit override; null when none is set. */
     practiceDailyLimit: z.number().int().nullable(),
     practiceLimitEnabled: z.boolean(),

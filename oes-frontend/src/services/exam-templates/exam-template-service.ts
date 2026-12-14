@@ -20,15 +20,25 @@ import {
   type ExamTemplateOptions,
   type ExamTemplatePage,
   type ExamTemplateSummary,
+  MULTIPLE_CHOICE_SCORING,
   type NavigationMode,
+  PROCTORING_ACTIONS,
+  type ProctoringPolicy,
   type ProgressionType,
+  type ResumePolicy,
+  RULE_EVENT_TYPES,
+  type ScoringConfig,
   type TemplateAllowedActions,
   type TemplateConfiguration,
   type TemplateLevelRef,
   type TemplateRef,
   type TemplateType,
   type TemplateValidation,
+  TIE_BREAKERS,
   type UsableTemplateVersion,
+  VIOLATION_RULE_ACTIONS,
+  VIOLATION_RULE_METRICS,
+  type ViolationRules,
 } from '@/types/exam-templates';
 
 /*
@@ -119,6 +129,85 @@ function parseValidation(value: unknown): TemplateValidation | null {
   };
 }
 
+/** A missing or null policy means "none set on the template"; a broken one is a broken response. */
+export function readResumePolicy(value: unknown): ResumePolicy | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return {
+    enabled: bool(raw.enabled),
+    maxResumes: count(raw.maxResumes),
+    allowNewTabResume: bool(raw.allowNewTabResume),
+    allowBrowserRestart: bool(raw.allowBrowserRestart),
+    timerContinuesWhileOffline: true,
+  };
+}
+
+/** Same rule as the resume policy: absent means "none set", a broken one is a broken response. */
+export function readProctoringPolicy(value: unknown): ProctoringPolicy | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return {
+    enabled: bool(raw.enabled),
+    maxViolations: count(raw.maxViolations),
+    flagAfter: count(raw.flagAfter),
+    action: oneOf(raw.action, PROCTORING_ACTIONS),
+  };
+}
+
+/** Absent means "no custom rules"; a broken one is a broken response. */
+export function readViolationRules(value: unknown): ViolationRules | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return {
+    enabled: bool(raw.enabled),
+    events: list(raw.events).map((item) => {
+      const event = record(item);
+      if (typeof event.weight !== 'number') throw new ShapeError('weight');
+      return {
+        eventType: oneOf(event.eventType, RULE_EVENT_TYPES),
+        weight: event.weight,
+        countsAsViolation: bool(event.countsAsViolation),
+      };
+    }),
+    thresholds: list(raw.thresholds).map((item) => {
+      const threshold = record(item);
+      if (typeof threshold.value !== 'number') throw new ShapeError('value');
+      return {
+        id: text(threshold.id),
+        metric: oneOf(threshold.metric, VIOLATION_RULE_METRICS),
+        ...(threshold.eventType === undefined || threshold.eventType === null
+          ? {}
+          : { eventType: oneOf(threshold.eventType, RULE_EVENT_TYPES) }),
+        value: threshold.value,
+        action: oneOf(threshold.action, VIOLATION_RULE_ACTIONS),
+        ...(typeof threshold.message === 'string' ? { message: threshold.message } : {}),
+      };
+    }),
+  };
+}
+
+/** Same rule as the other policies: absent means "none set", a broken one is a broken response. */
+export function readScoringConfig(value: unknown): ScoringConfig | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  const qualification =
+    raw.qualification === null || raw.qualification === undefined ? {} : record(raw.qualification);
+  const multipleChoice =
+    raw.multipleChoice === null || raw.multipleChoice === undefined
+      ? null
+      : oneOf(raw.multipleChoice, MULTIPLE_CHOICE_SCORING);
+  return {
+    scorePrecision: count(raw.scorePrecision),
+    percentagePrecision: count(raw.percentagePrecision),
+    allowNegativeScores: bool(raw.allowNegativeScores),
+    multipleChoice,
+    sectionMinimumPercentage: nullableNumber(raw.sectionMinimumPercentage),
+    tieBreakers: list(raw.tieBreakers ?? []).map((item) => oneOf(item, TIE_BREAKERS)),
+    qualification: { nextLevel: nullableText(qualification.nextLevel) },
+    sections: list(raw.sections ?? []).map((item) => record(item)),
+  };
+}
+
 function readTemplate(data: unknown): ExamTemplate {
   const raw = record(data);
   const negative = record(raw.negativeMarking);
@@ -147,6 +236,10 @@ function readTemplate(data: unknown): ExamTemplate {
       type: oneOf(progression.type, PROGRESSION_TYPES),
       value: nullableNumber(progression.value),
     },
+    resumePolicy: readResumePolicy(raw.resumePolicy),
+    proctoringPolicy: readProctoringPolicy(raw.proctoringPolicy),
+    violationRules: readViolationRules(raw.violationRules),
+    scoringConfig: readScoringConfig(raw.scoringConfig),
     sections: list(raw.sections).map((item) => {
       const section = record(item);
       const mix = section.difficultyMix === null ? null : record(section.difficultyMix);

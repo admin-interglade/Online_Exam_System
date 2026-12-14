@@ -20,7 +20,12 @@ import { ConfigurationService } from './configuration.service.js';
  * Organization Admins); always the caller's organization.
  */
 export function configurationController(api: ApiRouter, deps: AppDependencies): void {
-  const service = new ConfigurationService({ db: deps.db, audit: deps.audit, config: deps.config });
+  const service = new ConfigurationService({
+    db: deps.db,
+    audit: deps.audit,
+    config: deps.config,
+    cache: deps.cache,
+  });
   const tags = ['configuration'];
   const security = [{ sessionCookie: [] }];
   const canRead = requireAccess({ allPermissions: ['configuration:read'] });
@@ -93,7 +98,12 @@ export function configurationController(api: ApiRouter, deps: AppDependencies): 
 
 /** `/api/v1/maintenance`: what every visitor needs to know about maintenance. */
 export function maintenanceController(api: ApiRouter, deps: AppDependencies): void {
-  const service = new ConfigurationService({ db: deps.db, audit: deps.audit, config: deps.config });
+  const service = new ConfigurationService({
+    db: deps.db,
+    audit: deps.audit,
+    config: deps.config,
+    cache: deps.cache,
+  });
 
   // PUBLIC: the banner is shown to signed-out visitors too. Only the message and whether it
   // is on; covered by the global rate limit and cached briefly by browsers.

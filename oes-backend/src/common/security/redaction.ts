@@ -4,7 +4,11 @@
  * instead.
  */
 
-/** Pino redaction paths. Keep in sync with what middleware and integrations log. */
+/**
+ * Pino-style redaction paths. The logger no longer applies them (the central sanitizer in
+ * `observability/log-sanitizer.ts` masks the same keys at any depth, much faster); they remain as
+ * the documented minimum the sanitizer's key list must cover.
+ */
 export const LOG_REDACT_PATHS = [
   'req.headers.authorization',
   'req.headers.cookie',

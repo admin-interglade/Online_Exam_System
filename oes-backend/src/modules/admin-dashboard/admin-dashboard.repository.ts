@@ -266,7 +266,7 @@ export class AdminDashboardRepository {
         select
           count(*) as total,
           count(*) filter (where status = 'IN_PROGRESS') as in_progress,
-          count(*) filter (where status in ('SUBMITTED', 'AUTO_SUBMITTED')) as submitted,
+          count(*) filter (where status in ('SUBMITTED', 'AUTO_SUBMITTED', 'FORCED_SUBMITTED')) as submitted,
           count(*) filter (where status = 'ABANDONED') as abandoned,
           count(*) filter (where status = 'DISQUALIFIED') as disqualified
         from exam_attempts

@@ -185,7 +185,7 @@ const dashboardExamSchema = z.object({
   attempts: z.object({
     total: count,
     inProgress: count,
-    /** SUBMITTED and AUTO_SUBMITTED. */
+    /** SUBMITTED, AUTO_SUBMITTED and FORCED_SUBMITTED. */
     submitted: count,
     abandoned: count,
     disqualified: count,

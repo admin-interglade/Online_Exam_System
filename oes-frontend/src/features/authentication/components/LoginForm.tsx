@@ -29,6 +29,7 @@ const FAILURE_TITLES = {
   locked: 'Account temporarily locked',
   verification: 'Verification required',
   disabled: 'Account unavailable',
+  examActive: 'Exam in progress on another device',
   other: 'Sign-in failed',
 } as const;
 

@@ -1,15 +1,38 @@
 import { type ApiError, normalizeApiError } from '@/services/api/api-error';
 import {
+  DEFAULT_PROCTORING_POLICY,
+  DEFAULT_RESUME_POLICY,
+  DEFAULT_SCORING_CONFIG,
   type ExamTemplate,
   type ExamTemplateOptions,
+  MAX_PRECISION,
+  MAX_RESUMES_LIMIT,
+  MAX_VIOLATIONS_LIMIT,
+  type MultipleChoiceScoring,
   type NavigationMode,
+  NEXT_LEVEL_MAX_LENGTH,
+  type ProctoringAction,
+  type ProctoringPolicy,
   type ProgressionType,
+  type ResumePolicy,
+  type ScoringConfig,
   type TemplateConfiguration,
   type TemplateLevelDefault,
   type TemplateLimits,
   type TemplateSectionInput,
   type TemplateType,
+  type TieBreaker,
 } from '@/types/exam-templates';
+
+import {
+  isRuleField,
+  ruleFieldLabel,
+  ruleFormField,
+  type RulesValues,
+  rulesValues,
+  toViolationRules,
+  validateRules,
+} from './rules-model';
 
 /*
  * The editor's form state. Inputs are kept as the text the administrator typed, so nothing is
@@ -32,7 +55,7 @@ export interface SectionValues {
   readonly minimumScore: string;
 }
 
-export interface TemplateValues {
+export interface TemplateValues extends RulesValues {
   readonly name: string;
   readonly categoryId: string | null;
   readonly examLevelId: string | null;
@@ -44,6 +67,28 @@ export interface TemplateValues {
   readonly passPercentage: string;
   readonly progressionType: ProgressionType;
   readonly progressionValue: string;
+  /** Resume policy (docs/exam-recovery-api.md). */
+  readonly resumeEnabled: boolean;
+  readonly maxResumes: string;
+  readonly allowNewTabResume: boolean;
+  readonly allowBrowserRestart: boolean;
+  /** Proctoring policy (docs/exam-submission-api.md). */
+  readonly proctorEnabled: boolean;
+  readonly maxViolations: string;
+  readonly flagAfter: string;
+  readonly proctorAction: ProctoringAction;
+  /** Scoring configuration (docs/exam-evaluation-api.md). */
+  readonly scorePrecision: string;
+  readonly percentagePrecision: string;
+  readonly allowNegativeScores: boolean;
+  /** Empty: not configured (multiple-choice questions then score nothing). */
+  readonly multipleChoice: MultipleChoiceScoring | '';
+  readonly sectionMinPercent: string;
+  /** In order of use: the first one that differs decides a tie. */
+  readonly tieBreakers: readonly TieBreaker[];
+  readonly nextLevel: string;
+  /** Per-section marking overrides: kept as the server sent them, not edited in this form. */
+  readonly scoringSections: ScoringConfig['sections'];
   readonly sections: readonly SectionValues[];
 }
 
@@ -97,6 +142,10 @@ export function emptyTemplate(): TemplateValues {
     passPercentage: '',
     progressionType: 'NONE',
     progressionValue: '',
+    ...resumeValues(DEFAULT_RESUME_POLICY),
+    ...proctoringValues(DEFAULT_PROCTORING_POLICY),
+    ...rulesValues(null),
+    ...scoringValues(DEFAULT_SCORING_CONFIG),
     sections: [emptySection()],
   };
 }
@@ -118,6 +167,48 @@ export function defaultSections(entry: TemplateLevelDefault): SectionValues[] {
 
 const numberText = (value: number | null) => (value === null ? '' : String(value));
 
+/** The form fields of a resume policy. */
+function resumeValues(policy: ResumePolicy) {
+  return {
+    resumeEnabled: policy.enabled,
+    maxResumes: String(policy.maxResumes),
+    allowNewTabResume: policy.allowNewTabResume,
+    allowBrowserRestart: policy.allowBrowserRestart,
+  };
+}
+
+/** The form fields of the scoring configuration. */
+function scoringValues(config: ScoringConfig) {
+  return {
+    scorePrecision: String(config.scorePrecision),
+    percentagePrecision: String(config.percentagePrecision),
+    allowNegativeScores: config.allowNegativeScores,
+    multipleChoice: config.multipleChoice ?? ('' as const),
+    sectionMinPercent: numberText(config.sectionMinimumPercentage),
+    tieBreakers: config.tieBreakers,
+    nextLevel: config.qualification.nextLevel ?? '',
+    scoringSections: config.sections,
+  };
+}
+
+/** A level code the way the backend stores it: "level 2" and "Level-2" both become LEVEL_2. */
+export function normalizeLevelCode(text: string): string {
+  return text
+    .trim()
+    .toUpperCase()
+    .replace(/[\s-]+/g, '_');
+}
+
+/** The form fields of a proctoring policy. */
+function proctoringValues(policy: ProctoringPolicy) {
+  return {
+    proctorEnabled: policy.enabled,
+    maxViolations: String(policy.maxViolations),
+    flagAfter: String(policy.flagAfter),
+    proctorAction: policy.action,
+  };
+}
+
 /** The form filled from a version returned by the backend. */
 export function valuesFromTemplate(template: ExamTemplate): TemplateValues {
   return {
@@ -132,6 +223,10 @@ export function valuesFromTemplate(template: ExamTemplate): TemplateValues {
     passPercentage: numberText(template.passing.overallPercentage),
     progressionType: template.progression.type,
     progressionValue: numberText(template.progression.value),
+    ...resumeValues(template.resumePolicy ?? DEFAULT_RESUME_POLICY),
+    ...proctoringValues(template.proctoringPolicy ?? DEFAULT_PROCTORING_POLICY),
+    ...rulesValues(template.violationRules),
+    ...scoringValues(template.scoringConfig ?? DEFAULT_SCORING_CONFIG),
     sections: template.sections.map((section) => ({
       key: nextKey(),
       name: section.name,
@@ -290,6 +385,52 @@ export function validateTemplate(
     errors.durationMinutes = `An exam can last at most ${String(limits.maxDurationMinutes)} minutes.`;
   }
   if (!values.navigationMode) errors.navigationMode = 'Choose how students move between sections.';
+  if (values.resumeEnabled) {
+    const resumes = parseWhole(values.maxResumes);
+    if (blank(values.maxResumes)) errors.maxResumes = 'Enter how many times a student may resume.';
+    else if (Number.isNaN(resumes) || resumes < 0 || resumes > MAX_RESUMES_LIMIT) {
+      errors.maxResumes = `Enter a whole number from 0 to ${String(MAX_RESUMES_LIMIT)}.`;
+    }
+  }
+
+  if (values.proctorMode === 'CUSTOM') Object.assign(errors, validateRules(values));
+  else if (values.proctorEnabled) {
+    const max = parseWhole(values.maxViolations);
+    const flag = parseWhole(values.flagAfter);
+    if (blank(values.maxViolations)) errors.maxViolations = 'Enter the number of violations.';
+    else if (Number.isNaN(max) || max < 1 || max > MAX_VIOLATIONS_LIMIT) {
+      errors.maxViolations = `Enter a whole number from 1 to ${String(MAX_VIOLATIONS_LIMIT)}.`;
+    }
+    if (blank(values.flagAfter)) errors.flagAfter = 'Enter after how many violations to flag.';
+    else if (Number.isNaN(flag) || flag < 1)
+      errors.flagAfter = 'Enter a whole number of 1 or more.';
+    else if (errors.maxViolations === undefined && flag > max) {
+      errors.flagAfter = 'Flagging cannot start after the limit. Enter a number up to the limit.';
+    }
+  }
+
+  for (const [field, label] of [
+    ['scorePrecision', 'score'],
+    ['percentagePrecision', 'percentage'],
+  ] as const) {
+    const digits = parseWhole(values[field]);
+    if (blank(values[field])) errors[field] = `Enter the decimals kept for the ${label}.`;
+    else if (Number.isNaN(digits) || digits > MAX_PRECISION) {
+      errors[field] = `Enter a whole number from 0 to ${String(MAX_PRECISION)}.`;
+    }
+  }
+  if (!blank(values.sectionMinPercent)) {
+    const minimum = parseDecimal(values.sectionMinPercent);
+    if (Number.isNaN(minimum) || minimum > 100) {
+      errors.sectionMinPercent = 'Enter a percentage from 0 to 100 with at most two decimals.';
+    }
+  }
+  if (!blank(values.nextLevel)) {
+    const code = normalizeLevelCode(values.nextLevel);
+    if (!/^[A-Z][A-Z0-9_]*$/.test(code) || code.length > NEXT_LEVEL_MAX_LENGTH) {
+      errors.nextLevel = `Use letters, numbers and spaces, starting with a letter (at most ${String(NEXT_LEVEL_MAX_LENGTH)} characters), for example "Level 2".`;
+    }
+  }
 
   if (values.sections.length === 0) errors.sections = 'Add at least one section.';
   else if (values.sections.length > limits.maxSections) {
@@ -358,7 +499,13 @@ function toSection(section: SectionValues): TemplateSectionInput {
  * The request body. Call only with values `validateTemplate` accepted. It holds exactly the
  * fields of the backend schema: no status, version or validation result is ever sent.
  */
-export function toConfiguration(values: TemplateValues): TemplateConfiguration {
+export function toConfiguration(
+  values: TemplateValues,
+  /** Whether the caller may change violation rules (Portal Admins); otherwise they are not sent. */
+  options: { rules?: boolean } = {},
+): TemplateConfiguration {
+  const custom = values.proctorMode === 'CUSTOM';
+  const rules = options.rules ?? true;
   return {
     name: values.name.trim(),
     categoryId: values.categoryId ?? '',
@@ -380,6 +527,38 @@ export function toConfiguration(values: TemplateValues): TemplateConfiguration {
             ? parseWhole(values.progressionValue)
             : parseDecimal(values.progressionValue),
     },
+    resumePolicy: {
+      enabled: values.resumeEnabled,
+      maxResumes: values.resumeEnabled ? parseWhole(values.maxResumes) : 0,
+      allowNewTabResume: values.allowNewTabResume,
+      allowBrowserRestart: values.allowBrowserRestart,
+      timerContinuesWhileOffline: true,
+    },
+    proctoringPolicy: custom
+      ? null
+      : {
+          enabled: values.proctorEnabled,
+          maxViolations: values.proctorEnabled
+            ? parseWhole(values.maxViolations)
+            : DEFAULT_PROCTORING_POLICY.maxViolations,
+          flagAfter: values.proctorEnabled
+            ? parseWhole(values.flagAfter)
+            : DEFAULT_PROCTORING_POLICY.flagAfter,
+          action: values.proctorAction,
+        },
+    ...(rules ? { violationRules: custom ? toViolationRules(values) : null } : {}),
+    scoringConfig: {
+      scorePrecision: parseWhole(values.scorePrecision),
+      percentagePrecision: parseWhole(values.percentagePrecision),
+      allowNegativeScores: values.allowNegativeScores,
+      multipleChoice: values.multipleChoice === '' ? null : values.multipleChoice,
+      sectionMinimumPercentage: optionalDecimal(values.sectionMinPercent),
+      tieBreakers: values.tieBreakers,
+      qualification: {
+        nextLevel: blank(values.nextLevel) ? null : normalizeLevelCode(values.nextLevel),
+      },
+      sections: values.scoringSections,
+    },
     sections: values.sections.map(toSection),
   };
 }
@@ -390,15 +569,28 @@ export function sameValues(a: TemplateValues, b: TemplateValues): boolean {
     JSON.stringify({
       ...values,
       sections: values.sections.map((section) => ({ ...section, key: '' })),
+      ruleEvents: values.ruleEvents.map((event) => ({ ...event, key: '' })),
+      ruleThresholds: values.ruleThresholds.map((threshold) => ({ ...threshold, key: '' })),
     });
   return comparable(a) === comparable(b);
 }
 
 /** Maps a backend field path (request body) to the form's field path. */
 export function toFormField(field: string): string {
+  const rule = ruleFormField(field);
+  if (rule !== null) return rule;
   if (field.startsWith('negativeMarking')) return 'negativeMarks';
   if (field.startsWith('passing')) return 'passPercentage';
   if (field.startsWith('progression')) return 'progressionValue';
+  if (field.startsWith('resumePolicy')) return 'maxResumes';
+  if (field === 'proctoringPolicy.flagAfter') return 'flagAfter';
+  if (field.startsWith('proctoringPolicy')) return 'maxViolations';
+  if (field === 'scoringConfig.scorePrecision') return 'scorePrecision';
+  if (field === 'scoringConfig.percentagePrecision') return 'percentagePrecision';
+  if (field === 'scoringConfig.sectionMinimumPercentage') return 'sectionMinPercent';
+  if (field.startsWith('scoringConfig.qualification')) return 'nextLevel';
+  if (field.startsWith('scoringConfig.tieBreakers')) return 'tieBreakers';
+  if (field.startsWith('scoringConfig')) return 'scorePrecision';
   const section = /^sections\.(\d+)\.(\w+)/.exec(field);
   if (section) return `sections.${section[1] ?? '0'}.${section[2] ?? ''}`;
   return field.startsWith('sections') ? 'sections' : field;
@@ -414,6 +606,13 @@ const KNOWN_FIELDS = new Set([
   'negativeMarks',
   'passPercentage',
   'progressionValue',
+  'maxResumes',
+  'maxViolations',
+  'flagAfter',
+  'scorePrecision',
+  'percentagePrecision',
+  'sectionMinPercent',
+  'nextLevel',
   'sections',
 ]);
 const SECTION_FIELDS = new Set([
@@ -427,7 +626,8 @@ const SECTION_FIELDS = new Set([
 ]);
 
 /** True when the form has a control for this path, so the summary can link to it. */
-export function isFormField(path: string, sectionCount: number): boolean {
+export function isFormField(path: string, sectionCount: number, rules?: RulesValues): boolean {
+  if (rules && isRuleField(path, rules)) return true;
   const section = /^sections\.(\d+)\.(\w+)$/.exec(path);
   if (section) return Number(section[1]) < sectionCount && SECTION_FIELDS.has(section[2] ?? '');
   return KNOWN_FIELDS.has(path);
@@ -450,7 +650,11 @@ export interface ServerErrors {
  * messages for administrators (docs/exam-templates-api.md); schema-level wording such as
  * "is not a known category" is replaced with the screen's own copy.
  */
-export function serverErrors(error: unknown, sectionCount: number): ServerErrors {
+export function serverErrors(
+  error: unknown,
+  sectionCount: number,
+  rules?: RulesValues,
+): ServerErrors {
   const apiError: ApiError = normalizeApiError(error);
   const fields: Record<string, string> = {};
   const general: string[] = [];
@@ -459,7 +663,7 @@ export function serverErrors(error: unknown, sectionCount: number): ServerErrors
     const message = /^[a-z]/.test(issue)
       ? (OWN_COPY[path] ?? 'This value is not accepted.')
       : issue;
-    if (isFormField(path, sectionCount)) fields[path] ??= message;
+    if (isFormField(path, sectionCount, rules)) fields[path] ??= message;
     else if (issue !== '') general.push(issue);
   }
   return { fields, general };
@@ -484,11 +688,20 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
   negativeMarks: 'Negative marking penalty',
   passPercentage: 'Overall passing percentage',
   progressionValue: 'Progression requirement',
+  maxResumes: 'Maximum resumes',
+  maxViolations: 'Violation limit',
+  flagAfter: 'Flag for review after',
+  scorePrecision: 'Score decimals',
+  percentagePrecision: 'Percentage decimals',
+  sectionMinPercent: 'Section minimum percentage',
+  nextLevel: 'Next level',
   sections: 'Sections',
 };
 
 /** A readable name for a field path, e.g. "Section 2: Question count". */
 export function fieldLabel(path: string): string {
+  const rule = ruleFieldLabel(path);
+  if (rule !== null) return rule;
   const section = /^sections\.(\d+)\.(\w+)$/.exec(path);
   if (section) {
     return `Section ${String(Number(section[1]) + 1)}: ${SECTION_FIELD_LABEL[section[2] ?? ''] ?? 'Value'}`;
@@ -509,7 +722,19 @@ export function orderedErrors(errors: FieldErrors): [string, string][] {
       return 1000 + Number(section[1]) * 10 + [...SECTION_FIELDS].indexOf(section[2] ?? '');
     }
     const order = ['name', 'categoryId', 'examLevelId', 'templateType', 'sections'];
-    const late = ['durationMinutes', 'navigationMode', 'negativeMarks', 'passPercentage'];
+    const late = [
+      'durationMinutes',
+      'navigationMode',
+      'maxResumes',
+      'maxViolations',
+      'flagAfter',
+      'scorePrecision',
+      'percentagePrecision',
+      'sectionMinPercent',
+      'nextLevel',
+      'negativeMarks',
+      'passPercentage',
+    ];
     if (order.includes(path)) return order.indexOf(path);
     return late.includes(path) ? 5000 + late.indexOf(path) : 6000;
   };

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import { type Kysely, sql } from 'kysely';
 
+import { CacheKeys, type CacheService } from '../../common/cache/index.js';
 import { AppError, type ErrorDetail } from '../../common/errors/app-error.js';
 import { buildPageMeta, toLimitOffset } from '../../common/http/pagination.js';
 import type { Principal } from '../../common/security/principal.js';
@@ -62,6 +63,7 @@ export class ConfigurationService {
       readonly db: Kysely<Database>;
       readonly audit: Auditor;
       readonly config: Pick<AppConfig, 'auth'>;
+      readonly cache?: CacheService;
     },
   ) {
     this.catalog = settingCatalog(deps.config);
@@ -163,6 +165,11 @@ export class ConfigurationService {
         updatedAt: changes.length > 0 ? now : null,
       };
     });
+
+    if (result.kind === 'applied' && result.updatedCount > 0 && this.deps.cache) {
+      // After commit only; a failed invalidation is logged by the cache and bounded by its TTL.
+      await this.deps.cache.deleteByPattern(CacheKeys.tenantSettingsPattern(organizationId));
+    }
 
     if (result.kind === 'rejected') {
       const { problems } = result;

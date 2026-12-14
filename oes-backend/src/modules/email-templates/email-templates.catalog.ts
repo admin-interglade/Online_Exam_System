@@ -107,6 +107,133 @@ export const EMAIL_EVENTS = {
     description: 'Sent automatically before an exam, at the configured reminder intervals.',
     placeholders: [studentName(true), examName(true), examDate(true), examLevel, schoolName],
   },
+  EXAM_SUBMISSION_RECEIPT: {
+    label: 'Exam submission receipt',
+    description: 'Sent once when an exam attempt is submitted, with its receipt number.',
+    placeholders: [
+      studentName(true),
+      examName(true),
+      {
+        name: 'submissionId',
+        description: 'The unique submission id',
+        required: true,
+        sample: 'a4c1f7e2-0000-4000-8000-000000000001',
+      },
+      {
+        name: 'receiptNumber',
+        description: 'The receipt number',
+        required: true,
+        sample: 'REC-2027-000123',
+      },
+      {
+        name: 'submittedAt',
+        description: 'When the exam was submitted, already formatted for the reader',
+        required: true,
+        sample: '15 January 2027, 10:55 am',
+      },
+      {
+        name: 'submissionType',
+        description: 'How it was submitted: Manual, Time expired or Proctor action',
+        required: true,
+        sample: 'Manual',
+      },
+      { name: 'answered', description: 'Answered questions', required: false, sample: '30' },
+      { name: 'unanswered', description: 'Unanswered questions', required: false, sample: '5' },
+      {
+        name: 'markedForReview',
+        description: 'Questions marked for review',
+        required: false,
+        sample: '3',
+      },
+    ],
+  },
+  LEVEL_ELIGIBILITY: {
+    label: 'Next level eligibility',
+    description:
+      'Sent once when a student qualifies for the next exam level and its exam is scheduled.',
+    placeholders: [
+      studentName(true),
+      {
+        name: 'levelName',
+        description: 'The level the student qualified for',
+        required: true,
+        sample: 'Level 2',
+      },
+      examName(true),
+      examDate(true),
+      {
+        name: 'examTime',
+        description: 'The exam time window, already formatted for the reader',
+        required: false,
+        sample: '9:00 am to 12:00 pm',
+      },
+      {
+        name: 'durationMinutes',
+        description: 'The exam duration in minutes',
+        required: false,
+        sample: '60',
+      },
+      {
+        name: 'link',
+        description: 'The link to the exam dashboard',
+        required: false,
+        sample: 'https://example.org/app/student/level-2',
+      },
+    ],
+  },
+  LEVEL3_UPDATE: {
+    label: 'Level 3 exam update (student)',
+    description:
+      'Sent to a student about the in-person Level 3 exam: shortlist, venue, changes, admit card.',
+    placeholders: [
+      studentName(true),
+      {
+        name: 'title',
+        description: 'The update headline',
+        required: true,
+        sample: 'Your Level 3 venue is allocated',
+      },
+      {
+        name: 'message',
+        description: 'The update text with the venue, date and time where relevant',
+        required: true,
+        sample: 'Venue: ABC Public School. Date: 15 December 2026. Reporting 8:30 am.',
+      },
+      examName(false),
+      {
+        name: 'link',
+        description: 'The link to the Level 3 page',
+        required: false,
+        sample: 'https://example.org/app/student/level-3',
+      },
+    ],
+  },
+  LEVEL3_SCHOOL_UPDATE: {
+    label: 'Level 3 exam update (school)',
+    description:
+      'Sent to the school administrators about their students in the in-person Level 3 exam.',
+    placeholders: [
+      {
+        name: 'schoolName',
+        description: 'The school',
+        required: true,
+        sample: 'Sample Public School',
+      },
+      {
+        name: 'title',
+        description: 'The update headline',
+        required: true,
+        sample: '12 students shortlisted for Level 3',
+      },
+      {
+        name: 'message',
+        description: 'The update text',
+        required: true,
+        sample: '12 students of your school were shortlisted for the Level 3 exam.',
+      },
+      examName(false),
+    ],
+  },
   BROADCAST_ANNOUNCEMENT: {
     label: 'Broadcast announcement',
     description: 'Sent when an administrator broadcasts an announcement to students.',

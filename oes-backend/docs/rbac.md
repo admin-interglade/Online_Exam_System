@@ -53,6 +53,9 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `questions:manage`                  | Create and change questions                                                | ✓         | ✓            |              |         |         |
 | `attempts:take`                     | Start and submit exam attempts                                             |           |              |              | ✓       |         |
 | `attempts:read`                     | View exam attempts                                                         | ✓         | ✓            | ✓            | ✓       |         |
+| `attempts:force-submit`             | Force-submit a running exam attempt (proctoring action)                    | ✓         | ✓            |              |         |         |
+| `level3:correct`                    | Correct finalized Level 3 attendance and results                           | ✓         | ✓            |              |         |         |
+| `logging:manage`                    | Read and temporarily change the runtime log level (audited)                |           | ✓            |              |         |         |
 | `results:read`                      | View results and performance                                               | ✓         | ✓            | ✓            | ✓       |         |
 | `results:publish`                   | Compute, override and publish results                                      | ✓         | ✓            |              |         |         |
 | `payments:create`                   | Pay registration and exam fees                                             |           |              |              | ✓       |         |
@@ -79,12 +82,26 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `notification-history:read`         | View own notification history                                              |           |              |              | ✓       |         |
 | `broadcasts:read`                   | View broadcast announcements, statistics and failed deliveries             |           | ✓            |              |         |         |
 | `broadcasts:manage`                 | Send, schedule, change and cancel broadcasts; configure exam reminders     |           | ✓            |              |         |         |
+| `study-materials:view`              | Browse, open and download published study materials                        |           |              |              | ✓       |         |
+| `improvement-plan:view`             | View own improvement plan, recommendations and progress                    |           |              |              | ✓       |         |
+| `certificates:read`                 | View issued certificates, their history and templates                      | ✓         | ✓            |              |         |         |
+| `certificates:manage`               | Regenerate and revoke certificates; retry failed generation                | ✓         | ✓            |              |         |         |
+| `certificate-templates:manage`      | Create, version, activate and deactivate certificate templates             | ✓         | ✓            |              |         |         |
+| `reattempt-rules:read`              | View the Level 1 re-attempt rules and their versions                       | ✓         | ✓            |              |         |         |
+| `reattempt-rules:manage`            | Change the Level 1 re-attempt rules and approve re-attempts                |           | ✓            |              |         |         |
+| `reattempt:use`                     | Check re-attempt eligibility and register for a re-attempt                 |           |              |              | ✓       |         |
 | `reports:read`                      | View reports                                                               | ✓         | ✓            | ✓            |         |         |
 | `audit-logs:read`                   | View the audit trail                                                       | ✓         |              |              |         |         |
 | `configuration:read`                | View system configuration and its change history                           | ✓         | ✓            |              |         |         |
 | `configuration:manage`              | Change system configuration                                                | ✓         | ✓            |              |         |         |
 | `system-settings:read`              | View system settings                                                       | ✓         |              |              |         |         |
 | `system-settings:manage`            | Create, change and delete system settings                                  | ✓         |              |              |         |         |
+| `queues:read`                       | View queue depth, consumers and dead-lettered messages                     | ✓         |              |              |         |         |
+| `queues:manage`                     | Replay or resolve dead-lettered messages                                   | ✓         |              |              |         |         |
+
+### Level 3 (in-person exam, docs/level3-api.md)
+
+Level 3 adds no permission code. `/api/v1/admin/exams/level-3/**`: every change needs `exams:read` + `exams:manage` and the Portal or Organization Admin role; reads (shortlist, allocations, admit card list and download) also accept a School Admin, confined to their own school's students. `/api/v1/student/exams/level-3/**` is the signed-in student's own data (`exams:read`, `attempts:take` for the attendance confirmation); no student id is ever sent. `GET /api/v1/exams/level-3/admit-cards/verify/:token` is public (rate limited, signed token, minimum data).
 
 ## How a protected request is authorized
 

@@ -1,9 +1,10 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { pino } from 'pino';
+import { type Logger, pino } from 'pino';
 
 import { type App, buildApp } from '../../src/app.js';
+import { type CacheService, disabledCacheService } from '../../src/common/cache/index.js';
 import { type PasswordHasher, ScryptPasswordHasher } from '../../src/common/security/password.js';
 import { NoSessionResolver, type SessionResolver } from '../../src/common/security/session.js';
 import { type AppConfig, loadConfig } from '../../src/config/index.js';
@@ -12,13 +13,14 @@ import {
   StaticFeatureFlagProvider,
 } from '../../src/config/settings.js';
 import { createDatabase } from '../../src/database/client.js';
-import { createIntegrations } from '../../src/integrations/index.js';
+import { createIntegrations, type Integrations } from '../../src/integrations/index.js';
 import { DbSessionResolver } from '../../src/modules/auth/index.js';
 import { DbTenantSettingsProvider } from '../../src/modules/system-settings/index.js';
 import { AuditService, InMemoryAuditSink } from '../../src/observability/audit/audit-service.js';
 import { DatabaseAuditSink } from '../../src/observability/audit/database-audit-sink.js';
 import { type HealthCheck, HealthRegistry } from '../../src/observability/health.js';
 import { NoopMetricsRecorder } from '../../src/observability/metrics.js';
+import { createQueueRuntime, type QueueRuntime } from '../../src/queue/index.js';
 
 /** Minimal valid environment for tests. The database URL is never connected to unless a test pings it. */
 export const TEST_ENV: Readonly<Record<string, string>> = {
@@ -88,7 +90,17 @@ export interface TestAppOptions {
   readonly databaseAudit?: boolean;
   /** Registers extra routes (e.g. a probe route) on the root router. */
   readonly routes?: (app: App) => void;
+  /** The cache (default: disabled, every read goes to PostgreSQL). */
+  readonly cache?: CacheService;
+  /** The queue runtime (default: the PostgreSQL broker on the test database). */
+  readonly queue?: (db: TestDb) => QueueRuntime;
+  /** Replaces individual integration adapters (e.g. a face-match provider that mismatches). */
+  readonly integrations?: Partial<Integrations>;
+  /** The application logger (default: silent). Structured-logging tests capture the lines. */
+  readonly logger?: (config: AppConfig) => Logger;
 }
+
+type TestDb = ReturnType<typeof createDatabase>['db'];
 
 function parseSetCookie(header: string): ResponseCookie {
   const [pair = '', ...attributes] = header.split(';').map((part) => part.trim());
@@ -153,7 +165,7 @@ function request(port: number, options: InjectOptions): Promise<InjectResponse> 
 
 export async function buildTestApp(options: TestAppOptions = {}) {
   const config = testConfig(options.env);
-  const logger = pino({ level: 'silent' });
+  const logger = options.logger?.(config) ?? pino({ level: 'silent' });
   const database = createDatabase(config, logger);
   const auditSink = new InMemoryAuditSink();
   const health = new HealthRegistry();
@@ -167,7 +179,7 @@ export async function buildTestApp(options: TestAppOptions = {}) {
     config,
     logger,
     db: database.db,
-    integrations: createIntegrations(config, logger),
+    integrations: { ...createIntegrations(config, logger), ...options.integrations },
     audit: new AuditService(
       options.databaseAudit ? new DatabaseAuditSink(database.db, auditSink) : auditSink,
     ),
@@ -183,6 +195,10 @@ export async function buildTestApp(options: TestAppOptions = {}) {
       : new EmptyTenantSettingsProvider(),
     metrics: new NoopMetricsRecorder(),
     health,
+    cache: options.cache ?? disabledCacheService(logger, new NoopMetricsRecorder()),
+    queue:
+      options.queue?.(database.db) ??
+      createQueueRuntime(config, database.db, new NoopMetricsRecorder()),
   });
   options.routes?.(app);
   app.onClose(() => database.db.destroy());

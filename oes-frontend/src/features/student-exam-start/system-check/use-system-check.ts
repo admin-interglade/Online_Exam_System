@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+import { logger } from '@/services/logger';
 import {
   SYSTEM_CHECK_NAMES,
   type SystemCheckLog,
@@ -73,10 +74,25 @@ export function useSystemCheck(
     if (log === null || Object.values(rowsRef.current).some((row) => row.status === 'CHECKING')) {
       return;
     }
+    const failedChecks = Object.values(rowsRef.current)
+      .filter((row) => row.status === 'FAILED')
+      .map((row) => row.check);
+    if (failedChecks.length > 0) {
+      logger.warn('System compatibility check failed', {
+        operation: 'exam.system_check',
+        errorCode: 'SYSTEM_CHECK_FAILED',
+        details: { failedChecks },
+      });
+    }
     try {
       await latest.current.report(log);
       if (run.current === runId) setLogNote(null);
-    } catch {
+    } catch (error) {
+      logger.warn('System check result could not be saved', {
+        operation: 'exam.system_check',
+        errorCode: 'SYSTEM_CHECK_REPORT_FAILED',
+        error,
+      });
       if (run.current === runId) {
         setLogNote('We could not save the result of this check. This does not affect your exam.');
       }
