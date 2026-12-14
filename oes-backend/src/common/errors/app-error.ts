@@ -213,6 +213,14 @@ export const ERROR_CODES = {
   RESULT_NOT_EVALUATED: 'RESULT_NOT_EVALUATED',
   PUBLICATION_ALREADY_SCHEDULED: 'PUBLICATION_ALREADY_SCHEDULED',
   PUBLICATION_NOT_SCHEDULED: 'PUBLICATION_NOT_SCHEDULED',
+  // Engagement campaigns (docs/engagement-campaigns-api.md)
+  CAMPAIGN_NOT_FOUND: 'CAMPAIGN_NOT_FOUND',
+  CAMPAIGN_INVALID: 'CAMPAIGN_INVALID',
+  CAMPAIGN_VERSION_CONFLICT: 'CAMPAIGN_VERSION_CONFLICT',
+  CAMPAIGN_NAME_TAKEN: 'CAMPAIGN_NAME_TAKEN',
+  ENGAGEMENT_NOTIFICATION_NOT_FOUND: 'ENGAGEMENT_NOTIFICATION_NOT_FOUND',
+  ENGAGEMENT_EVENT_REJECTED: 'ENGAGEMENT_EVENT_REJECTED',
+  MATERIAL_NOT_ELIGIBLE: 'MATERIAL_NOT_ELIGIBLE',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -395,6 +403,13 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   RESULT_NOT_EVALUATED: 409,
   PUBLICATION_ALREADY_SCHEDULED: 409,
   PUBLICATION_NOT_SCHEDULED: 409,
+  CAMPAIGN_NOT_FOUND: 404,
+  CAMPAIGN_INVALID: 422,
+  CAMPAIGN_VERSION_CONFLICT: 409,
+  CAMPAIGN_NAME_TAKEN: 409,
+  ENGAGEMENT_NOTIFICATION_NOT_FOUND: 404,
+  ENGAGEMENT_EVENT_REJECTED: 400,
+  MATERIAL_NOT_ELIGIBLE: 422,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -607,6 +622,14 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   PUBLICATION_ALREADY_SCHEDULED:
     'A publication is already scheduled for this exam. Cancel it before scheduling another.',
   PUBLICATION_NOT_SCHEDULED: 'No publication is scheduled for this exam.',
+  CAMPAIGN_NOT_FOUND: 'This campaign was not found.',
+  CAMPAIGN_INVALID: 'This campaign is not configured correctly.',
+  CAMPAIGN_VERSION_CONFLICT:
+    'This campaign was changed by someone else. Reload it and apply your changes again.',
+  CAMPAIGN_NAME_TAKEN: 'A campaign with this name already exists.',
+  ENGAGEMENT_NOTIFICATION_NOT_FOUND: 'This notification was not found.',
+  ENGAGEMENT_EVENT_REJECTED: 'This activity cannot be recorded.',
+  MATERIAL_NOT_ELIGIBLE: 'This study material cannot be announced.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

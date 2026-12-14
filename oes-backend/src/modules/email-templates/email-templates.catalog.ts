@@ -49,6 +49,30 @@ const examDate = (required: boolean): PlaceholderDefinition => ({
   required,
   sample: '15 January 2027',
 });
+const materialTitle: PlaceholderDefinition = {
+  name: 'materialTitle',
+  description: 'The title of the new study material',
+  required: true,
+  sample: 'Number Systems: Practice Notes',
+};
+const daysToExam = (required: boolean): PlaceholderDefinition => ({
+  name: 'daysToExam',
+  description: 'How many days are left until the exam',
+  required,
+  sample: '14',
+});
+const actionUrl: PlaceholderDefinition = {
+  name: 'actionUrl',
+  description: 'The link to open in the student portal',
+  required: false,
+  sample: 'https://portal.example.com/app/student/study-materials',
+};
+const reminderStep: PlaceholderDefinition = {
+  name: 'reminderStep',
+  description: 'Which reminder this is: 1 for the first, higher for the stronger follow-ups',
+  required: false,
+  sample: '1',
+};
 const paymentAmount: PlaceholderDefinition = {
   name: 'paymentAmount',
   description: 'The amount with its currency',
@@ -253,6 +277,39 @@ export const EMAIL_EVENTS = {
       studentName(false),
       schoolName,
     ],
+  },
+  // Optional engagement messages for students who have not qualified (docs/engagement-campaigns-api.md).
+  ENGAGEMENT_NEW_MATERIAL: {
+    label: 'Engagement: new study material',
+    description: 'Optional message when study material they can see is published.',
+    placeholders: [studentName(true), materialTitle, actionUrl, schoolName],
+  },
+  ENGAGEMENT_PRACTICE_REMINDER: {
+    label: 'Engagement: practice reminder',
+    description: 'Optional reminder to keep practising after a period without study activity.',
+    placeholders: [studentName(true), reminderStep, actionUrl, schoolName],
+  },
+  ENGAGEMENT_NO_ACTIVITY: {
+    label: 'Engagement: no recent activity',
+    description: 'Optional nudge to a student with no study activity for some days.',
+    placeholders: [studentName(true), reminderStep, actionUrl, schoolName],
+  },
+  ENGAGEMENT_REATTEMPT_UPCOMING: {
+    label: 'Engagement: re-attempt coming up',
+    description: 'Optional countdown before the next Level 1 re-attempt deadline or exam.',
+    placeholders: [
+      studentName(true),
+      examName(true),
+      examDate(true),
+      daysToExam(true),
+      actionUrl,
+      schoolName,
+    ],
+  },
+  ENGAGEMENT_REATTEMPT_REGISTRATION_OPEN: {
+    label: 'Engagement: re-attempt registration open',
+    description: 'Optional message when registration opens for the next Level 1 re-attempt.',
+    placeholders: [studentName(true), examName(true), examDate(false), actionUrl, schoolName],
   },
 } as const satisfies Record<string, EmailEventDefinition>;
 

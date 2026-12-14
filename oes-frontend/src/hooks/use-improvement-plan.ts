@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { type ApiError } from '@/services/api/api-error';
+import { reportEngagementEvent } from '@/services/engagement/engagement-events';
 import {
   IMPROVEMENT_PLAN_QUERY_KEY,
   improvementPlanKeys,
@@ -94,6 +95,9 @@ export function useStartPlanPractice() {
     mutationFn: (practiceTestId: string) => improvementPlanService.startPractice(practiceTestId),
     retry: false,
     meta: OWN_ERROR_UI,
+    onSuccess: (_started, practiceTestId) => {
+      reportEngagementEvent({ eventType: 'PRACTICE_STARTED', practiceTestId });
+    },
     onSettled: () =>
       Promise.all([
         invalidate(),

@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { reportEngagementEvent } from '@/services/engagement/engagement-events';
 import {
   STUDENT_MATERIAL_QUERY_KEYS,
   studentStudyMaterialService,
@@ -179,7 +180,12 @@ export function useStudentMaterials(query: StudentMaterialQuery) {
 export function useStudentMaterial(id: string) {
   return useQuery({
     queryKey: STUDENT_MATERIAL_QUERY_KEYS.detail(id),
-    queryFn: ({ signal }) => studentStudyMaterialService.fetchMaterial(id, signal),
+    queryFn: async ({ signal }) => {
+      const material = await studentStudyMaterialService.fetchMaterial(id, signal);
+      // Background report for engagement campaigns; never awaited, never fails the read.
+      reportEngagementEvent({ eventType: 'MATERIAL_VIEWED', materialId: id });
+      return material;
+    },
     enabled: id !== '',
     gcTime: 0,
     staleTime: Infinity,
@@ -192,6 +198,9 @@ export function useStudentMaterial(id: string) {
 export function useDownloadStudentMaterial() {
   return useMutation({
     mutationFn: (id: string) => studentStudyMaterialService.download(id),
+    onSuccess: (_download, id) => {
+      reportEngagementEvent({ eventType: 'MATERIAL_DOWNLOADED', materialId: id });
+    },
     meta: OWN_ERROR_UI,
   });
 }

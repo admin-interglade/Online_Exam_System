@@ -123,6 +123,8 @@ export interface NotificationPreferencesTable {
   whatsapp: Generated<boolean>;
   email: Generated<boolean>;
   promotional: Generated<boolean>;
+  /** Optional in-app engagement messages (migration 202612230001, docs/engagement-campaigns-api.md). */
+  in_app_engagement: Generated<boolean>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

@@ -323,6 +323,35 @@ export class MessageNotificationsRepository {
       .execute();
   }
 
+  /**
+   * Ends the messages of one business record that are still waiting (not yet claimed by the
+   * delivery job). They become EXPIRED: nothing was sent. Returns the cancelled ids.
+   */
+  async cancelQueued(
+    organizationId: string,
+    referenceModule: string,
+    referenceId: string,
+    now: Date,
+  ): Promise<string[]> {
+    const rows = await this.db
+      .updateTable('message_notifications')
+      .set({
+        status: 'EXPIRED',
+        failed_at: now,
+        failure_code: 'cancelled',
+        failure_reason: 'Cancelled before sending.',
+        locked_until: null,
+      })
+      .where('organization_id', '=', organizationId)
+      .where('reference_module', '=', referenceModule)
+      .where('reference_id', '=', referenceId)
+      .where('status', '=', 'QUEUED')
+      .where((eb) => eb.or([eb('locked_until', 'is', null), eb('locked_until', '<', now)]))
+      .returning('id')
+      .execute();
+    return rows.map((row) => row.id);
+  }
+
   /** Records that a signed callback arrived for these organizations (channel health). */
   async touchWebhook(organizationIds: readonly string[], provider: string, at: Date) {
     for (const organizationId of organizationIds) {

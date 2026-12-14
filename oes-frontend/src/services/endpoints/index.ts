@@ -33,6 +33,10 @@ export {
 // export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
 export { EMAIL_NOTIFICATION_ENDPOINTS, EMAIL_TEMPLATE_ENDPOINTS } from './email-endpoints';
 export {
+  ENGAGEMENT_CAMPAIGN_ENDPOINTS,
+  STUDENT_ENGAGEMENT_ENDPOINTS,
+} from './engagement-endpoints';
+export {
   EXAM_SCHEDULING_ENDPOINTS,
   STUDENT_EXAM_EVENT_ENDPOINTS,
 } from './exam-scheduling-endpoints';

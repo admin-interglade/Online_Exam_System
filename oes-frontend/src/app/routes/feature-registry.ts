@@ -10,6 +10,7 @@ import { competitionRegistrationModule } from '@/features/competition-registrati
 import { dashboardsModule } from '@/features/dashboards/routes';
 import { emailNotificationsModule } from '@/features/email-notifications/routes';
 import { emailTemplatesModule } from '@/features/email-templates/routes';
+import { engagementCampaignsModule } from '@/features/engagement-campaigns/routes';
 import { examEvaluationModule } from '@/features/exam-evaluation/routes';
 import { examHistoryModule } from '@/features/exam-history/routes';
 import { examSchedulingModule } from '@/features/exam-scheduling/routes';
@@ -47,6 +48,7 @@ import { schoolStudentsModule } from '@/features/school-students/routes';
 import { schoolsModule } from '@/features/schools/routes';
 import { smsTemplatesModule } from '@/features/sms-templates/routes';
 import { studentCategoriesModule } from '@/features/student-categories/routes';
+import { studentEngagementModule } from '@/features/student-engagement/routes';
 import { studentExamEventsModule } from '@/features/student-exam-events/routes';
 import { studentExamResultModule } from '@/features/student-exam-result/routes';
 import { studentExamRunnerModule } from '@/features/student-exam-runner/routes';
@@ -131,6 +133,8 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   examHistoryModule,
   myExamsModule,
   reattemptRulesModule,
+  engagementCampaignsModule,
+  studentEngagementModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */

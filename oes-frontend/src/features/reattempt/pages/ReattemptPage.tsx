@@ -13,6 +13,7 @@ import {
 import { EligibleView } from '../components/EligibleView';
 import { NotEligibleView } from '../components/NotEligibleView';
 import { RegistrationPanel } from '../components/RegistrationPanel';
+import { UpcomingReminders } from '../components/UpcomingReminders';
 import { REATTEMPT_CONTENT } from '../content/reattempt-content';
 import {
   type RegistrationSummary,
@@ -111,6 +112,7 @@ export function ReattemptPage() {
       ) : (
         data && <NotEligibleView eligibility={data} />
       )}
+      <UpcomingReminders enabled={data?.eligible === true && !summary} />
       {registrationId !== null && registration.isError && !summary && (
         <Alert status="warning">{REATTEMPT_CONTENT.registration.loadError}</Alert>
       )}

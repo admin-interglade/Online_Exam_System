@@ -55,6 +55,8 @@ export function useForm<TValues extends Record<string, unknown>>({
   onSubmit,
 }: UseFormOptions<TValues>) {
   const [values, setValues] = useState<TValues>(initialValues);
+  // The latest values, so several `setFieldValue` calls in one event all take effect.
+  const valuesRef = useRef<TValues>(initialValues);
   const [errors, setErrors] = useState<FieldErrors<TValues>>({});
   const [touched, setTouched] = useState<Touched<TValues>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -73,11 +75,12 @@ export function useForm<TValues extends Record<string, unknown>>({
 
   const setFieldValue = useCallback(
     <K extends keyof TValues>(name: K, value: TValues[K]) => {
-      const next = { ...values, [name]: value };
+      const next = { ...valuesRef.current, [name]: value };
+      valuesRef.current = next;
       setValues(next);
       if (touched[name]) setErrors((prev) => ({ ...prev, [name]: validateField(name, next) }));
     },
-    [touched, validateField, values],
+    [touched, validateField],
   );
 
   const touchField = useCallback(
@@ -161,6 +164,7 @@ export function useForm<TValues extends Record<string, unknown>>({
     (nextValues?: TValues) => {
       const target = nextValues ?? baseline;
       setBaseline(target);
+      valuesRef.current = target;
       setValues(target);
       setErrors({});
       setTouched({});

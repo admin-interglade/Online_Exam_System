@@ -17,6 +17,11 @@ import {
   studentEmailHistoryModule,
 } from './email-notifications/index.js';
 import { emailTemplatesModule } from './email-templates/index.js';
+import {
+  engagementCampaignsModule,
+  engagementMetricsModule,
+  engagementStudentModule,
+} from './engagement/index.js';
 import { examAttemptsModule, examAttemptsService } from './exam-attempts/index.js';
 import { examEvaluationModule, studentExamResultModule } from './exam-evaluation/index.js';
 import { examIdentityModule } from './exam-identity/index.js';
@@ -198,6 +203,9 @@ export const appModules: readonly AppModule[] = [
   examRegistrationsModule,
   studyMaterialsAdminModule,
   studyMaterialsStudentModule,
+  engagementCampaignsModule,
+  engagementMetricsModule,
+  engagementStudentModule,
 ];
 
 export type { AppModule } from './module.types.js';

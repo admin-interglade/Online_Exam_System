@@ -39,6 +39,18 @@ export const ROUTES = {
   STUDENT_EXAM_HISTORY: '/app/student/exam-history',
   /** Admin: Level 1 re-attempt rules and their version history. */
   REATTEMPT_RULES: '/app/exams/level-1/reattempt-rules',
+  /** Admin: engagement campaigns (list, create, detail, edit) and the engagement dashboard. */
+  ENGAGEMENT_CAMPAIGNS: '/app/engagement/campaigns',
+  ENGAGEMENT_CAMPAIGN_NEW: '/app/engagement/campaigns/new',
+  ENGAGEMENT_CAMPAIGN_DETAIL_PATTERN: '/app/engagement/campaigns/:campaignId',
+  ENGAGEMENT_CAMPAIGN_EDIT_PATTERN: '/app/engagement/campaigns/:campaignId/edit',
+  ENGAGEMENT_DASHBOARD: '/app/engagement/dashboard',
+  /** Student: engagement messages and the communication preferences. */
+  STUDENT_ENGAGEMENT_NOTIFICATIONS: '/app/student/engagement-messages',
+  STUDENT_COMMUNICATION_PREFERENCES: '/app/student/communication-preferences',
+  /** Admin screens where the wording of campaign emails and SMS is edited. */
+  EMAIL_TEMPLATES: '/app/email-templates',
+  SMS_TEMPLATES: '/app/sms-templates',
   STUDENT_STUDY_MATERIALS: '/app/student/study-materials',
   STUDENT_EXAM_EVENTS: '/app/student/exam-events',
   /** Practice test home; `/app/practice/:attemptId` opens an attempt by id. */

@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { type ApiError } from '@/services/api/api-error';
+import { reportEngagementEvent } from '@/services/engagement/engagement-events';
 import {
   PRACTICE_QUERY_KEY,
   practiceAttemptQueryKey,
@@ -37,6 +38,9 @@ export function useCreatePracticeAttempt() {
     mutationFn: (categoryId: string | null) => practiceTestService.createAttempt(categoryId),
     retry: false,
     meta: { suppressErrorNotification: true },
+    onSuccess: () => {
+      reportEngagementEvent({ eventType: 'PRACTICE_STARTED' });
+    },
     onSettled: () =>
       Promise.all([
         queryClient.invalidateQueries({ queryKey: [...PRACTICE_QUERY_KEY, 'info'] }),

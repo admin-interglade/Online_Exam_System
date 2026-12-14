@@ -90,6 +90,10 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `reattempt-rules:read`              | View the Level 1 re-attempt rules and their versions                       | ✓         | ✓            |              |         |         |
 | `reattempt-rules:manage`            | Change the Level 1 re-attempt rules and approve re-attempts                |           | ✓            |              |         |         |
 | `reattempt:use`                     | Check re-attempt eligibility and register for a re-attempt                 |           |              |              | ✓       |         |
+| `engagement-campaigns:read`         | View engagement campaigns and their runs                                   | ✓         | ✓            |              |         |         |
+| `engagement-campaigns:manage`       | Create, change, pause and resume engagement campaigns                      | ✓         | ✓            |              |         |         |
+| `engagement-metrics:read`           | View engagement campaign metrics                                           | ✓         | ✓            |              |         |         |
+| `engagement:use`                    | Use engagement notifications, communication preferences and reminders      |           |              |              | ✓       |         |
 | `reports:read`                      | View reports                                                               | ✓         | ✓            | ✓            |         |         |
 | `audit-logs:read`                   | View the audit trail                                                       | ✓         |              |              |         |         |
 | `configuration:read`                | View system configuration and its change history                           | ✓         | ✓            |              |         |         |

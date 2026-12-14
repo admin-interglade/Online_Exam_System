@@ -247,6 +247,36 @@ export class ReattemptEligibility {
     return result;
   }
 
+  /**
+   * What the engagement campaigns need: whether the student is eligible for a re-attempt and the
+   * cycles they could register for (not registered yet), nearest first. Empty when not eligible.
+   */
+  async upcomingCycles(studentId: string): Promise<{
+    eligible: boolean;
+    cycles: {
+      examId: string;
+      name: string;
+      startsAt: Date;
+      registrationOpensAt: Date | null;
+      registrationClosesAt: Date | null;
+    }[];
+  }> {
+    const student = await new ReattemptRepository(this.deps.db).findStudent(studentId);
+    if (!student) return { eligible: false, cycles: [] };
+    const context = await this.load(student, this.deps.db);
+    if (context.evaluation.reasonCode !== null) return { eligible: false, cycles: [] };
+    return {
+      eligible: true,
+      cycles: context.cycles.map((cycle) => ({
+        examId: cycle.examId,
+        name: cycle.name,
+        startsAt: cycle.startsAt,
+        registrationOpensAt: cycle.registrationOpensAt,
+        registrationClosesAt: cycle.registrationClosesAt,
+      })),
+    };
+  }
+
   /** What the improvement plan shows: whether a re-attempt is possible and for which exam. */
   async outlook(studentId: string): Promise<{
     possible: boolean;

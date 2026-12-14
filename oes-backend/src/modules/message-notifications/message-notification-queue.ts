@@ -190,4 +190,39 @@ export class MessageNotificationQueue {
     });
     return { queued: true, notificationId: row.id, duplicate: false };
   }
+
+  /**
+   * Ends the messages of one business record that are still waiting (for example when the student
+   * is no longer eligible for the campaign). Messages already being sent or sent are left alone.
+   * Returns how many.
+   */
+  async cancelQueued(
+    db: DbExecutor,
+    input: {
+      organizationId: string;
+      reference: { module: string; id: string };
+      reason?: string;
+      now?: Date;
+    },
+  ): Promise<number> {
+    const now = input.now ?? new Date();
+    const notifications = new MessageNotificationsRepository(db);
+    const ids = await notifications.cancelQueued(
+      input.organizationId,
+      input.reference.module,
+      input.reference.id,
+      now,
+    );
+    for (const id of ids) {
+      await notifications.insertEvent({
+        notificationId: id,
+        from: 'QUEUED',
+        to: 'EXPIRED',
+        source: 'SYSTEM',
+        detail: input.reason ?? 'Cancelled before sending',
+        occurredAt: now,
+      });
+    }
+    return ids.length;
+  }
 }

@@ -478,6 +478,17 @@ export const envSchema = z
     LEADERBOARD_RATE_LIMIT_MAX: int(120, 1, 10_000),
     LEADERBOARD_RATE_LIMIT_WINDOW_MS: int(60_000, 1_000),
 
+    // Engagement campaigns (docs/engagement-campaigns-api.md). The sweep runs every
+    // ENGAGEMENT_SWEEP_INTERVAL_MINUTES in a process with jobs enabled; set
+    // ENGAGEMENT_WORKER_ENABLED=false to switch campaign sending off (the API still serves).
+    // Audiences are read in batches of ENGAGEMENT_SWEEP_BATCH_SIZE students. Student activity
+    // events per account per window: ENGAGEMENT_EVENTS_RATE_LIMIT_*.
+    ENGAGEMENT_WORKER_ENABLED: flag(true),
+    ENGAGEMENT_SWEEP_INTERVAL_MINUTES: int(15, 1, 1_440),
+    ENGAGEMENT_SWEEP_BATCH_SIZE: int(200, 10, 1_000),
+    ENGAGEMENT_EVENTS_RATE_LIMIT_MAX: int(120, 1, 10_000),
+    ENGAGEMENT_EVENTS_RATE_LIMIT_WINDOW_MS: int(60_000, 1_000),
+
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   })

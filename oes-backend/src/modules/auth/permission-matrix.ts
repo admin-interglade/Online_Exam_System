@@ -271,6 +271,27 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     description: 'Check re-attempt eligibility and register for a re-attempt',
     roles: [STUDENT],
   },
+  // Engagement campaigns and reminders (migration 202612230001, docs/engagement-campaigns-api.md)
+  {
+    code: 'engagement-campaigns:read',
+    description: 'View engagement campaigns and their runs',
+    roles: CENTRAL,
+  },
+  {
+    code: 'engagement-campaigns:manage',
+    description: 'Create, change, pause and resume engagement campaigns',
+    roles: CENTRAL,
+  },
+  {
+    code: 'engagement-metrics:read',
+    description: 'View engagement campaign metrics',
+    roles: CENTRAL,
+  },
+  {
+    code: 'engagement:use',
+    description: 'Use engagement notifications, communication preferences and reminders',
+    roles: [STUDENT],
+  },
   // Reporting, audit, configuration
   { code: 'reports:read', description: 'View reports', roles: ADMINS },
   { code: 'audit-logs:read', description: 'View the audit trail', roles: [ORGANIZATION_ADMIN] },

@@ -285,6 +285,16 @@ export interface AppConfig {
     /** Student leaderboard reads per account per window. */
     readonly rateLimit: { readonly max: number; readonly windowMs: number };
   };
+  readonly engagement: {
+    /** Whether this process sends engagement campaigns in the background (needs jobs.enabled too). */
+    readonly workerEnabled: boolean;
+    /** Minutes between two sweeps of the active campaigns. */
+    readonly sweepIntervalMinutes: number;
+    /** Students read per batch while evaluating an audience. */
+    readonly sweepBatchSize: number;
+    /** Student activity events per account per window. */
+    readonly eventsRateLimit: { readonly max: number; readonly windowMs: number };
+  };
 }
 
 /** Thrown when the environment is invalid. Lists variable names only, never their values. */
@@ -549,6 +559,15 @@ export function loadConfig(
       rateLimit: {
         max: env.LEADERBOARD_RATE_LIMIT_MAX,
         windowMs: env.LEADERBOARD_RATE_LIMIT_WINDOW_MS,
+      },
+    },
+    engagement: {
+      workerEnabled: env.ENGAGEMENT_WORKER_ENABLED,
+      sweepIntervalMinutes: env.ENGAGEMENT_SWEEP_INTERVAL_MINUTES,
+      sweepBatchSize: env.ENGAGEMENT_SWEEP_BATCH_SIZE,
+      eventsRateLimit: {
+        max: env.ENGAGEMENT_EVENTS_RATE_LIMIT_MAX,
+        windowMs: env.ENGAGEMENT_EVENTS_RATE_LIMIT_WINDOW_MS,
       },
     },
     studyMaterials: {

@@ -38,6 +38,17 @@ const shared = (code: EmailEventType): MessageEventDefinition => ({
   emailFallback: true,
 });
 
+/** An optional engagement email event as a promotional message event (never mandatory). */
+const engagement = (code: EmailEventType): MessageEventDefinition => ({
+  label: EMAIL_EVENTS[code].label,
+  description: EMAIL_EVENTS[code].description,
+  placeholders: EMAIL_EVENTS[code].placeholders,
+  mandatory: false,
+  sensitive: false,
+  promotional: true,
+  emailFallback: false,
+});
+
 export const MESSAGE_EVENTS = {
   OTP_VERIFICATION: {
     label: 'One-time password',
@@ -81,6 +92,12 @@ export const MESSAGE_EVENTS = {
   EXAM_RESULT: shared('EXAM_RESULT'),
   // A broadcast chooses its own channels, so a failed SMS is not repeated as an email.
   BROADCAST_ANNOUNCEMENT: { ...shared('BROADCAST_ANNOUNCEMENT'), emailFallback: false },
+  // Optional engagement messages (docs/engagement-campaigns-api.md): promotional, no email fallback.
+  ENGAGEMENT_NEW_MATERIAL: engagement('ENGAGEMENT_NEW_MATERIAL'),
+  ENGAGEMENT_PRACTICE_REMINDER: engagement('ENGAGEMENT_PRACTICE_REMINDER'),
+  ENGAGEMENT_NO_ACTIVITY: engagement('ENGAGEMENT_NO_ACTIVITY'),
+  ENGAGEMENT_REATTEMPT_UPCOMING: engagement('ENGAGEMENT_REATTEMPT_UPCOMING'),
+  ENGAGEMENT_REATTEMPT_REGISTRATION_OPEN: engagement('ENGAGEMENT_REATTEMPT_REGISTRATION_OPEN'),
   PROMOTIONAL_MESSAGE: {
     label: 'Promotional message',
     description: 'Offers and other optional messages. Sent only to students who opted in.',
