@@ -7,7 +7,15 @@ import {
   type CacheTtlPolicy,
   paperTtlSeconds,
 } from '../../common/cache/index.js';
+import { AppError } from '../../common/errors/app-error.js';
 import type { DbExecutor } from '../../database/transaction.js';
+import {
+  exclusionActive,
+  planFixedPaper,
+  type SelectionContext,
+  type SelectionRecord,
+  selectionRecord,
+} from '../reattempt/index.js';
 
 import {
   composeAttemptPaper,
@@ -241,12 +249,35 @@ export interface TakenPaper {
   readonly snapshot: StoredSnapshot;
   /** A pre-generated STUDENT paper: mark it consumed once the attempt row exists. */
   readonly consume: boolean;
+  /** How the questions were selected (re-attempt policy), stored on the attempt; null without one. */
+  readonly selection: SelectionRecord | null;
+}
+
+/**
+ * A paper that is the same for everybody (the exam's own questions, a shared cached paper) may
+ * repeat questions this student has seen. A re-attempt policy decides: strict refuses (409
+ * INSUFFICIENT_NEW_QUESTIONS), limited reuse allows up to its limit and lists what repeats.
+ */
+function selectionOfFixedPaper(
+  questionIds: readonly string[],
+  context: SelectionContext | undefined,
+): SelectionRecord | null {
+  if (!context) return null;
+  if (!exclusionActive(context)) return selectionRecord(context, []);
+  const plan = planFixedPaper(questionIds, context);
+  if (plan.kind === 'INSUFFICIENT') throw new AppError('INSUFFICIENT_NEW_QUESTIONS');
+  return selectionRecord(context, plan.kind === 'REUSED' ? plan.reused : []);
 }
 
 /**
  * The paper for an attempt that is starting (inside the start transaction). Order of preference:
  * the exam's COMMON paper, the student's pre-generated paper, else a paper composed now (and
  * persisted). Null when the exam cannot be composed (EXAM_NOT_READY).
+ *
+ * A re-attempt selection (`input.selection`) is applied to every source, so a cached or
+ * pre-generated paper that violates it is never served: a shared paper is checked against the
+ * student's history, and a pre-generated paper that contains a question the student has seen is
+ * retired in favour of one composed without it.
  */
 export async function takePaperForAttempt(
   trx: DbExecutor,
@@ -268,7 +299,14 @@ export async function takePaperForAttempt(
     .where('scope', '=', 'COMMON')
     .executeTakeFirst();
   if (common && (await validFor(common, common.created_at))) {
-    return { snapshot: toStored(common), consume: false };
+    return {
+      snapshot: toStored(common),
+      consume: false,
+      selection: selectionOfFixedPaper(
+        common.questions.map((question) => question.questionId),
+        input.selection,
+      ),
+    };
   }
 
   const pendingOf = () =>
@@ -284,10 +322,20 @@ export async function takePaperForAttempt(
       .executeTakeFirst();
   const pending = await pendingOf();
   if (pending) {
-    if (await validFor(pending, pending.created_at)) {
-      return { snapshot: toStored(pending), consume: true };
+    const context = input.selection;
+    const seenBefore =
+      context !== undefined &&
+      exclusionActive(context) &&
+      pending.questions.some((question) => context.seen.has(question.questionId));
+    if (!seenBefore && (await validFor(pending, pending.created_at))) {
+      return {
+        snapshot: toStored(pending),
+        consume: true,
+        selection: context ? selectionRecord(context, []) : null,
+      };
     }
-    // Stale: retire it (consumed without an attempt) so a fresh paper can take its place.
+    // Stale, or it holds questions this student has seen: retire it (consumed without an
+    // attempt) so a fresh paper can take its place.
     await trx
       .updateTable('exam_paper_snapshots')
       .set({ consumed_at: sql<Date>`now()` })
@@ -309,10 +357,34 @@ export async function takePaperForAttempt(
     source: 'START',
     questions: composed.questions,
   });
-  if (snapshot) return { snapshot, consume: scope === 'STUDENT' };
-  // The pre-warm worker committed this student's paper in the meantime: use that one.
+  const selection = composed.fixed
+    ? selectionOfFixedPaper(
+        composed.questions.map((question) => question.questionId),
+        input.selection,
+      )
+    : input.selection
+      ? selectionRecord(input.selection, composed.reusedQuestionIds)
+      : null;
+  if (snapshot) return { snapshot, consume: scope === 'STUDENT', selection };
+  // The pre-warm worker committed this student's paper in the meantime: use that one, unless it
+  // holds questions this student has seen.
   const raced = await pendingOf();
-  return raced ? { snapshot: toStored(raced), consume: true } : null;
+  const context = input.selection;
+  if (
+    raced &&
+    context &&
+    exclusionActive(context) &&
+    raced.questions.some((question) => context.seen.has(question.questionId))
+  ) {
+    return null;
+  }
+  return raced
+    ? {
+        snapshot: toStored(raced),
+        consume: true,
+        selection: context ? selectionRecord(context, []) : null,
+      }
+    : null;
 }
 
 /** Links a STUDENT paper to the attempt that uses it (once). */

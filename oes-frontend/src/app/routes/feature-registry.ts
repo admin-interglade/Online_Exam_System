@@ -11,6 +11,7 @@ import { dashboardsModule } from '@/features/dashboards/routes';
 import { emailNotificationsModule } from '@/features/email-notifications/routes';
 import { emailTemplatesModule } from '@/features/email-templates/routes';
 import { examEvaluationModule } from '@/features/exam-evaluation/routes';
+import { examHistoryModule } from '@/features/exam-history/routes';
 import { examSchedulingModule } from '@/features/exam-scheduling/routes';
 import { examTemplatesModule } from '@/features/exam-templates/routes';
 import { feeConfigurationModule } from '@/features/fee-configuration/routes';
@@ -33,6 +34,8 @@ import { practiceTestModule } from '@/features/practice-test/routes';
 import { proctoringReviewModule } from '@/features/proctoring-review/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
 import { questionImportModule } from '@/features/question-import/routes';
+import { reattemptModule } from '@/features/reattempt/routes';
+import { reattemptRulesModule } from '@/features/reattempt-rules/routes';
 import { registrationModule } from '@/features/registration/routes';
 import { schoolAdminsModule } from '@/features/school-admins/routes';
 import { schoolBulkUploadsModule } from '@/features/school-bulk-uploads/routes';
@@ -121,6 +124,9 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   studyMaterialsModule,
   studentStudyMaterialsModule,
   improvementPlanModule,
+  reattemptModule,
+  examHistoryModule,
+  reattemptRulesModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */

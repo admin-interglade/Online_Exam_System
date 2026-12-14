@@ -1,5 +1,6 @@
 import { ArrowRight, BookOpen, RotateCcw } from 'lucide-react';
 
+import { ROUTES } from '@/app/routes/paths';
 import { Alert } from '@/components/alerts/Alert';
 import { CtaLink } from '@/components/buttons/CtaLink';
 import { Badge } from '@/components/common/Badge';
@@ -94,10 +95,7 @@ export function QualificationStatus({ qualification }: { qualification: Qualific
               </CtaLink>
             ) : null}
             {actions.registerReattempt ? (
-              <CtaLink
-                to={STUDENT_EXAM_RESULT_PATHS.level1Reattempt}
-                leadingIcon={<RotateCcw aria-hidden="true" />}
-              >
+              <CtaLink to={ROUTES.STUDENT_REATTEMPT} leadingIcon={<RotateCcw aria-hidden="true" />}>
                 Register for re-attempt
               </CtaLink>
             ) : null}

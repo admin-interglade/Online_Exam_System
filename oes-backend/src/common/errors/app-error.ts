@@ -200,6 +200,11 @@ export const ERROR_CODES = {
   LEADERBOARD_CYCLE_UNKNOWN: 'LEADERBOARD_CYCLE_UNKNOWN',
   LEADERBOARD_VERSION_CONFLICT: 'LEADERBOARD_VERSION_CONFLICT',
   LEADERBOARD_RULES_CONFLICT: 'LEADERBOARD_RULES_CONFLICT',
+  // Level 1 re-attempts (docs/reattempt-api.md)
+  REATTEMPT_NOT_ELIGIBLE: 'REATTEMPT_NOT_ELIGIBLE',
+  REGISTRATION_NOT_FOUND: 'REGISTRATION_NOT_FOUND',
+  REGISTRATION_NOT_PAYABLE: 'REGISTRATION_NOT_PAYABLE',
+  INSUFFICIENT_NEW_QUESTIONS: 'INSUFFICIENT_NEW_QUESTIONS',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -372,6 +377,10 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   LEADERBOARD_CYCLE_UNKNOWN: 409,
   LEADERBOARD_VERSION_CONFLICT: 409,
   LEADERBOARD_RULES_CONFLICT: 409,
+  REATTEMPT_NOT_ELIGIBLE: 409,
+  REGISTRATION_NOT_FOUND: 404,
+  REGISTRATION_NOT_PAYABLE: 409,
+  INSUFFICIENT_NEW_QUESTIONS: 409,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -572,6 +581,10 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
     'This ranking version can no longer be published. Reload the status and review the latest one.',
   LEADERBOARD_RULES_CONFLICT:
     'The ranking rules were changed by someone else. Reload them and apply your changes again.',
+  REATTEMPT_NOT_ELIGIBLE: 'You cannot register for a re-attempt right now.',
+  REGISTRATION_NOT_FOUND: 'This registration was not found.',
+  REGISTRATION_NOT_PAYABLE: 'This registration does not need a payment right now.',
+  INSUFFICIENT_NEW_QUESTIONS: 'There are not enough new questions available for this attempt.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

@@ -1,4 +1,5 @@
 import type { Kysely } from 'kysely';
+import type { Logger } from 'pino';
 
 import { CacheKeys, type CacheService, type CacheTtlPolicy } from '../../common/cache/index.js';
 import { AppError } from '../../common/errors/app-error.js';
@@ -18,6 +19,7 @@ import { consumeSnapshot, takePaperForAttempt } from '../exam-runner/exam-paper.
 import { finalizeExamAttempt, recordAudit } from '../exam-runner/exam-submission.js';
 import { resolveConcurrentSessionPolicy } from '../exams/index.js';
 import { LevelEligibilityService, targetExamState } from '../level-eligibility/index.js';
+import { loadSelectionContext, recordQuestionExposures } from '../reattempt/index.js';
 import {
   DEFAULT_PROCTORING_POLICY,
   DEFAULT_RESUME_POLICY,
@@ -69,7 +71,6 @@ import type {
   EligibilityDto,
   InstructionsDto,
   LevelInvitationDto,
-  ReattemptEligibilityDto,
   StartBody,
   StartResultDto,
   SystemCheckBody,
@@ -87,6 +88,8 @@ export interface ExamAttemptsDeps {
   /** Distributed cache for the exam configuration (docs/caching.md); optional in tests. */
   readonly cache?: CacheService;
   readonly cacheTtl?: CacheTtlPolicy;
+  /** Warns administrators when a re-attempt cannot be given enough new questions. */
+  readonly logger?: Logger;
   readonly now?: () => Date;
 }
 
@@ -624,95 +627,6 @@ export class ExamAttemptsService {
   }
 
   /**
-   * `GET /student/exams/level-1/reattempt-eligibility` (docs/student-result-api.md): whether the
-   * student may try their latest Level 1 exam again, with the attempts left and the re-attempt fee.
-   * Built from the same checks as `GET /:examId/eligibility`; starting still re-checks everything.
-   */
-  async reattemptEligibility(principal: Principal): Promise<ReattemptEligibilityDto> {
-    const repository = new ExamAttemptsRepository(this.deps.db);
-    const student = await repository.findStudent(principal.userId);
-    if (!student) throw AppError.forbidden();
-    const examId = await repository.latestFinishedExamOfLevel(
-      student.organization_id,
-      student.user_id,
-      1,
-    );
-    const exam = examId
-      ? await repository.findVisibleExam(student.organization_id, examId)
-      : undefined;
-    if (!exam) {
-      return {
-        eligible: false,
-        reason: 'NO_LEVEL_1_ATTEMPT',
-        message: 'You have not completed a Level 1 exam yet.',
-        exam: null,
-        attempts: null,
-        fee: null,
-      };
-    }
-
-    const now = this.now();
-    const [{ checks, summary }, results] = await Promise.all([
-      this.gather(repository, student, exam, now, false),
-      repository.resultsOfLevel(student.organization_id, student.user_id, 1),
-    ]);
-    const feeRequired = reattemptFeeRequired(Number(exam.fee_amount));
-    const used = summary.completed;
-    const base = {
-      exam: {
-        examId: exam.id,
-        name: exam.title,
-        level: levelKey(exam.level_code),
-        levelName: exam.level_name,
-        examCycle: null,
-        startsAt: exam.starts_at ? exam.starts_at.toISOString() : null,
-        endsAt: exam.ends_at ? exam.ends_at.toISOString() : null,
-      },
-      attempts: { used, max: exam.max_attempts, remaining: Math.max(0, exam.max_attempts - used) },
-      fee: {
-        required: feeRequired,
-        amount: Number(exam.fee_amount),
-        currency: exam.currency,
-        // The previous-attempt check passes for a fee-charging exam only once the fee is paid.
-        paid: feeRequired && summary.running === null && checks.previousAttempt.passed,
-      },
-    };
-    const answer = (
-      reason: ReattemptEligibilityDto['reason'],
-      message: string,
-    ): ReattemptEligibilityDto => ({ eligible: reason === null, reason, message, ...base });
-
-    const prerequisite = prerequisiteState(results);
-    if (prerequisite === 'QUALIFIED') {
-      return answer('ALREADY_QUALIFIED', 'You have already qualified at Level 1.');
-    }
-    if (prerequisite !== 'NOT_QUALIFIED') {
-      return answer('RESULT_NOT_PUBLISHED', 'Your Level 1 result has not been published yet.');
-    }
-    if (summary.running) {
-      return answer(
-        'ATTEMPT_IN_PROGRESS',
-        'You have an attempt in progress. Open the exam to resume it.',
-      );
-    }
-    if (used >= exam.max_attempts) {
-      return answer('NO_ATTEMPTS_LEFT', 'You have used all the attempts allowed for this exam.');
-    }
-    // Before the window or outside the own slot the student can still prepare; a closed,
-    // cancelled or unpublished exam cannot be re-attempted.
-    const schedule = checks.schedule;
-    if (!schedule.passed && schedule.code !== 'BEFORE_WINDOW' && schedule.code !== 'WRONG_SLOT') {
-      return answer('EXAM_CLOSED', schedule.message);
-    }
-    return answer(
-      null,
-      feeRequired && !base.fee.paid
-        ? 'You can re-attempt this exam after paying the re-attempt fee.'
-        : 'You can re-attempt this exam.',
-    );
-  }
-
-  /**
    * `GET /student/exams/level-N`: the invitation to the exam of the next level, or why there is
    * none (docs/level-eligibility-api.md, decision 8). Only the student's own data is read.
    */
@@ -877,6 +791,14 @@ export class ExamAttemptsService {
         });
         // The pre-generated (or shared) paper when there is a valid one, else one composed now.
         // Either way it is stored before the attempt exists (docs/caching.md "Exam papers").
+        // Level 1: keep out the questions this student has seen (docs/reattempt-api.md).
+        const selection = await loadSelectionContext(trx, {
+          organizationId: student.organization_id,
+          studentId: student.user_id,
+          examId: exam.id,
+          examLevelId: exam.exam_level_id,
+          levelSequence: exam.level_sequence,
+        });
         const paper = await takePaperForAttempt(trx, {
           organizationId: student.organization_id,
           examId: exam.id,
@@ -885,6 +807,7 @@ export class ExamAttemptsService {
           templateVersionId: exam.template_version_id,
           studentId: student.user_id,
           paperVersion: exam.paper_version,
+          selection,
         });
         if (!paper) throw new AppError('EXAM_NOT_READY');
         const inserted = await repository.insertAttempt({
@@ -914,14 +837,26 @@ export class ExamAttemptsService {
             now,
           }),
           paperSnapshotId: paper.snapshot.snapshotId,
+          questionSelection: paper.selection,
         });
         await repository.insertAttemptQuestions(inserted.id, paper.snapshot.questions);
+        // Delivery = start: every question of the paper is now seen, answered or not.
+        await recordQuestionExposures(trx, {
+          organizationId: student.organization_id,
+          studentId: student.user_id,
+          examId: exam.id,
+          attemptId: inserted.id,
+          examLevelId: exam.exam_level_id,
+          questions: paper.snapshot.questions,
+          now,
+        });
         if (paper.consume) await consumeSnapshot(trx, paper.snapshot.snapshotId, inserted.id);
         // The selfie and ID card evidence now belong to this attempt.
         await linkIdentityVerification(trx, student.user_id, exam.id, inserted.id);
         return {
           kind: 'started' as const,
           attempt: { ...inserted, attemptNumber: facts.summary.nextNumber },
+          reusedQuestionIds: paper.selection?.reusedQuestionIds ?? [],
         };
       });
     } catch (error) {
@@ -932,6 +867,19 @@ export class ExamAttemptsService {
           this.now(),
         ).running;
         if (running) return { attempt: toDto(running, true), created: false };
+      }
+      if (error instanceof AppError && error.code === 'INSUFFICIENT_NEW_QUESTIONS') {
+        this.deps.logger?.warn(
+          { examId: exam.id, studentId: student.user_id },
+          'not enough new questions to start a re-attempt',
+        );
+        await this.deps.audit.record({
+          action: 'reattempt.selection.insufficient',
+          outcome: 'failure',
+          resource: { type: 'exam', id: exam.id },
+          tenant: { organizationId: student.organization_id, schoolId: student.school_id },
+          metadata: { studentId: student.user_id },
+        });
       }
       throw error;
     }
@@ -957,6 +905,14 @@ export class ExamAttemptsService {
       resource: { type: 'exam-attempt', id: outcome.attempt.id },
       metadata: { examId: exam.id, attemptNumber: outcome.attempt.attemptNumber },
     });
+    if (outcome.reusedQuestionIds.length > 0) {
+      await this.deps.audit.record({
+        action: 'reattempt.selection.reuse',
+        outcome: 'success',
+        resource: { type: 'exam-attempt', id: outcome.attempt.id },
+        metadata: { examId: exam.id, reusedQuestionIds: outcome.reusedQuestionIds },
+      });
+    }
     return { attempt: toDto(outcome.attempt, false), created: true };
   }
 

@@ -33,6 +33,12 @@ export const ROUTES = {
   STUDENT_IMPROVEMENT_PLAN: '/app/student/improvement-plan',
   /** Student pages the improvement plan links to. Kept in step with their features' own paths. */
   STUDENT_LEVEL_2: '/app/student/level-2',
+  /** "Ready for another attempt?": Level 1 re-attempt eligibility and re-registration. */
+  STUDENT_REATTEMPT: '/app/student/reattempt',
+  /** The student's Level 1 attempts, read-only. */
+  STUDENT_EXAM_HISTORY: '/app/student/exam-history',
+  /** Admin: Level 1 re-attempt rules and their version history. */
+  REATTEMPT_RULES: '/app/exams/level-1/reattempt-rules',
   STUDENT_STUDY_MATERIALS: '/app/student/study-materials',
   STUDENT_EXAM_EVENTS: '/app/student/exam-events',
   /** Practice test home; `/app/practice/:attemptId` opens an attempt by id. */

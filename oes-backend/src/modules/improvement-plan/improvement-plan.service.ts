@@ -13,6 +13,7 @@ import {
   practiceSecondsPerQuestion,
   PracticeTestsService,
 } from '../practice-tests/index.js';
+import { ReattemptEligibility } from '../reattempt/index.js';
 import { NotificationPublisher } from '../student-notifications/index.js';
 import {
   materialTaxonomy,
@@ -993,22 +994,15 @@ export class ImprovementPlanService {
     });
   }
 
+  /** From the re-attempt module's eligibility (cooling period, attempts left, upcoming cycle). */
   private async reattempt(student: StudentRow, plan: PlanRow) {
     const none = { possible: false, nextExamId: null, nextExamStartsAt: null };
     if (!student.category_id || plan.status === 'CANCELLED') return none;
-    const exam = await this.repository().nextLevelOneExam(
-      student.user_id,
-      student.organization_id,
-      student.category_id,
-      this.now(),
-    );
-    return exam
-      ? {
-          possible: true,
-          nextExamId: exam.id,
-          nextExamStartsAt: exam.starts_at ? exam.starts_at.toISOString() : null,
-        }
-      : none;
+    return new ReattemptEligibility({
+      db: this.deps.db,
+      timeZone: this.deps.timeZone,
+      ...(this.deps.now ? { now: this.deps.now } : {}),
+    }).outlook(student.user_id);
   }
 
   private async buildPlanView(

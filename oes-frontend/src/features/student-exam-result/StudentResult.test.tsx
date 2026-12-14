@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } fr
 import { App } from '@/app/App';
 import { queryClient } from '@/app/providers/app-services';
 import { AppProviders } from '@/app/providers/AppProviders';
+import { ROUTES } from '@/app/routes/paths';
 import { router } from '@/app/routes/router';
 import { STUDENT_EXAM_START_PATHS } from '@/features/student-exam-start/paths';
 import { STUDENT_LEVEL_PATHS } from '@/features/student-level-2/access';
@@ -222,7 +223,7 @@ describe('student result page: published', () => {
     );
     expect(qualification.getByRole('link', { name: 'Register for re-attempt' })).toHaveAttribute(
       'href',
-      STUDENT_EXAM_RESULT_PATHS.level1Reattempt,
+      ROUTES.STUDENT_REATTEMPT,
     );
     expect(qualification.queryByRole('link', { name: /Level 2/ })).not.toBeInTheDocument();
   });

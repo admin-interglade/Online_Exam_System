@@ -1,11 +1,18 @@
 import { sql } from 'kysely';
 
+import { AppError } from '../../common/errors/app-error.js';
 import type { DbExecutor } from '../../database/transaction.js';
+import { exclusionActive, fillShortfall, type SelectionContext } from '../reattempt/index.js';
 
 /**
  * Composes the questions of an attempt when it starts (docs/exam-runner-api.md, decision 1):
  * the exam's own `exam_questions` when it has any, else drawn from the question bank following
  * the template version's sections. Returns null when the exam cannot be composed (not ready).
+ *
+ * With a re-attempt `selection` (docs/reattempt-api.md, decision 10) the draw skips every question
+ * the student has seen at this level; a section that is then too small is filled from the least
+ * recently seen questions when the rule allows limited reuse (the reused ids are returned), else
+ * the start is refused with INSUFFICIENT_NEW_QUESTIONS.
  */
 
 export interface ComposedQuestion {
@@ -23,6 +30,8 @@ export interface ComposeInput {
   categoryId: string;
   examLevelId: string;
   templateVersionId: string | null;
+  /** Question selection of a re-attempt (Level 1); absent for every other exam. */
+  selection?: SelectionContext | undefined;
 }
 
 /** A question the runner can serve and grade (same bar as practice tests, plus approval). */
@@ -47,6 +56,8 @@ const eligible = eligibleQuestion;
 export interface ComposedPaper {
   readonly questions: ComposedQuestion[];
   readonly fixed: boolean;
+  /** Seen questions that had to be served again (limited reuse only); empty otherwise. */
+  readonly reusedQuestionIds: readonly string[];
 }
 
 export async function composeAttemptQuestions(
@@ -87,7 +98,7 @@ export async function composeAttemptPaper(
         negativeMarks: Number(row.negative_marks),
       };
     });
-    return { questions, fixed: true };
+    return { questions, fixed: true, reusedQuestionIds: [] };
   }
   if (!input.templateVersionId) return null;
 
@@ -111,10 +122,14 @@ export async function composeAttemptPaper(
 
   const used = new Set<string>();
   const result: ComposedQuestion[] = [];
+  const { selection } = input;
+  // Questions kept away from this student (never part of a normal draw).
+  const excluded = exclusionActive(selection) && selection ? [...selection.seen.keys()] : [];
+  const reused: string[] = [];
   for (const [index, section] of sections.entries()) {
     const topics = section.topics.map((topic) => topic.trim().toLowerCase()).filter(Boolean);
-    const draw = async (count: number, difficulty?: 'EASY' | 'MEDIUM' | 'HARD') => {
-      if (count <= 0) return [];
+    /** The questions that fit this section, before any exclusion or difficulty. */
+    const pool = () => {
       let query = db
         .selectFrom('questions')
         .select('questions.id')
@@ -127,9 +142,15 @@ export async function composeAttemptPaper(
       if (topics.length > 0) {
         query = query.where(sql<boolean>`lower(btrim(questions.topic)) = any(${topics}::text[])`);
       }
+      return query;
+    };
+    const draw = async (count: number, difficulty?: 'EASY' | 'MEDIUM' | 'HARD') => {
+      if (count <= 0) return [];
+      let query = pool();
       if (difficulty) query = query.where('difficulty', '=', difficulty);
-      if (used.size > 0) {
-        query = query.where(sql<boolean>`questions.id <> all(${[...used]}::uuid[])`);
+      const blocked = [...used, ...excluded];
+      if (blocked.length > 0) {
+        query = query.where(sql<boolean>`questions.id <> all(${blocked}::uuid[])`);
       }
       const rows = await query
         .orderBy(sql`random()`)
@@ -144,6 +165,30 @@ export async function composeAttemptPaper(
     chosen.push(...(await draw(section.medium_count ?? 0, 'MEDIUM')));
     chosen.push(...(await draw(section.hard_count ?? 0, 'HARD')));
     chosen.push(...(await draw(section.question_count - chosen.length)));
+    if (chosen.length < section.question_count && selection && excluded.length > 0) {
+      // Too few new questions: the rule decides whether seen ones may fill the gap.
+      const candidates = await pool()
+        .where(sql<boolean>`questions.id = any(${excluded}::uuid[])`)
+        .where(sql<boolean>`questions.id <> all(${[...used]}::uuid[])`)
+        .execute();
+      const plan = fillShortfall({
+        shortfall: section.question_count - chosen.length,
+        candidates: candidates.map((row) => ({
+          questionId: row.id,
+          lastSeenAt: selection.seen.get(row.id) ?? new Date(0),
+        })),
+        fallback: selection.fallback,
+        limit: selection.limitedReuseCount,
+        alreadyReused: reused.length,
+      });
+      if (plan.kind === 'NOT_READY') return null;
+      if (plan.kind === 'INSUFFICIENT') throw new AppError('INSUFFICIENT_NEW_QUESTIONS');
+      for (const id of plan.reused) {
+        used.add(id);
+        reused.push(id);
+        chosen.push(id);
+      }
+    }
     if (chosen.length < section.question_count) return null;
 
     // The difficulty draws come in easy/medium/hard order; shuffle inside the section.
@@ -162,5 +207,5 @@ export async function composeAttemptPaper(
       });
     }
   }
-  return { questions: result, fixed: false };
+  return { questions: result, fixed: false, reusedQuestionIds: reused };
 }

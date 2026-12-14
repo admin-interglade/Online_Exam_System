@@ -326,6 +326,8 @@ export class ExamAttemptsRepository {
     rulesSnapshot: RulesSnapshot;
     /** The immutable paper the attempt uses (docs/caching.md). */
     paperSnapshotId: string;
+    /** How the questions were selected (docs/reattempt-api.md, decision 9); null for no policy. */
+    questionSelection: object | null;
   }): Promise<{ id: string; startedAt: Date; expiresAt: Date }> {
     const row = await this.db
       .insertInto('exam_attempts')
@@ -352,6 +354,9 @@ export class ExamAttemptsRepository {
         violation_rules: values.violationRules ? JSON.stringify(values.violationRules) : null,
         rules_snapshot: JSON.stringify(values.rulesSnapshot),
         paper_snapshot_id: values.paperSnapshotId,
+        question_selection: values.questionSelection
+          ? JSON.stringify(values.questionSelection)
+          : null,
         submitted_at: null,
         disqualified_reason: null,
       })

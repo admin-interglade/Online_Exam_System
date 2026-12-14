@@ -260,10 +260,10 @@ export function readNotAvailableReason(body: UnknownRecord | undefined): NotAvai
   const details = body.details;
   // The backend sends `details: [{ field: 'reason', issue: 'QUALIFIED' }]`.
   const fromList = Array.isArray(details)
-    ? (details.find(
+    ? details.find(
         (item): item is UnknownRecord =>
           typeof item === 'object' && item !== null && (item as UnknownRecord).field === 'reason',
-      )?.issue as unknown)
+      )?.issue
     : undefined;
   const candidate =
     body.reason ??

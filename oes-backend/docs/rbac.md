@@ -86,6 +86,9 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `certificates:read`                 | View issued certificates, their history and templates                      | ✓         | ✓            |              |         |         |
 | `certificates:manage`               | Regenerate and revoke certificates; retry failed generation                | ✓         | ✓            |              |         |         |
 | `certificate-templates:manage`      | Create, version, activate and deactivate certificate templates             | ✓         | ✓            |              |         |         |
+| `reattempt-rules:read`              | View the Level 1 re-attempt rules and their versions                       | ✓         | ✓            |              |         |         |
+| `reattempt-rules:manage`            | Change the Level 1 re-attempt rules and approve re-attempts                |           | ✓            |              |         |         |
+| `reattempt:use`                     | Check re-attempt eligibility and register for a re-attempt                 |           |              |              | ✓       |         |
 | `reports:read`                      | View reports                                                               | ✓         | ✓            | ✓            |         |         |
 | `audit-logs:read`                   | View the audit trail                                                       | ✓         |              |              |         |         |
 | `configuration:read`                | View system configuration and its change history                           | ✓         | ✓            |              |         |         |

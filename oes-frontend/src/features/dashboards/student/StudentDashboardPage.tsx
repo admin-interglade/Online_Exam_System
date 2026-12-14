@@ -23,6 +23,7 @@ import { ImprovementPlanCard } from './widgets/ImprovementPlanCard';
 import { LevelInvitationCard } from './widgets/LevelInvitationCard';
 import { LevelThreeCard } from './widgets/LevelThreeCard';
 import { NotificationsCard } from './widgets/NotificationsCard';
+import { ReattemptCard } from './widgets/ReattemptCard';
 import { StudyMaterialsCard } from './widgets/StudyMaterialsCard';
 
 import styles from './StudentDashboard.module.css';
@@ -129,6 +130,7 @@ export function StudentDashboardPage() {
       <LevelInvitationCard />
       <LevelThreeCard />
       <ImprovementPlanCard />
+      <ReattemptCard />
       <PracticeSection practice={data.practice} level={data.level} />
       <ChallengeSection />
       {updates}

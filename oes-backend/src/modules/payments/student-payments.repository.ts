@@ -18,6 +18,7 @@ const PAYMENT_COLUMNS = [
   'school_id',
   'student_id',
   'purpose',
+  'exam_registration_id',
   'amount',
   'currency',
   'status',
@@ -364,16 +365,86 @@ export class StudentPaymentsRepository {
     return true;
   }
 
-  /** The student's registrations waiting for the fee become CONFIRMED. Returns how many. */
+  /**
+   * The student's enrolments waiting for the registration fee become CONFIRMED. Returns how many.
+   * A re-attempt registration waits for its own exam fee, never for this one.
+   */
   async confirmPendingRegistrations(studentId: string, at: Date): Promise<number> {
     const rows = await this.db
       .updateTable('exam_registrations')
       .set({ status: 'CONFIRMED', confirmed_at: at })
       .where('student_id', '=', studentId)
       .where('status', '=', 'PENDING_PAYMENT')
+      .where('registration_type', '=', 'INITIAL')
       .returning('id')
       .execute();
     return rows.length;
+  }
+
+  /**
+   * Confirms the registration an exam fee was paid for, once: only a PENDING_PAYMENT row changes,
+   * so a repeated success (verify, webhook, status re-check) returns nothing the second time.
+   */
+  async confirmExamFeeRegistration(registrationId: string, at: Date) {
+    return this.db
+      .updateTable('exam_registrations')
+      .set({ status: 'CONFIRMED', confirmed_at: at })
+      .where('id', '=', registrationId)
+      .where('status', '=', 'PENDING_PAYMENT')
+      .returning([
+        'id',
+        'exam_id',
+        'student_id',
+        'organization_id',
+        'school_id',
+        'registration_type',
+        'attempt_number',
+      ])
+      .executeTakeFirst();
+  }
+
+  /** A registration with the exam it is for (the payment hook and the re-attempt module). */
+  findExamRegistration(registrationId: string) {
+    return this.db
+      .selectFrom('exam_registrations as r')
+      .innerJoin('exams as e', 'e.id', 'r.exam_id')
+      .select([
+        'r.id',
+        'r.exam_id',
+        'r.student_id',
+        'r.organization_id',
+        'r.school_id',
+        'r.status',
+        'r.registration_type',
+        'r.attempt_number',
+        'e.title as exam_title',
+        'e.starts_at as exam_starts_at',
+      ])
+      .where('r.id', '=', registrationId)
+      .executeTakeFirst();
+  }
+
+  /** The newest exam-fee payment of a registration. */
+  latestExamFeePayment(registrationId: string) {
+    return this.db
+      .selectFrom('payments')
+      .select(PAYMENT_COLUMNS)
+      .where('exam_registration_id', '=', registrationId)
+      .where('purpose', '=', 'EXAM_FEE')
+      .orderBy('created_at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+  }
+
+  async countExamFeePayments(registrationId: string): Promise<number> {
+    const row = await this.db
+      .selectFrom('payments')
+      .select((eb) => eb.fn.countAll<string>().as('total'))
+      .where('exam_registration_id', '=', registrationId)
+      .where('purpose', '=', 'EXAM_FEE')
+      .executeTakeFirstOrThrow();
+    return Number(row.total);
   }
 
   accountStatus(userId: string) {

@@ -141,6 +141,12 @@ export interface ExamAttemptsTable {
   >;
   /** The immutable paper the attempt uses (migration 202612170001); null for older attempts. */
   paper_snapshot_id: Generated<string | null>;
+  /** How the questions were selected (migration 202612190001, docs/reattempt-api.md, decision 9). */
+  question_selection: ColumnType<
+    Record<string, unknown> | null,
+    string | null | undefined,
+    string | null
+  >;
   concurrent_session_policy: Generated<string | null>;
   device_fingerprint: Generated<string | null>;
   /** Violation rules (migration 202612210001, docs/proctoring-rules-api.md): captured at start. */

@@ -250,6 +250,22 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     description: 'Create, version, activate and deactivate certificate templates',
     roles: CENTRAL,
   },
+  // Level 1 re-attempts (migration 202612190001, docs/reattempt-api.md)
+  {
+    code: 'reattempt-rules:read',
+    description: 'View the Level 1 re-attempt rules and their versions',
+    roles: [PORTAL_ADMIN, ORGANIZATION_ADMIN],
+  },
+  {
+    code: 'reattempt-rules:manage',
+    description: 'Change the Level 1 re-attempt rules and approve re-attempts',
+    roles: [PORTAL_ADMIN],
+  },
+  {
+    code: 'reattempt:use',
+    description: 'Check re-attempt eligibility and register for a re-attempt',
+    roles: [STUDENT],
+  },
   // Reporting, audit, configuration
   { code: 'reports:read', description: 'View reports', roles: ADMINS },
   { code: 'audit-logs:read', description: 'View the audit trail', roles: [ORGANIZATION_ADMIN] },

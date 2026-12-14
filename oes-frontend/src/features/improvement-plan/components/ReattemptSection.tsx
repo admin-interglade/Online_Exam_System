@@ -21,7 +21,7 @@ export function ReattemptSection({ reattempt }: { reattempt: Reattempt }) {
         )}
         {reattempt.possible && (
           <p>
-            <Link to={ROUTES.STUDENT_EXAM_EVENTS}>{copy.link}</Link>
+            <Link to={ROUTES.STUDENT_REATTEMPT}>{copy.link}</Link>
           </p>
         )}
       </div>

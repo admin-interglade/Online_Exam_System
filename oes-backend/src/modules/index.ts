@@ -17,7 +17,7 @@ import {
   studentEmailHistoryModule,
 } from './email-notifications/index.js';
 import { emailTemplatesModule } from './email-templates/index.js';
-import { examAttemptsModule } from './exam-attempts/index.js';
+import { examAttemptsModule, examAttemptsService } from './exam-attempts/index.js';
 import { examEvaluationModule, studentExamResultModule } from './exam-evaluation/index.js';
 import { examIdentityModule } from './exam-identity/index.js';
 import { examMonitoringModule, examMonitoringReviewModule } from './exam-monitoring/index.js';
@@ -67,6 +67,7 @@ import {
 import { publicSiteModule } from './public-site/index.js';
 import { questionImportModule } from './question-import/index.js';
 import { queueOperationsModule } from './queue-operations/index.js';
+import { reattemptAdminModule, reattemptStudentModule } from './reattempt/index.js';
 import { schoolAdminDashboardModule } from './school-admin-dashboard/index.js';
 import { schoolAdminManagementModule } from './school-admin-management/index.js';
 import { bulkUploadsModule } from './school-bulk-uploads/index.js';
@@ -150,6 +151,12 @@ export const appModules: readonly AppModule[] = [
   examEvaluationModule,
   levelEligibilityModule,
   improvementPlanModule,
+  reattemptAdminModule,
+  // The exam-attempts eligibility check is wired in here: reattempt is imported by exam-attempts.
+  reattemptStudentModule((deps) => {
+    const attempts = examAttemptsService(deps);
+    return async (principal, examId) => (await attempts.eligibility(principal, examId)).eligible;
+  }),
   studentExamResultModule,
   studentScorecardModule,
   studentCertificatesModule,
