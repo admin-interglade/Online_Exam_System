@@ -1,6 +1,7 @@
 import type { Logger } from 'pino';
 
 import type { MetricsRecorder } from '../observability/metrics.js';
+import { runWithCorrelation } from '../observability/request-context.js';
 
 import type { QueueSettings } from './queue.config.js';
 import type { DeadLetterStore } from './queue.dlq.js';
@@ -133,9 +134,25 @@ export class QueueConsumer {
     let outcome: DeliveryOutcome;
     try {
       message = validateMessage(delivery.body);
-      await this.options.handler(message, {
-        queue: this.queue,
-        deliveryCount: delivery.deliveryCount,
+      const received = message;
+      // The worker runs as part of the operation that published the message: same correlation id.
+      await this.operation(delivery, received, async () => {
+        logger.info(
+          { messageType: received.messageType, deliveryCount: delivery.deliveryCount },
+          'message received',
+        );
+        logger.info({ messageType: received.messageType }, 'processing started');
+        await this.options.handler(received, {
+          queue: this.queue,
+          deliveryCount: delivery.deliveryCount,
+        });
+        logger.info(
+          {
+            messageType: received.messageType,
+            durationMs: Math.round(performance.now() - startedAt),
+          },
+          'processing completed',
+        );
       });
       outcome = await this.settle(delivery, () => broker.ack(delivery), 'ack', 'acked');
       if (outcome === 'acked') {
@@ -160,17 +177,44 @@ export class QueueConsumer {
       outcome,
     });
     if (outcome === 'dead_lettered') {
-      logger.error(
-        {
-          queue: this.queue,
-          messageId: message?.messageId ?? delivery.brokerMessageId,
-          messageType: type,
-          deliveryCount: delivery.deliveryCount,
-        },
-        'message dead-lettered',
-      );
+      this.operation(delivery, message, () => {
+        logger.error(
+          {
+            operation: 'queue.dead-letter',
+            messageType: type,
+            durationMs: Math.round(performance.now() - startedAt),
+          },
+          'message moved to the dead-letter queue',
+        );
+      });
     }
     return outcome;
+  }
+
+  /**
+   * Runs `fn` as the operation of this message: the log lines (and outbox events, audit records,
+   * database transactions) inside carry the message's correlation id, queue name, message id and
+   * retry count. A message that could not even be parsed uses its broker id.
+   */
+  private operation<T>(delivery: Delivery, message: QueueMessage | undefined, fn: () => T): T {
+    const raw = delivery.body as { correlationId?: unknown } | null;
+    const correlationId =
+      message?.correlationId ??
+      (typeof raw?.correlationId === 'string' ? raw.correlationId.slice(0, 200) : undefined);
+    return runWithCorrelation(
+      {
+        correlationId: correlationId ?? delivery.brokerMessageId,
+        requestId: message?.requestId,
+        service: `${this.queue}-worker`,
+        fields: {
+          queueName: this.queue,
+          messageId: message?.messageId ?? delivery.brokerMessageId,
+          retryCount: delivery.deliveryCount - 1,
+          operation: 'queue.process',
+        },
+      },
+      fn,
+    );
   }
 
   private async fail(
@@ -193,7 +237,9 @@ export class QueueConsumer {
       code: failure.code,
     };
     if (delayMs !== null) {
-      logger.warn({ ...context, err: error, retryInMs: delayMs }, 'message failed, will retry');
+      this.operation(delivery, message, () => {
+        logger.warn({ ...context, err: error, retryInMs: delayMs }, 'message failed, will retry');
+      });
       return this.settle(
         delivery,
         () => broker.retry(delivery, delayMs, `${failure.code}: ${failure.message}`),
@@ -215,7 +261,9 @@ export class QueueConsumer {
         queue: this.queue,
         stage: 'dead_letter',
       });
-      logger.error({ ...context, err: recordError }, 'dead letter could not be recorded');
+      this.operation(delivery, message, () => {
+        logger.error({ ...context, err: recordError }, 'dead letter could not be recorded');
+      });
       return 'abandoned';
     }
     return this.settle(delivery, () => broker.ack(delivery), 'ack', 'dead_lettered');

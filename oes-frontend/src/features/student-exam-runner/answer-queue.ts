@@ -1,3 +1,4 @@
+import { currentCorrelationId, logger } from '@/services/logger';
 import {
   type PaletteStatus,
   type RunnerAnswer,
@@ -413,12 +414,25 @@ export class AnswerQueue {
     }
     entry.state = 'FAILED';
     entry.error = error;
+    logger.error('Answer was refused by the server', {
+      operation: 'exam.answer.save',
+      attemptId: this.options.attemptId,
+      correlationId: currentCorrelationId(`attempt:${this.options.attemptId}`),
+      errorCode: error.kind,
+    });
     return true;
   }
 
   /** The request never got an answer: keep everything and try again later. */
   private lostConnection(entries: Entry[], network: boolean) {
     this.failures += 1;
+    logger.warn('Answer synchronization failed; answers kept for retry', {
+      operation: 'exam.answers.sync',
+      attemptId: this.options.attemptId,
+      correlationId: currentCorrelationId(`attempt:${this.options.attemptId}`),
+      errorCode: network ? 'network' : 'transient',
+      details: { answers: entries.length, consecutiveFailures: this.failures },
+    });
     for (const entry of entries) entry.state = 'WAITING';
     if (network) this.reachable(false);
     this.scheduleBackoff();

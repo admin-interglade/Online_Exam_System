@@ -13,6 +13,7 @@ import { DbTenantSettingsProvider } from './modules/system-settings/index.js';
 import { AuditService, LogAuditSink } from './observability/audit/audit-service.js';
 import { DatabaseAuditSink } from './observability/audit/database-audit-sink.js';
 import { HealthRegistry } from './observability/health.js';
+import { logLevelControllerFor } from './observability/log-level.js';
 import { createLogger } from './observability/logger.js';
 import { NoopMetricsRecorder } from './observability/metrics.js';
 import { createQueueRuntime, planBackgroundWork } from './queue/index.js';
@@ -31,6 +32,8 @@ async function main(): Promise<void> {
   }
 
   const logger = createLogger(config);
+  // Remembers the configured level, so a temporary runtime change can always revert to it.
+  logLevelControllerFor(logger);
   const database = createDatabase(config, logger);
   await database.waitUntilReady();
 

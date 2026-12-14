@@ -37,6 +37,7 @@ import {
   level3ResultsPublicModule,
   level3ResultsStudentModule,
 } from './level3-results/index.js';
+import { clientLogsModule, logLevelModule } from './logging/index.js';
 import {
   messageNotificationsModule,
   messagingWebhookModule,
@@ -166,6 +167,8 @@ export const appModules: readonly AppModule[] = [
   studentLeaderboardModule,
   adminLeaderboardModule,
   connectivityModule,
+  logLevelModule,
+  clientLogsModule,
   emailTemplatesModule,
   emailNotificationsModule,
   studentEmailHistoryModule,

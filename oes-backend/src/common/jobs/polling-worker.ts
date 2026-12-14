@@ -1,5 +1,6 @@
 import type { Logger } from 'pino';
 
+import { runWithCorrelation } from '../../observability/request-context.js';
 import type { QueueName } from '../../queue/queue.constants.js';
 
 /**
@@ -70,14 +71,37 @@ export class PollingWorker {
 
   private async drain(): Promise<void> {
     while (!this.stopped) {
-      let found: boolean;
-      try {
-        found = await this.job.runOnce();
-      } catch (error: unknown) {
-        this.options.logger.error({ err: error, job: this.job.name }, 'background job failed');
-        return;
-      }
-      if (!found) return;
+      // One correlation id per run (docs/structured-logging-api.md): everything the job logs,
+      // writes to the outbox or audits carries it. A job that knows the id of the operation it
+      // continues (a queue message) opens its own, nested, context.
+      const outcome = await runWithCorrelation(
+        { service: `${this.job.name}-worker`, fields: { operation: `job.${this.job.name}` } },
+        async (): Promise<'found' | 'idle' | 'failed'> => {
+          const startedAt = performance.now();
+          try {
+            const found = await this.job.runOnce();
+            if (found) {
+              this.options.logger.info(
+                { job: this.job.name, durationMs: Math.round(performance.now() - startedAt) },
+                'background job processed work',
+              );
+            }
+            return found ? 'found' : 'idle';
+          } catch (error: unknown) {
+            this.options.logger.error(
+              {
+                err: error,
+                job: this.job.name,
+                errorCode: 'BACKGROUND_JOB_FAILED',
+                durationMs: Math.round(performance.now() - startedAt),
+              },
+              'background job failed',
+            );
+            return 'failed';
+          }
+        },
+      );
+      if (outcome !== 'found') return;
     }
   }
 }

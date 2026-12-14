@@ -62,6 +62,13 @@ export class ApiError extends Error {
   readonly userMessage: string;
   /** Request method + URL, for development logs only. */
   readonly requestLabel: string | undefined;
+  /**
+   * The correlation id of the business operation (response header or error body), shown to the
+   * user as a support reference and attached to logs. Never a secret.
+   */
+  readonly correlationId: string | undefined;
+  /** The id of this one HTTP request (`X-Request-Id`), when the server sent it. */
+  readonly requestId: string | undefined;
 
   constructor(
     kind: ApiErrorKind,
@@ -73,13 +80,22 @@ export class ApiError extends Error {
       fieldErrors?: readonly ApiFieldError[];
       retryAfterSeconds?: number;
       errorBody?: Readonly<Record<string, unknown>>;
+      correlationId?: string;
+      requestId?: string;
     } = {},
   ) {
     super(API_ERROR_MESSAGES[kind], { cause: options.cause });
     this.name = 'ApiError';
     this.kind = kind;
     this.status = options.status;
-    this.userMessage = API_ERROR_MESSAGES[kind];
+    this.correlationId = options.correlationId;
+    this.requestId = options.requestId;
+    // The reference lets support find the operation in the logs. Only errors the user cannot fix
+    // themselves carry it, so validation and similar messages stay short.
+    this.userMessage =
+      options.correlationId && (kind === 'server' || kind === 'unknown')
+        ? `${API_ERROR_MESSAGES[kind]} (Reference: ${options.correlationId})`
+        : API_ERROR_MESSAGES[kind];
     this.requestLabel = options.requestLabel;
     this.code = options.code;
     this.fieldErrors = options.fieldErrors ?? [];
@@ -126,10 +142,18 @@ const FIELD_LOCATION_PREFIX = /^(body|query|params|headers)\./;
  * `{ "error": { "code", "message", "correlationId", "details"?: [{ "field"?, "issue" }] } }`.
  * Anything else yields no code and no field errors. `message` is deliberately ignored.
  */
+const SAFE_ID = /^[A-Za-z0-9._:-]{8,64}$/;
+
+function safeId(value: unknown): string | undefined {
+  return typeof value === 'string' && SAFE_ID.test(value) ? value : undefined;
+}
+
 function readErrorBody(data: unknown): {
   code?: string;
   fieldErrors: ApiFieldError[];
   errorBody?: UnknownRecord;
+  correlationId?: string;
+  requestId?: string;
 } {
   const error = isRecord(data) ? data.error : undefined;
   if (!isRecord(error)) return { fieldErrors: [] };
@@ -140,7 +164,13 @@ function readErrorBody(data: unknown): {
     const issue = typeof detail.issue === 'string' ? detail.issue : '';
     return [{ field: detail.field.replace(FIELD_LOCATION_PREFIX, ''), issue }];
   });
-  return { code, fieldErrors, errorBody: error };
+  return {
+    code,
+    fieldErrors,
+    errorBody: error,
+    correlationId: safeId(error.correlationId),
+    requestId: safeId(error.requestId),
+  };
 }
 
 /** Converts anything thrown during a request into an ApiError. */
@@ -162,10 +192,17 @@ export function normalizeApiError(error: unknown): ApiError {
   const { status } = error.response;
   const body: unknown = error.response.data;
   const retryAfter = Number(error.response.headers['retry-after']);
+  const parsed = readErrorBody(body);
+  const correlationId = safeId(error.response.headers['x-correlation-id']) ?? parsed.correlationId;
+  const requestId = safeId(error.response.headers['x-request-id']) ?? parsed.requestId;
   return new ApiError(kindFromStatus(status), {
     ...base,
     status,
-    ...readErrorBody(body),
+    code: parsed.code,
+    fieldErrors: parsed.fieldErrors,
+    errorBody: parsed.errorBody,
+    ...(correlationId ? { correlationId } : {}),
+    ...(requestId ? { requestId } : {}),
     ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfterSeconds: retryAfter } : {}),
   });
 }

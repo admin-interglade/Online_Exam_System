@@ -3,6 +3,7 @@ import type { Kysely } from 'kysely';
 import type { Database } from '../../database/schema.js';
 import { type DbExecutor, withTransaction } from '../../database/transaction.js';
 import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
+import { logEvent } from '../../observability/logger.js';
 import { EmailNotificationQueue } from '../email-notifications/index.js';
 import { enqueueEvaluationJob } from '../exam-evaluation/index.js';
 import { formatInstant } from '../exam-scheduling/exam-scheduling.rules.js';
@@ -265,7 +266,44 @@ export async function finalizeExamAttempt(
 
 /** Records the audit events a finalization produced (call after the transaction commits). */
 export async function recordAudit(audit: Auditor, events: readonly AuditInput[]): Promise<void> {
-  for (const event of events) await audit.record(event);
+  for (const event of events) {
+    logSubmissionEvent(event);
+    await audit.record(event);
+  }
+}
+
+const SUBMISSION_LOGS: Readonly<Record<string, { operation: string; message: string }>> = {
+  'exam-attempts.submit.manual': { operation: 'exam.submitted', message: 'Exam submitted' },
+  'exam-attempts.submit.timeout': {
+    operation: 'exam.auto-submitted',
+    message: 'Exam auto-submitted at the deadline',
+  },
+  'exam-attempts.submit.proctor-forced': {
+    operation: 'exam.force-submitted',
+    message: 'Exam force-submitted by a proctor',
+  },
+  'exam-attempts.proctor-flagged': {
+    operation: 'exam.proctor-flagged',
+    message: 'Exam flagged by proctoring',
+  },
+};
+
+/** One log line per finalization, written after the commit (attempt id, type, counts: no answers). */
+function logSubmissionEvent(event: AuditInput): void {
+  const known = SUBMISSION_LOGS[event.action];
+  if (!known || event.resource.type !== 'exam-attempt') return;
+  const metadata = event.metadata ?? {};
+  logEvent(
+    known.operation,
+    known.message,
+    {
+      attemptId: event.resource.id,
+      submissionType: metadata.submissionType,
+      answered: metadata.answered,
+      total: metadata.total,
+    },
+    event.action === 'exam-attempts.proctor-flagged' ? 'warn' : 'info',
+  );
 }
 
 export interface ExpiredWorkerDeps {

@@ -10,6 +10,8 @@ import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { Database } from '../../database/schema.js';
 import { type DbExecutor, withTransaction } from '../../database/transaction.js';
 import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
+import { logEvent } from '../../observability/logger.js';
+import { runWithFields } from '../../observability/request-context.js';
 import { levelKey } from '../exam-attempts/exam-attempts.rules.js';
 import { readRulesSnapshot, type RulesSnapshot } from '../exam-attempts/rules-snapshot.js';
 import {
@@ -109,13 +111,21 @@ export async function enqueueEvaluationJob(
   input: { organizationId: string; attemptId: string; examId: string },
 ): Promise<boolean> {
   const repository = new ExamEvaluationRepository(trx);
-  return repository.enqueueJob({
+  const queued = await repository.enqueueJob({
     ...input,
     answerKeyVersion: await repository.answerKeyVersionOf(input.examId),
     kind: 'INITIAL',
     priority: JOB_PRIORITY.INITIAL,
     maxAttempts: DEFAULT_MAX_ATTEMPTS,
   });
+  if (queued) {
+    logEvent('evaluation.queued', 'Exam evaluation queued', {
+      attemptId: input.attemptId,
+      examId: input.examId,
+      queueName: 'exam.evaluation',
+    });
+  }
+  return queued;
 }
 
 /** The scoring configuration of a version: stored values over the defaults (a bad value is ignored). */
@@ -264,8 +274,33 @@ export class ExamEvaluationService {
     return { claimed: jobs.length, completed, failed, retrying };
   }
 
+  /** One claimed job, logged as part of the operation that queued it (same correlation id). */
+  private runJob(job: JobRow, workerId: string): Promise<JobOutcome> {
+    return runWithFields(
+      {
+        attemptId: job.attempt_id,
+        examId: job.exam_id,
+        jobId: job.id,
+        retryCount: Math.max(0, job.attempts - 1),
+        operation: 'evaluation.process',
+      },
+      async () => {
+        const startedAt = performance.now();
+        logEvent('evaluation.started', 'Exam evaluation started');
+        const outcome = await this.runJobUntracked(job, workerId);
+        logEvent(
+          'evaluation.process',
+          outcome === 'COMPLETED' ? 'Exam evaluation completed' : `Exam evaluation ${outcome}`,
+          { outcome, durationMs: Math.round(performance.now() - startedAt) },
+          outcome === 'FAILED' ? 'error' : outcome === 'RETRYING' ? 'warn' : 'info',
+        );
+        return outcome;
+      },
+    );
+  }
+
   /** One claimed job: evaluate in a transaction, or record the failure (retry / dead letter). */
-  private async runJob(job: JobRow, workerId: string): Promise<JobOutcome> {
+  private async runJobUntracked(job: JobRow, workerId: string): Promise<JobOutcome> {
     let outcome: JobOutcome;
     try {
       const done = await withTransaction(this.deps.db, (trx) =>

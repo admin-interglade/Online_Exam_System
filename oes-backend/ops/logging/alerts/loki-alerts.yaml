@@ -1,0 +1,75 @@
+# Loki ruler rules (docs/observability.md "Alerting"). Load with the ruler or `lokitool rules load`.
+# Thresholds are the proposed defaults; tune them after the first load test. Every alert carries the
+# fields needed to find the operation: search the platform for the correlationId in the log line.
+groups:
+  - name: oes-api
+    rules:
+      - alert: OesHigh5xxRate
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | message="API request completed" | statusCode>=500 [5m]))
+            / sum(count_over_time({app="oes-backend"} | json | message="API request completed" [5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: "More than 2% of API requests failed with 5xx (5 min)" }
+      - alert: OesHighLatencyP95
+        expr: |
+          quantile_over_time(0.95, {app="oes-backend"} | json | message="API request completed" | unwrap durationMs [10m]) > 1000
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: "API p95 latency above 1 s for 10 minutes" }
+      - alert: OesAuthenticationFailureBurst
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | operation=~"auth.login.failed|auth.account.locked" [5m])) > 50
+        labels: { severity: ticket }
+        annotations: { summary: "More than 50 failed logins in 5 minutes" }
+      - alert: OesRepeatedAuthorizationDenials
+        expr: |
+          sum by (userId) (count_over_time({app="oes-backend"} | json | operation="authz.denied" [10m])) > 20
+        labels: { severity: ticket }
+        annotations: { summary: "One user was denied more than 20 times in 10 minutes" }
+  - name: oes-exam
+    rules:
+      - alert: OesExamSubmissionFailures
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | operation=~"exam.submit|exam.force-submit" | statusCode>=500 [5m])) > 0
+        labels: { severity: page }
+        annotations: { summary: "An exam submission failed with a server error" }
+      - alert: OesEvaluationFailures
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | operation="evaluation.process" | level="ERROR" [10m])) > 0
+        labels: { severity: page }
+        annotations: { summary: "An exam evaluation job reached the failed state" }
+      - alert: OesProctoringProcessingFailures
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | operation="exam.proctor-event.receive" | statusCode>=500 [5m])) > 0
+        labels: { severity: ticket }
+        annotations: { summary: "Proctor events failed with a server error" }
+  - name: oes-queue
+    rules:
+      - alert: OesQueueProcessingFailures
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | message="message failed, will retry" [10m])) > 20
+        labels: { severity: ticket }
+        annotations: { summary: "Many queue messages are being retried" }
+      - alert: OesDeadLetterGrowth
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | message="message moved to the dead-letter queue" [15m])) > 0
+        labels: { severity: page }
+        annotations: { summary: "A queue message was moved to the dead-letter queue" }
+  - name: oes-integrations
+    rules:
+      - alert: OesPaymentErrors
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | operation=~"payment.*" | level="ERROR" [10m])) > 0
+        labels: { severity: page }
+        annotations: { summary: "A payment operation logged an error" }
+      - alert: OesNotificationDeliveryFailures
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | operation=~"notification.*" | level="ERROR" [15m])) > 10
+        labels: { severity: ticket }
+        annotations: { summary: "Notification deliveries are failing" }
+      - alert: OesStorageUploadFailures
+        expr: |
+          sum(count_over_time({app="oes-backend"} | json | level="ERROR" |~ "(?i)upload|storage" [15m])) > 5
+        labels: { severity: ticket }
+        annotations: { summary: "Uploads or storage calls are failing" }

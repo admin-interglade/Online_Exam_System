@@ -53,9 +53,11 @@ Rules:
 
 ## Request lifecycle
 
-1. `requestIdentity` accepts a safe `X-Request-Id` or mints a UUID and echoes it on the
-   response; after body parsing, `requestContext` binds it to an `AsyncLocalStorage` context
-   (`observability/request-context.ts`).
+1. `correlationMiddleware` accepts a valid `X-Correlation-ID` (the business operation) or mints a
+   `cor_` id, gives the request its own `req_` id (`X-Request-Id`), and echoes both on the response;
+   `requestLoggerMiddleware` writes the request line; after body parsing, `requestContext` binds the ids
+   to an `AsyncLocalStorage` context (`observability/request-context.ts`) that the logger, the audit
+   service, outbound HTTP, the queue and database transactions read (docs/structured-logging-api.md).
 2. Security middleware: HTTPS enforcement → helmet headers → CORS → origin check for cookie-bearing
    writes → rate limit.
 3. JSON body parsing (`BODY_LIMIT_BYTES`), then route schema validation (zod, in

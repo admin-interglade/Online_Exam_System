@@ -31,6 +31,7 @@
     "module:new": "node scripts/new-module.mjs",
     "openapi:export": "tsx scripts/export-openapi.ts",
     "queue:load-test": "tsx scripts/queue-load-test.ts",
+    "logging:load-test": "tsx scripts/logging-load-test.ts",
     "rbac:matrix": "tsx scripts/print-permission-matrix.ts",
     "audit:deps": "npm audit --omit=dev --audit-level=high",
     "verify": "npm run typecheck && npm run lint && npm run format:check && npm run test && npm run build"

@@ -1,3 +1,4 @@
+import { logger } from '@/services/logger';
 import { type RequirementLevel } from '@/types/exam-eligibility';
 
 import { type CheckOutcome } from './types';
@@ -46,6 +47,12 @@ function reasonOf(error: unknown): Reason {
 }
 
 function failure(kind: MediaKind, level: RequirementLevel, reason: Reason): CheckOutcome {
+  // Proctoring initialization problems (camera or microphone cannot be used) matter to support.
+  logger.warn('Proctoring device could not be initialised', {
+    operation: 'proctoring.init',
+    errorCode: reason,
+    details: { device: kind, required: level === 'REQUIRED' },
+  });
   const { noun, Noun } = KIND[kind];
   // A required device that fails blocks the exam; an optional one only warns.
   const status = level === 'REQUIRED' ? 'FAILED' : 'WARNING';

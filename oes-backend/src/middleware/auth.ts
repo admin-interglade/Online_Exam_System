@@ -8,6 +8,7 @@ import {
 } from '../common/security/principal.js';
 import type { RequestLike } from '../common/security/session.js';
 import { isWithinTenant, requireTenant, type TenantRef } from '../common/security/tenant.js';
+import { logEvent } from '../observability/logger.js';
 import { getRequestContext } from '../observability/request-context.js';
 
 /**
@@ -23,7 +24,18 @@ import { getRequestContext } from '../observability/request-context.js';
 export async function authenticate(request: RequestLike): Promise<Principal> {
   if (request.principal) return request.principal;
   const principal = await request.deps.sessionResolver.resolve(request);
-  if (!principal || principal.expiresAt.getTime() <= Date.now()) throw AppError.unauthenticated();
+  if (!principal || principal.expiresAt.getTime() <= Date.now()) {
+    // Token/session validation failure (never the token itself).
+    logEvent(
+      'auth.session.invalid',
+      'Session could not be validated',
+      {
+        errorCode: principal ? 'SESSION_EXPIRED' : 'NO_VALID_SESSION',
+      },
+      'warn',
+    );
+    throw AppError.unauthenticated();
+  }
   request.principal = principal;
   const context = getRequestContext();
   if (context) context.principal = principal;

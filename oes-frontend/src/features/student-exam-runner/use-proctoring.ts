@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { isApiError } from '@/services/api/api-error';
+import { logger } from '@/services/logger';
 import {
   type DeviceInfo,
   type ProctorBatchResult,
@@ -82,6 +83,18 @@ const BATCH_DELAY_MS = 3_000;
  * refused body) will never be taken: let it go.
  */
 function failureAction(error: unknown): FailureAction {
+  const action = classifyFailure(error);
+  if (action === 'discard') {
+    // The student is never disturbed, but support can see the gap (structured logging contract).
+    logger.warn('Proctor event could not be sent', {
+      operation: 'proctoring.event_failed',
+      error,
+    });
+  }
+  return action;
+}
+
+function classifyFailure(error: unknown): FailureAction {
   if (isNetworkFailure(error)) return 'retry';
   if (!isApiError(error)) return 'discard';
   if (error.code === 'SESSION_REPLACED' || error.code === 'SESSION_ACTIVE_ELSEWHERE')

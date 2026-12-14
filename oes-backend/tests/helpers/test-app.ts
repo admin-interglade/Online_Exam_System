@@ -1,7 +1,7 @@
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
-import { pino } from 'pino';
+import { type Logger, pino } from 'pino';
 
 import { type App, buildApp } from '../../src/app.js';
 import { type CacheService, disabledCacheService } from '../../src/common/cache/index.js';
@@ -96,6 +96,8 @@ export interface TestAppOptions {
   readonly queue?: (db: TestDb) => QueueRuntime;
   /** Replaces individual integration adapters (e.g. a face-match provider that mismatches). */
   readonly integrations?: Partial<Integrations>;
+  /** The application logger (default: silent). Structured-logging tests capture the lines. */
+  readonly logger?: (config: AppConfig) => Logger;
 }
 
 type TestDb = ReturnType<typeof createDatabase>['db'];
@@ -163,7 +165,7 @@ function request(port: number, options: InjectOptions): Promise<InjectResponse> 
 
 export async function buildTestApp(options: TestAppOptions = {}) {
   const config = testConfig(options.env);
-  const logger = pino({ level: 'silent' });
+  const logger = options.logger?.(config) ?? pino({ level: 'silent' });
   const database = createDatabase(config, logger);
   const auditSink = new InMemoryAuditSink();
   const health = new HealthRegistry();

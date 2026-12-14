@@ -49,7 +49,9 @@ export default tseslint.config(
         'error',
         { argsIgnorePattern: '^_', varsIgnorePattern: '^_' },
       ],
-      'no-console': ['error', { allow: ['warn', 'error'] }],
+      // Use the central logger (`@/services/logger`): it sanitizes, adds the correlation id and
+      // ships to the backend. Only the logger itself may write to the console.
+      'no-console': 'error',
       'no-alert': 'error',
       'simple-import-sort/imports': [
         'error',
@@ -60,6 +62,10 @@ export default tseslint.config(
       ],
       'simple-import-sort/exports': 'error',
     },
+  },
+  {
+    files: ['src/services/logger/logger.ts'],
+    rules: { 'no-console': 'off' },
   },
   {
     files: ['src/**/*.test.{ts,tsx}', 'src/test/**'],

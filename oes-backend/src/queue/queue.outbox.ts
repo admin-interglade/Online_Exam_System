@@ -4,6 +4,11 @@ import type { Logger } from 'pino';
 import type { BackgroundJob } from '../common/jobs/polling-worker.js';
 import type { Database } from '../database/schema.js';
 import type { DbExecutor } from '../database/transaction.js';
+import {
+  getCorrelationId,
+  getRequestId,
+  runWithCorrelation,
+} from '../observability/request-context.js';
 
 import { isQueueName, type QueueName } from './queue.constants.js';
 import { buildEnvelope, type QueuePublisher } from './queue.publisher.js';
@@ -18,6 +23,7 @@ export interface OutboxEventInput {
   readonly organizationId: string | null;
   readonly payload: Record<string, unknown>;
   readonly correlationId?: string;
+  readonly requestId?: string;
   /** Publish no earlier than this (default: now). */
   readonly availableAt?: Date;
 }
@@ -31,9 +37,10 @@ export async function addOutboxEvent(trx: DbExecutor, event: OutboxEventInput): 
   const result = await sql`
     insert into outbox_events
       (organization_id, queue, message_type, message_version, idempotency_key, correlation_id,
-       source, payload, available_at)
+       request_id, source, payload, available_at)
     values (${event.organizationId}, ${event.queue}, ${event.messageType}, ${event.version},
-            ${event.idempotencyKey}, ${event.correlationId ?? null}, ${event.source},
+            ${event.idempotencyKey}, ${event.correlationId ?? getCorrelationId() ?? null},
+            ${event.requestId ?? getRequestId() ?? null}, ${event.source},
             ${JSON.stringify(event.payload)}::jsonb, ${event.availableAt ?? sql`now()`})
     on conflict (idempotency_key) do nothing
   `.execute(trx);
@@ -48,6 +55,7 @@ interface ClaimedEvent {
   message_version: number;
   idempotency_key: string;
   correlation_id: string | null;
+  request_id: string | null;
   source: string;
   payload: Record<string, unknown>;
   occurred_at: Date;
@@ -90,7 +98,7 @@ export class OutboxRelay implements BackgroundJob {
         for update skip locked
       )
       returning e.id, e.organization_id, e.queue, e.message_type, e.message_version,
-                e.idempotency_key, e.correlation_id, e.source, e.payload, e.occurred_at,
+                e.idempotency_key, e.correlation_id, e.request_id, e.source, e.payload, e.occurred_at,
                 e.attempts
     `.execute(this.db);
     if (rows.length === 0) return false;
@@ -102,12 +110,22 @@ export class OutboxRelay implements BackgroundJob {
         const event = rows[next];
         next += 1;
         if (!event) return;
-        try {
-          await this.publish(event);
-          published.push(event.id);
-        } catch (error: unknown) {
-          await this.failed(event, error);
-        }
+        // The relay works for the operation that wrote the event: its lines carry that id.
+        await runWithCorrelation(
+          {
+            correlationId: event.correlation_id,
+            requestId: event.request_id,
+            service: 'outbox-relay',
+          },
+          async () => {
+            try {
+              await this.publish(event);
+              published.push(event.id);
+            } catch (error: unknown) {
+              await this.failed(event, error);
+            }
+          },
+        );
       }
     };
     await Promise.all(
@@ -141,6 +159,7 @@ export class OutboxRelay implements BackgroundJob {
         payload: event.payload,
         occurredAt: event.occurred_at,
         ...(event.correlation_id ? { correlationId: event.correlation_id } : {}),
+        ...(event.request_id ? { requestId: event.request_id } : {}),
       }),
     );
   }

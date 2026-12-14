@@ -109,7 +109,9 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
         accept: 'application/json',
         ...options.defaultHeaders,
         ...request.headers,
-        ...(correlationId ? { [HEADERS.REQUEST_ID]: correlationId } : {}),
+        ...(correlationId
+          ? { [HEADERS.REQUEST_ID]: correlationId, [HEADERS.CORRELATION_ID]: correlationId }
+          : {}),
         ...(request.idempotencyKey ? { [HEADERS.IDEMPOTENCY_KEY]: request.idempotencyKey } : {}),
       };
       let body: string | undefined;

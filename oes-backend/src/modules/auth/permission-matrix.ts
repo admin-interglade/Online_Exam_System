@@ -105,6 +105,11 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     roles: CENTRAL,
   },
   {
+    code: 'logging:manage',
+    description: 'Read and temporarily change the runtime log level (audited)',
+    roles: [PORTAL_ADMIN],
+  },
+  {
     code: 'level3:correct',
     description: 'Correct finalized Level 3 attendance and results',
     roles: CENTRAL,
