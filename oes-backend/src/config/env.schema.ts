@@ -173,6 +173,52 @@ export const envSchema = z
       )
       .default('info'),
     LOG_PRETTY: flag(false),
+    // APM, metrics and tracing (docs/apm-tracing-metrics-api.md).
+    // Prometheus metrics at GET /metrics. Default: on outside staging/production, and in staging/
+    // production only when METRICS_TOKEN is set (the endpoint is never open). The token is a secret.
+    METRICS_ENABLED: z.stringbool().optional(),
+    METRICS_TOKEN: z.string().min(32, 'must be at least 32 characters').optional(),
+    // Optional extra network restriction: comma list of IPs/CIDRs allowed to scrape.
+    METRICS_ALLOWED_CIDRS: csvList,
+    // OpenTelemetry tracing, off by default. The SDK itself reads these variables in src/telemetry.ts
+    // before the application loads; they are validated here so a typo fails at startup.
+    OTEL_ENABLED: flag(false),
+    OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+    OTEL_SERVICE_NAME: z.string().min(1).max(100).default('oes-api'),
+    // Share of traces kept at the head. Default 0.1 in staging/production, 1 elsewhere.
+    OTEL_TRACES_SAMPLER_RATIO: z.coerce.number().min(0).max(1).optional(),
+    // Requests slower than this are marked and always exported by the Collector's tail sampling.
+    OTEL_SLOW_REQUEST_MS: int(2_000, 100, 600_000),
+    // Browser telemetry (POST /client-telemetry) is turned into frontend_* metrics.
+    CLIENT_TELEMETRY_ENABLED: flag(true),
+    // Alerting and operations (docs/alerting-operations-api.md). The Alertmanager webhook is open only
+    // with this shared secret (a bearer token); unset = the endpoint answers 404. The token is a secret.
+    ALERT_WEBHOOK_TOKEN: z.string().min(32, 'must be at least 32 characters').optional(),
+    // P0/P1 alerts create (or join) an incident record automatically.
+    OPS_AUTO_INCIDENTS: flag(true),
+    // Alertmanager deliveries accepted per minute per address (it sends a few dozen at most).
+    OPS_WEBHOOK_RATE_LIMIT_PER_MINUTE: int(240, 1, 1_000_000),
+    // Exam-window monitoring: how long before the start the exam profile turns on, and how long after
+    // the end it stays on (the defaults of a window; each window can override them).
+    OPS_EXAM_WINDOW_ENABLED: flag(true),
+    OPS_EXAM_WINDOW_PREP_MINUTES: int(60, 0, 1_440),
+    OPS_EXAM_WINDOW_GRACE_MINUTES: int(30, 0, 1_440),
+    // Readiness checks: hostnames whose TLS certificate is checked (comma list) and an optional CDN URL.
+    OPS_TLS_HOSTS: csvList,
+    OPS_CDN_URL: z.url().optional(),
+    // Error tracking (docs/error-tracking-api.md). Sentry or a compatible server; unset DSN = off.
+    // The SDK itself starts in src/telemetry.ts from these variables, before the app loads.
+    SENTRY_DSN: z.url().optional(),
+    // The deployment's release id, set by CI (YYYY.MM.DD.<run number>); see error-tracking/release.ts.
+    RELEASE_VERSION: z
+      .string()
+      .regex(/^[A-Za-z0-9._+-]{1,64}$/, 'must be 1-64 letters, digits or . _ + -')
+      .optional(),
+    // Release prefix of this process, e.g. api or evaluation-worker.
+    ERROR_TRACKING_SERVICE_NAME: z.string().min(1).max(60).default('api'),
+    // Client-side limits so an error storm cannot flood the transport.
+    ERROR_TRACKING_MAX_EVENTS_PER_MINUTE: int(30, 1, 10_000),
+    ERROR_TRACKING_MAX_PER_FINGERPRINT_PER_MINUTE: int(10, 1, 1_000),
     AUDIT_LOG_ENABLED: flag(true),
     // Where audit events go: `log` (the audit log channel) or `database` (the append-only
     // audit_events table, plus the log channel). Defaults to `database` in staging/production.
@@ -558,6 +604,12 @@ export const envSchema = z
     }
     if (env.AUDIT_SINK === 'log') {
       fail('AUDIT_SINK', 'must be "database" in staging and production (durable audit trail)');
+    }
+    if (env.METRICS_ENABLED === true && !env.METRICS_TOKEN) {
+      fail('METRICS_TOKEN', 'is required in staging and production when METRICS_ENABLED is true');
+    }
+    if (env.OTEL_ENABLED && !env.OTEL_EXPORTER_OTLP_ENDPOINT) {
+      fail('OTEL_EXPORTER_OTLP_ENDPOINT', 'is required when OTEL_ENABLED is true');
     }
     if (env.LOG_PRETTY) {
       fail('LOG_PRETTY', 'must be false in staging and production (structured JSON only)');

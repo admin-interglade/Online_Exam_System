@@ -1,0 +1,66 @@
+# Alerts about the alerting itself and the operational calendar (docs/alerting-operations-api.md).
+groups:
+  - name: oes-meta
+    rules:
+      - alert: AlertThresholdsMissing
+        expr: absent(oes_alert_threshold) or absent(oes:alert_threshold:effective)
+        for: 10m
+        labels: { severity: P2, category: meta, availability: critical }
+        annotations:
+          summary: "The alert thresholds are not being exported, so threshold alerts cannot fire"
+          description: "oes_alert_threshold is absent. Check that /metrics is scraped and the API can reach its database (the thresholds are read from ops_alert_profiles)."
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/high-api-latency.md"
+      - alert: ApiMetricsDown
+        expr: up{job="oes-api"} == 0
+        for: 3m
+        labels: { severity: P0, category: meta, availability: critical }
+        annotations:
+          summary: "An OES API instance cannot be scraped"
+          description: "Prometheus cannot scrape {{ $labels.instance }}: the instance may be down or /metrics rejects the token."
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/exam-outage.md"
+      - alert: AlertWebhookRejected
+        expr: sum(increase(ops_webhook_received_total{result=~"unauthorized|invalid"}[15m])) > 0
+        for: 0m
+        labels: { severity: P2, category: meta, security: "true" }
+        annotations:
+          summary: "Alertmanager deliveries to OES were rejected"
+          description: "The OES alert webhook refused {{ $value | printf \"%.0f\" }} deliveries in 15 minutes: check ALERT_WEBHOOK_TOKEN on both sides."
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/high-api-latency.md"
+      - alert: ExamReadinessFailed
+        expr: increase(ops_readiness_failed_total[15m]) > 0 and on() (oes:exam_window:active == 1)
+        for: 0m
+        labels: { severity: P1, category: exam, exam_related: "true" }
+        annotations:
+          summary: "A pre-exam readiness check failed ({{ $labels.check }})"
+          description: "The readiness checklist reported a failing check during an exam window. See the Monitoring readiness view."
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/exam-outage.md"
+      - alert: ExamWindowMonitoringOff
+        expr: oes_exam_window_info{state="NONE"} == 1 and on() (hour() >= 3 and hour() < 17)
+        for: 6h
+        labels: { severity: P3, category: meta }
+        annotations:
+          summary: "No exam window is scheduled"
+          description: "Informational: no published exam is inside its window; the normal alert profile applies."
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/operations/exam-window-checklist.md"
+      - alert: MaintenanceStartingSoon
+        expr: oes_maintenance_starts_in_seconds > 0 and oes_maintenance_starts_in_seconds < 1800
+        for: 0m
+        labels: { severity: P3, category: meta, route_to: oncall-notice }
+        annotations:
+          summary: "Planned maintenance ({{ $labels.scope }}) starts in less than 30 minutes"
+          description: "Expected alerts of scope {{ $labels.scope }} will be suppressed while the window runs; security and critical availability alerts stay active."
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/operations/incident-response.md"
+      # A running maintenance window (created in the admin API) becomes an alert, so Alertmanager can
+      # inhibit the expected alerts of its scope. It never inhibits security or critical-availability alerts.
+      - alert: MaintenanceActive
+        expr: oes_maintenance_active == 1
+        for: 0m
+        labels:
+          severity: P3
+          category: "{{ $labels.scope }}"
+          maintenance_scope: "{{ $labels.scope }}"
+          maintenance: "true"
+        annotations:
+          summary: "Maintenance window running ({{ $labels.scope }})"
+          description: "Expected alerts of scope {{ $labels.scope }} are suppressed until the window ends. Security and critical availability alerts stay active."
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/operations/incident-response.md"

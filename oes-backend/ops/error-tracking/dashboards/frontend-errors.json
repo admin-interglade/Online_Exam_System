@@ -1,0 +1,22 @@
+{
+  "title": "OES / Frontend errors",
+  "description": "JavaScript and React rendering errors (service oes-frontend). Import with POST /api/0/organizations/<org>/dashboards/.",
+  "filters": { "release": [] },
+  "widgets": [
+    { "title": "JavaScript errors", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "errors", "conditions": "service:oes-frontend !error.type:ApiError", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 0, "y": 0, "w": 3, "h": 2 } },
+    { "title": "React rendering errors", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "render", "conditions": "service:oes-frontend component:react-render", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 3, "y": 0, "w": 3, "h": 2 } },
+    { "title": "Errors by release", "displayType": "bar", "interval": "1h",
+      "queries": [{ "name": "by release", "conditions": "service:oes-frontend", "fields": ["release", "count()"], "aggregates": ["count()"], "columns": ["release"], "orderby": "-count()" }],
+      "layout": { "x": 0, "y": 2, "w": 3, "h": 2 } },
+    { "title": "Browser distribution", "displayType": "table", "interval": "1h",
+      "queries": [{ "name": "browser", "conditions": "service:oes-frontend", "fields": ["browser.name", "os.name", "count()", "count_unique(user)"], "aggregates": ["count()", "count_unique(user)"], "columns": ["browser.name", "os.name"], "orderby": "-count()" }],
+      "layout": { "x": 3, "y": 2, "w": 3, "h": 2 } },
+    { "title": "Affected routes", "displayType": "table", "interval": "1h",
+      "queries": [{ "name": "routes", "conditions": "service:oes-frontend", "fields": ["route", "count()", "count_unique(user)"], "aggregates": ["count()", "count_unique(user)"], "columns": ["route"], "orderby": "-count()" }],
+      "layout": { "x": 0, "y": 4, "w": 6, "h": 3 } }
+  ]
+}

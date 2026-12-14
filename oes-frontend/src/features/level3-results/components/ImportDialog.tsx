@@ -171,7 +171,7 @@ export function ImportDialog({ examId, onClose }: { examId: string; onClose: () 
                 <FileSpreadsheet aria-hidden="true" /> {String(checked.totalRows)} rows
               </span>
               <Badge tone="success">{String(checked.validRows)} valid</Badge>
-              <Badge tone={checked.invalidRows > 0 ? 'danger' : 'neutral'}>
+              <Badge tone={checked.invalidRows > 0 ? 'error' : 'neutral'}>
                 {String(checked.invalidRows)} with errors
               </Badge>
               <span>{IMPORT_STATUS_TEXT[checked.status]}</span>

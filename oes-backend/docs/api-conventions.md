@@ -79,6 +79,8 @@ strip anything not declared, so internal columns cannot leak.
 | `X-Request-Id`    | both      | This request's own id (accepted if 8–64 safe chars, else generated)             |
 | `Idempotency-Key` | request   | Required on retry-able `POST`s that create money/messages (see integrations.md) |
 | `Retry-After`     | response  | With 429/503                                                                    |
+| `traceparent`, `tracestate` | request | W3C Trace Context from the browser or a proxy; the request's span continues it (docs/apm-tracing-metrics-api.md) |
+| `X-Trace-Id`      | response  | The trace id of the request, only when tracing is enabled; search the logs for `traceId` |
 
 ## OpenAPI
 

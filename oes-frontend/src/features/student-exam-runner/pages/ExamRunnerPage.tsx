@@ -1,7 +1,10 @@
+import { useEffect } from 'react';
 import { Link, useParams } from 'react-router';
 
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
+import { AppErrorBoundary } from '@/error-tracking/error-boundary';
+import { clearExamErrorContext, setExamErrorContext } from '@/error-tracking/error-context';
 import { STUDENT_EXAM_EVENT_PATHS } from '@/features/student-exam-events/access';
 import { useExamAttempt, useExamResume } from '@/hooks/use-exam-runner';
 import { isApiError } from '@/services/api/api-error';
@@ -15,12 +18,29 @@ import { mapRunnerError } from '../runner-model';
  * the recovery after a reload or a crash) and runs the exam. A finished attempt skips the resume
  * check: the server then answers with the submitted state.
  */
+/** The exam screen inside its own error boundary: a crash here keeps the shell and shows a safe fallback. */
 export function ExamRunnerPage() {
+  return (
+    <AppErrorBoundary scope="exam">
+      <ExamRunnerContent />
+    </AppErrorBoundary>
+  );
+}
+
+function ExamRunnerContent() {
   const { attemptId = '' } = useParams();
   const resume = useExamResume(attemptId);
   const resumeError = resume.isError ? mapRunnerError(resume.error) : null;
   const sessionReady = resume.isSuccess || resumeError?.kind === 'finished';
   const query = useExamAttempt(attemptId, sessionReady);
+  const examId = query.data?.examId;
+  const examLevel = query.data?.level ?? undefined;
+
+  // Safe exam ids for error reports (never questions or answers); cleared when the screen closes.
+  useEffect(() => {
+    setExamErrorContext({ attemptId, examId, examLevel, examState: 'IN_PROGRESS' });
+    return clearExamErrorContext;
+  }, [attemptId, examId, examLevel]);
 
   if (resumeError?.kind === 'resumeBlocked') {
     return (

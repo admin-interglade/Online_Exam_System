@@ -10,6 +10,12 @@ interface ImportMetaEnv {
   readonly VITE_CAPTCHA_SITE_KEY?: string;
   readonly VITE_PASSWORD_RECOVERY_METHODS?: string;
   readonly VITE_CLIENT_LOG_LEVEL?: string;
+  readonly VITE_TELEMETRY_ENABLED?: string;
+  readonly VITE_TRACE_SAMPLE_RATIO?: string;
+  readonly VITE_SENTRY_DSN?: string;
+  readonly VITE_SENTRY_TUNNEL?: string;
+  readonly VITE_RELEASE?: string;
+  readonly VITE_APP_ENV?: string;
 }
 
 interface ImportMeta {

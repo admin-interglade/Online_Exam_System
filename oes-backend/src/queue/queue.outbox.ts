@@ -9,6 +9,7 @@ import {
   getRequestId,
   runWithCorrelation,
 } from '../observability/request-context.js';
+import { injectTraceContext } from '../observability/tracing.js';
 
 import { isQueueName, type QueueName } from './queue.constants.js';
 import { buildEnvelope, type QueuePublisher } from './queue.publisher.js';
@@ -24,6 +25,8 @@ export interface OutboxEventInput {
   readonly payload: Record<string, unknown>;
   readonly correlationId?: string;
   readonly requestId?: string;
+  readonly traceparent?: string;
+  readonly tracestate?: string;
   /** Publish no earlier than this (default: now). */
   readonly availableAt?: Date;
 }
@@ -34,14 +37,16 @@ export interface OutboxEventInput {
  * recorded. (The job tables get theirs from a trigger, migration 202612180001.)
  */
 export async function addOutboxEvent(trx: DbExecutor, event: OutboxEventInput): Promise<boolean> {
+  const trace = injectTraceContext();
   const result = await sql`
     insert into outbox_events
       (organization_id, queue, message_type, message_version, idempotency_key, correlation_id,
-       request_id, source, payload, available_at)
+       request_id, source, payload, available_at, traceparent, tracestate)
     values (${event.organizationId}, ${event.queue}, ${event.messageType}, ${event.version},
             ${event.idempotencyKey}, ${event.correlationId ?? getCorrelationId() ?? null},
             ${event.requestId ?? getRequestId() ?? null}, ${event.source},
-            ${JSON.stringify(event.payload)}::jsonb, ${event.availableAt ?? sql`now()`})
+            ${JSON.stringify(event.payload)}::jsonb, ${event.availableAt ?? sql`now()`},
+            ${event.traceparent ?? trace.traceparent ?? null}, ${event.tracestate ?? trace.tracestate ?? null})
     on conflict (idempotency_key) do nothing
   `.execute(trx);
   return Number(result.numAffectedRows ?? 0) > 0;
@@ -56,6 +61,8 @@ interface ClaimedEvent {
   idempotency_key: string;
   correlation_id: string | null;
   request_id: string | null;
+  traceparent: string | null;
+  tracestate: string | null;
   source: string;
   payload: Record<string, unknown>;
   occurred_at: Date;
@@ -98,7 +105,7 @@ export class OutboxRelay implements BackgroundJob {
         for update skip locked
       )
       returning e.id, e.organization_id, e.queue, e.message_type, e.message_version,
-                e.idempotency_key, e.correlation_id, e.request_id, e.source, e.payload, e.occurred_at,
+                e.idempotency_key, e.correlation_id, e.request_id, e.traceparent, e.tracestate, e.source, e.payload, e.occurred_at,
                 e.attempts
     `.execute(this.db);
     if (rows.length === 0) return false;
@@ -160,6 +167,8 @@ export class OutboxRelay implements BackgroundJob {
         occurredAt: event.occurred_at,
         ...(event.correlation_id ? { correlationId: event.correlation_id } : {}),
         ...(event.request_id ? { requestId: event.request_id } : {}),
+        ...(event.traceparent ? { traceparent: event.traceparent } : {}),
+        ...(event.tracestate ? { tracestate: event.tracestate } : {}),
       }),
     );
   }

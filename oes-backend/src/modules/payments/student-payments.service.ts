@@ -16,6 +16,8 @@ import {
 import type { IdempotencyStore } from '../../integrations/webhooks/idempotency.js';
 import type { VerifiedWebhookEvent } from '../../integrations/webhooks/webhook.types.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { todayInTimeZone } from '../auth/index.js';
 import { REGISTRATION_FEE_SETTING } from '../system-settings/index.js';
 
@@ -322,6 +324,7 @@ export class StudentPaymentsService {
 
     let payment = decided.payment;
     if (decided.created) {
+      getMetrics().increment(M.paymentAttempt, { purpose: payment.purpose });
       await this.deps.audit.record({
         action: 'payments.payment.created',
         outcome: 'success',
@@ -366,6 +369,7 @@ export class StudentPaymentsService {
           provider_order_id: order.orderId,
           status: locked.status === 'CREATED' ? 'PENDING' : locked.status,
         });
+        getMetrics().increment(M.paymentPending, { purpose: locked.purpose });
         await repository.insertEvent({
           paymentId: locked.id,
           status: 'PENDING',

@@ -1,6 +1,8 @@
 import type { Logger } from 'pino';
 
 import type { AppConfig } from '../config/index.js';
+import { instrumentPaymentGateway } from '../observability/payment-instrumentation.js';
+import { instrumentProvider } from '../observability/provider-instrumentation.js';
 
 import { type CaptchaVerifier, createCaptchaVerifier } from './captcha/captcha-verifier.js';
 import { type EmailProvider, MockEmailProvider } from './email/email-provider.js';
@@ -49,12 +51,12 @@ export function createIntegrations(config: AppConfig, logger: Logger): Integrati
     'using mock integration adapters; no external messages or payments are sent',
   );
   return {
-    email: new MockEmailProvider(log),
-    sms: new MockSmsProvider(log),
-    whatsapp: new MockWhatsAppProvider(log),
-    storage: new InMemoryObjectStorage(),
-    payments: createPaymentGateway(config, log),
-    identity: new MockIdentityProvider(),
+    email: instrumentProvider('email', new MockEmailProvider(log)),
+    sms: instrumentProvider('sms', new MockSmsProvider(log)),
+    whatsapp: instrumentProvider('whatsapp', new MockWhatsAppProvider(log)),
+    storage: instrumentProvider('storage', new InMemoryObjectStorage()),
+    payments: instrumentPaymentGateway(createPaymentGateway(config, log)),
+    identity: instrumentProvider('identity', new MockIdentityProvider()),
     idempotency: new InMemoryIdempotencyStore(),
     // CAPTCHA has a live adapter (OES-32): staging and production must not accept mock tokens.
     captcha: createCaptchaVerifier({
@@ -64,8 +66,8 @@ export function createIntegrations(config: AppConfig, logger: Logger): Integrati
       logger: log,
     }),
     // No face-matching vendor is approved yet: the mock does not inspect images.
-    faceMatch: new MockFaceMatchProvider(),
-    faceAnalysis: new MockFaceAnalysisProvider(),
+    faceMatch: instrumentProvider('face-match', new MockFaceMatchProvider()),
+    faceAnalysis: instrumentProvider('face-analysis', new MockFaceAnalysisProvider()),
   };
 }
 

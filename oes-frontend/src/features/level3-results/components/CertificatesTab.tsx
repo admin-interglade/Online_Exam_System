@@ -36,7 +36,7 @@ export function CertificatesTab({ examId }: { examId: string }) {
       id: 'status',
       header: 'Status',
       cell: (row) => (
-        <Badge tone={row.status === 'ISSUED' ? 'success' : 'danger'} dot>
+        <Badge tone={row.status === 'ISSUED' ? 'success' : 'error'} dot>
           {row.status === 'ISSUED' ? 'Issued' : 'Revoked'}
         </Badge>
       ),

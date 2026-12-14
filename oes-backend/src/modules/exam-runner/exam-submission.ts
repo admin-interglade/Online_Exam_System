@@ -4,6 +4,8 @@ import type { Database } from '../../database/schema.js';
 import { type DbExecutor, withTransaction } from '../../database/transaction.js';
 import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
 import { logEvent } from '../../observability/logger.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { EmailNotificationQueue } from '../email-notifications/index.js';
 import { enqueueEvaluationJob } from '../exam-evaluation/index.js';
 import { formatInstant } from '../exam-scheduling/exam-scheduling.rules.js';
@@ -288,11 +290,21 @@ const SUBMISSION_LOGS: Readonly<Record<string, { operation: string; message: str
   },
 };
 
+/** Submissions by type and automatic submissions (counters; enums only). */
+function countSubmission(action: string, submissionType: unknown): void {
+  if (!action.startsWith('exam-attempts.submit.')) return;
+  const metrics = getMetrics();
+  const type = typeof submissionType === 'string' ? submissionType : 'MANUAL';
+  metrics.increment(M.examSubmission, { type });
+  if (type === 'TIMEOUT') metrics.increment(M.examAutoSubmission);
+}
+
 /** One log line per finalization, written after the commit (attempt id, type, counts: no answers). */
 function logSubmissionEvent(event: AuditInput): void {
   const known = SUBMISSION_LOGS[event.action];
   if (!known || event.resource.type !== 'exam-attempt') return;
   const metadata = event.metadata ?? {};
+  countSubmission(event.action, metadata.submissionType);
   logEvent(
     known.operation,
     known.message,

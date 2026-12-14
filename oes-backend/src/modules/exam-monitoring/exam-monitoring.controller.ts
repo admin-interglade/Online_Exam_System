@@ -11,6 +11,7 @@ import {
   standardErrorResponses,
 } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
+import { instrumentExamMonitoring } from '../../observability/exam-instrumentation.js';
 import { examRunnerService, sessionOf } from '../exam-runner/index.js';
 
 import {
@@ -36,16 +37,18 @@ const security = [{ sessionCookie: [] }];
 const tags = ['exam-monitoring'];
 
 export function examMonitoringService(deps: AppDependencies): ExamMonitoringService {
-  return new ExamMonitoringService({
-    db: deps.db,
-    audit: deps.audit,
-    settings: deps.tenantSettings,
-    storage: deps.integrations.storage,
-    faceAnalysis: deps.integrations.faceAnalysis,
-    faceMatch: deps.integrations.faceMatch,
-    runner: examRunnerService(deps),
-    timeZone: deps.config.publicSite.timeZone,
-  });
+  return instrumentExamMonitoring(
+    new ExamMonitoringService({
+      db: deps.db,
+      audit: deps.audit,
+      settings: deps.tenantSettings,
+      storage: deps.integrations.storage,
+      faceAnalysis: deps.integrations.faceAnalysis,
+      faceMatch: deps.integrations.faceMatch,
+      runner: examRunnerService(deps),
+      timeZone: deps.config.publicSite.timeZone,
+    }),
+  );
 }
 
 /**

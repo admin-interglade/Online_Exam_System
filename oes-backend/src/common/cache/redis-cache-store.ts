@@ -1,7 +1,7 @@
 import { Cluster, Redis, type RedisOptions } from 'ioredis';
 import type { Logger } from 'pino';
 
-import type { CacheStore } from './cache-store.js';
+import type { CacheStore, RedisServerStats } from './cache-store.js';
 
 export interface RedisCacheStoreOptions {
   /** redis:// or rediss:// (TLS). Credentials in the URL; never logged. */
@@ -198,6 +198,23 @@ export class RedisCacheStore implements CacheStore {
 
   async ping(): Promise<void> {
     await this.client.ping();
+  }
+
+  async serverStats(): Promise<RedisServerStats | null> {
+    const nodes = this.client instanceof Cluster ? this.client.nodes('master') : [this.client];
+    const total = { connectedClients: 0, usedMemoryBytes: 0, evictedKeys: 0, expiredKeys: 0 };
+    const read = (info: string, name: string): number => {
+      const match = new RegExp(`^${name}:(\\d+)`, 'm').exec(info);
+      return match?.[1] ? Number(match[1]) : 0;
+    };
+    for (const node of nodes) {
+      const info = await node.info();
+      total.connectedClients += read(info, 'connected_clients');
+      total.usedMemoryBytes += read(info, 'used_memory');
+      total.evictedKeys += read(info, 'evicted_keys');
+      total.expiredKeys += read(info, 'expired_keys');
+    }
+    return total;
   }
 
   async usedMemoryBytes(): Promise<number | null> {

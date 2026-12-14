@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { MetricsRecorder } from '../observability/metrics.js';
 import { getCorrelationId, getRequestId } from '../observability/request-context.js';
+import { injectTraceContext } from '../observability/tracing.js';
 
 import type { QueueName } from './queue.constants.js';
 import { forbiddenPayloadKey, validatePayload } from './queue.messages.js';
@@ -17,6 +18,8 @@ export interface NewMessage {
   readonly payload: Record<string, unknown>;
   readonly correlationId?: string;
   readonly requestId?: string;
+  readonly traceparent?: string;
+  readonly tracestate?: string;
   readonly messageId?: string;
   readonly occurredAt?: Date;
 }
@@ -28,6 +31,9 @@ export interface NewMessage {
 export function buildEnvelope(message: NewMessage): QueueEnvelope {
   const messageId = message.messageId ?? randomUUID();
   const requestId = message.requestId ?? getRequestId();
+  const trace = message.traceparent
+    ? { traceparent: message.traceparent, tracestate: message.tracestate }
+    : injectTraceContext();
   return {
     messageId,
     messageType: message.messageType,
@@ -36,6 +42,8 @@ export function buildEnvelope(message: NewMessage): QueueEnvelope {
     source: message.source,
     correlationId: message.correlationId ?? getCorrelationId() ?? messageId,
     ...(requestId ? { requestId } : {}),
+    ...(trace.traceparent ? { traceparent: trace.traceparent } : {}),
+    ...(trace.tracestate ? { tracestate: trace.tracestate } : {}),
     idempotencyKey: message.idempotencyKey,
     organizationId: message.organizationId,
     payload: message.payload,

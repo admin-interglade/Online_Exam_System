@@ -43,6 +43,7 @@ import {
   level3ResultsStudentModule,
 } from './level3-results/index.js';
 import { clientLogsModule, logLevelModule } from './logging/index.js';
+import { operationsModule, operationsWebhookModule } from './operations/index.js';
 import {
   messageNotificationsModule,
   messagingWebhookModule,
@@ -98,6 +99,7 @@ import {
   maintenanceModule,
   systemSettingsModule,
 } from './system-settings/index.js';
+import { clientTelemetryModule } from './telemetry/index.js';
 
 /**
  * Registered feature modules (modules with HTTP routes). Scaffold a module with
@@ -178,7 +180,10 @@ export const appModules: readonly AppModule[] = [
   adminLeaderboardModule,
   connectivityModule,
   logLevelModule,
+  operationsModule,
+  operationsWebhookModule,
   clientLogsModule,
+  clientTelemetryModule,
   emailTemplatesModule,
   emailNotificationsModule,
   studentEmailHistoryModule,

@@ -13,4 +13,4 @@ export {
 export { isSensitiveKey, REDACTED, sanitizeForLog, sanitizeString } from './log-sanitizer';
 export { LogShipper, toWireEntry } from './log-shipper';
 export { type LogEntry, type LogFields, type LogIdentity, type LogLevel } from './log-types';
-export { Logger, logger, setLogIdentity } from './logger';
+export { Logger, logger, type LogSink, setLogIdentity, setLogSink } from './logger';

@@ -1,0 +1,93 @@
+# Availability alerts: the "main" alert of an incident. Alertmanager inhibits the symptoms of each of
+# them (alertmanager.yml), so one database outage is one page, not a hundred.
+groups:
+  - name: oes-availability
+    rules:
+      - alert: ExamApiUnavailable
+        expr: |
+          (sum(rate(http_requests_total{status=~"5.."}[2m])) / sum(rate(http_requests_total[2m])) > 0.5)
+          or (sum(up{job="oes-api"}) == 0)
+        for: 2m
+        labels: { severity: P0, category: availability, availability: critical, alert_key: exam_outage }
+        annotations:
+          summary: "The exam API is down or failing most requests"
+          description: "More than half of API requests fail, or no API instance can be scraped."
+          dashboard_url: "https://grafana.example.com/d/oes-exam-operations"
+          logs_url: "https://logs.example.com/?q=level:ERROR"
+          trace_url: "https://traces.example.com/search?service=oes-api&tags=error"
+          error_url: "https://sentry.example.com/issues/?query=is%3Aunresolved"
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/exam-outage.md"
+      - alert: PostgreSQLUnavailable
+        expr: (min(pg_up) == 0) or (sum(increase(db_errors_total[2m])) > 50 and sum(rate(http_requests_total{status="503"}[2m])) > 1)
+        for: 1m
+        labels: { severity: P0, category: availability, availability: critical, alert_key: postgresql_unavailable }
+        annotations:
+          summary: "PostgreSQL is unavailable"
+          description: "The database does not answer. API database errors, worker failures, payments and evaluation failures are symptoms of this incident and are grouped under it."
+          dashboard_url: "https://grafana.example.com/d/oes-database"
+          logs_url: "https://logs.example.com/?q=level:ERROR%20component:database"
+          trace_url: "https://traces.example.com/search?service=oes-api&tags=error"
+          error_url: "https://sentry.example.com/issues/?query=is%3Aunresolved"
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/database-failure.md"
+      - alert: RedisUnavailable
+        expr: min(redis_up) == 0
+        for: 2m
+        labels: { severity: P1, category: availability, alert_key: redis_unavailable }
+        annotations:
+          summary: "Redis is unavailable (the API falls back to PostgreSQL, slower)"
+          description: "The cache does not answer. Expect higher database load."
+          dashboard_url: "https://grafana.example.com/d/oes-redis"
+          logs_url: "https://logs.example.com/?q=level:ERROR%20component:redis"
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/redis-failure.md"
+      - alert: PaymentGatewayUnavailable
+        expr: |
+          100 * sum by (environment, service, provider) (rate(integration_request_total{outcome="error", provider=~"razorpay|payment.*"}[5m]))
+            / sum by (environment, service, provider) (rate(integration_request_total{provider=~"razorpay|payment.*"}[5m])) > 90
+        for: 5m
+        labels: { severity: P1, category: availability, alert_key: payment_gateway_unavailable }
+        annotations:
+          summary: "The payment gateway ({{ $labels.provider }}) is failing nearly every request"
+          description: "Do not mark payments as paid by hand. Follow the payment gateway failure runbook."
+          dashboard_url: "https://grafana.example.com/d/oes-payment"
+          logs_url: "https://logs.example.com/?q=level:ERROR%20component:payment"
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/payment-gateway-failure.md"
+      - alert: NotificationProviderUnavailable
+        expr: |
+          100 * sum by (environment, service, channel) (rate(notification_sent_total{result="failure"}[10m]))
+            / sum by (environment, service, channel) (rate(notification_sent_total[10m])) > 80
+        for: 10m
+        labels: { severity: P2, category: availability, alert_key: notification_provider_unavailable }
+        annotations:
+          summary: "Notification delivery ({{ $labels.channel }}) is failing"
+          description: "Messages stay queued and are retried; students may see delayed emails or SMS."
+          dashboard_url: "https://grafana.example.com/d/oes-queue"
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/queue-backlog.md"
+      - alert: ObjectStorageUnavailable
+        expr: |
+          100 * sum by (environment, service) (rate(integration_request_total{outcome="error", provider=~"storage|s3.*"}[5m]))
+            / sum by (environment, service) (rate(integration_request_total{provider=~"storage|s3.*"}[5m])) > 50
+        for: 5m
+        labels: { severity: P1, category: availability, alert_key: object_storage_unavailable }
+        annotations:
+          summary: "Object storage is failing (uploads, snapshots and downloads)"
+          description: "Snapshot and document uploads fail. Check the provider status and credentials."
+          dashboard_url: "https://grafana.example.com/d/oes-external"
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/proctor-ingestion-lag.md"
+      - alert: CdnUnavailable
+        expr: probe_success{job="oes-cdn"} == 0
+        for: 3m
+        labels: { severity: P1, category: availability, alert_key: cdn_unavailable }
+        annotations:
+          summary: "The CDN probe fails"
+          description: "Static assets (the web app) may not load for students."
+          dashboard_url: "https://grafana.example.com/d/oes-external"
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/exam-outage.md"
+      - alert: NodeDown
+        expr: up{job="node"} == 0
+        for: 3m
+        labels: { severity: P1, category: availability, alert_key: node_down }
+        annotations:
+          summary: "A host stopped reporting ({{ $labels.instance }})"
+          description: "Pod and container alerts of this host are symptoms and are grouped under it."
+          dashboard_url: "https://grafana.example.com/d/oes-infrastructure"
+          runbook_url: "https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks/exam-outage.md"

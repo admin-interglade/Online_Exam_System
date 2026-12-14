@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 import type { Kysely } from 'kysely';
 
-import { CacheKeys,type CacheService } from '../../common/cache/index.js';
+import { CacheKeys, type CacheService } from '../../common/cache/index.js';
 import { AppError } from '../../common/errors/app-error.js';
 import type { Principal } from '../../common/security/principal.js';
 import { requireTenant } from '../../common/security/tenant.js';
@@ -11,6 +11,8 @@ import type { Database } from '../../database/schema.js';
 import { type DbExecutor, withTransaction } from '../../database/transaction.js';
 import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
 import { logEvent } from '../../observability/logger.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { runWithFields } from '../../observability/request-context.js';
 import { levelKey } from '../exam-attempts/exam-attempts.rules.js';
 import { readRulesSnapshot, type RulesSnapshot } from '../exam-attempts/rules-snapshot.js';
@@ -288,6 +290,7 @@ export class ExamEvaluationService {
         const startedAt = performance.now();
         logEvent('evaluation.started', 'Exam evaluation started');
         const outcome = await this.runJobUntracked(job, workerId);
+        getMetrics().observe(M.examEvaluationDuration, performance.now() - startedAt);
         logEvent(
           'evaluation.process',
           outcome === 'COMPLETED' ? 'Exam evaluation completed' : `Exam evaluation ${outcome}`,
@@ -307,6 +310,9 @@ export class ExamEvaluationService {
         this.evaluateJob(trx, job, workerId, this.now()),
       );
       outcome = done.outcome;
+      if (done.qualification) {
+        getMetrics().increment(M.examQualification, { result: done.qualification.toLowerCase() });
+      }
     } catch (error) {
       return this.failJob(job, error);
     }
@@ -337,7 +343,7 @@ export class ExamEvaluationService {
     job: JobRow,
     workerId: string,
     now: Date,
-  ): Promise<{ outcome: JobOutcome }> {
+  ): Promise<{ outcome: JobOutcome; qualification?: string }> {
     const repository = new ExamEvaluationRepository(trx);
     const locked = await repository.lockOwnJob(job.id, workerId);
     // Reclaimed by the stuck sweep (or already done): somebody else owns it now.
@@ -435,7 +441,7 @@ export class ExamEvaluationService {
       });
     }
     await repository.completeJob(job.id, now);
-    return { outcome: 'COMPLETED' };
+    return { outcome: 'COMPLETED', qualification };
   }
 
   /**

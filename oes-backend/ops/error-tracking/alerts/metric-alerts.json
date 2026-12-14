@@ -1,0 +1,33 @@
+{
+  "_comment": "Sentry metric alert rules (error counts). Create with POST /api/0/organizations/<org>/alert-rules/. These count errors; ratios against traffic (submission failure RATE, answer-save failure RATE) are computed from the Prometheus metrics of OES-116, see ops/observability/ alert rules. Replace <TEAM_ID>.",
+  "rules": [
+    { "name": "Exam submission failures", "dataset": "events", "query": "operation:[exam.submit,exam.force-submit,exam.finalize] environment:production", "aggregate": "count()", "timeWindow": 5, "thresholdType": 0, "resolveThreshold": 0,
+      "triggers": [
+        { "label": "critical", "alertThreshold": 5, "actions": [{ "type": "email", "targetType": "team", "targetIdentifier": "<TEAM_ID>" }] },
+        { "label": "warning", "alertThreshold": 1, "actions": [] }
+      ] },
+    { "name": "Answer save and sync failures", "dataset": "events", "query": "operation:[exam.answer.save,exam.answer.sync] environment:production", "aggregate": "count()", "timeWindow": 5, "thresholdType": 0, "resolveThreshold": 0,
+      "triggers": [
+        { "label": "critical", "alertThreshold": 50, "actions": [{ "type": "email", "targetType": "team", "targetIdentifier": "<TEAM_ID>" }] },
+        { "label": "warning", "alertThreshold": 10, "actions": [] }
+      ] },
+    { "name": "Payment failures", "dataset": "events", "query": "component:payment environment:production", "aggregate": "count()", "timeWindow": 15, "thresholdType": 0, "resolveThreshold": 0,
+      "triggers": [
+        { "label": "critical", "alertThreshold": 10, "actions": [{ "type": "email", "targetType": "team", "targetIdentifier": "<TEAM_ID>" }] },
+        { "label": "warning", "alertThreshold": 3, "actions": [] }
+      ] },
+    { "name": "Database connection failures", "dataset": "events", "query": "component:database error.code:[08000,08001,08003,08004,08006,57P01,53300,ECONNREFUSED,ETIMEDOUT] environment:production", "aggregate": "count()", "timeWindow": 5, "thresholdType": 0, "resolveThreshold": 0,
+      "triggers": [
+        { "label": "critical", "alertThreshold": 3, "actions": [{ "type": "email", "targetType": "team", "targetIdentifier": "<TEAM_ID>" }] }
+      ] },
+    { "name": "Queue worker failures and dead letters", "dataset": "events", "query": "dead_letter:true environment:production", "aggregate": "count()", "timeWindow": 10, "thresholdType": 0, "resolveThreshold": 0,
+      "triggers": [
+        { "label": "critical", "alertThreshold": 5, "actions": [{ "type": "email", "targetType": "team", "targetIdentifier": "<TEAM_ID>" }] },
+        { "label": "warning", "alertThreshold": 1, "actions": [] }
+      ] },
+    { "name": "Application crashes", "dataset": "events", "query": "level:fatal environment:production", "aggregate": "count()", "timeWindow": 5, "thresholdType": 0, "resolveThreshold": 0,
+      "triggers": [
+        { "label": "critical", "alertThreshold": 1, "actions": [{ "type": "email", "targetType": "team", "targetIdentifier": "<TEAM_ID>" }] }
+      ] }
+  ]
+}

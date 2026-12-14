@@ -34,7 +34,16 @@ export class HealthRegistry {
   private readonly checks: HealthCheck[] = [];
   private shuttingDown = false;
 
-  constructor(private readonly onFailure?: (name: string, error: unknown) => void) {}
+  private cached: { at: number; report: ReadinessReport } | undefined;
+
+  /**
+   * `cacheMs` (the server uses 5000) keeps probes and scrapers from running every check on every
+   * call: the last report is reused for that long. Shutting down always answers at once.
+   */
+  constructor(
+    private readonly onFailure?: (name: string, error: unknown) => void,
+    private readonly cacheMs = 0,
+  ) {}
 
   register(check: HealthCheck): void {
     this.checks.push(check);
@@ -42,9 +51,19 @@ export class HealthRegistry {
 
   markShuttingDown(): void {
     this.shuttingDown = true;
+    this.cached = undefined;
   }
 
   async readiness(): Promise<ReadinessReport> {
+    if (this.cacheMs > 0 && this.cached && Date.now() - this.cached.at < this.cacheMs) {
+      return this.cached.report;
+    }
+    const report = await this.evaluate();
+    if (this.cacheMs > 0 && !this.shuttingDown) this.cached = { at: Date.now(), report };
+    return report;
+  }
+
+  private async evaluate(): Promise<ReadinessReport> {
     const results = await Promise.all(
       this.checks.map(async (check): Promise<CheckResult & { critical: boolean }> => {
         const started = performance.now();

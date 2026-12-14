@@ -1,3 +1,4 @@
+import { setErrorIdentity } from '@/error-tracking/error-context';
 import { apiClient } from '@/services/api/api-client';
 import { createQueryClient } from '@/services/api/query-client';
 import { authService, SESSION_QUERY_KEY } from '@/services/auth/auth-service';
@@ -7,9 +8,11 @@ import {
   installCorrelationInterceptor,
   installDeviceFingerprintInterceptor,
   installLoggingInterceptor,
+  installTelemetryInterceptor,
 } from '@/services/interceptors';
 import { logger, setLogIdentity } from '@/services/logger';
 import { installNetworkLogging } from '@/services/logger/network-logging';
+import { monitoring, startMonitoring, traces, tracingEnabled } from '@/services/observability';
 import { store } from '@/store';
 import { sessionCleared, sessionExpired, sessionRefreshed } from '@/store/slices/auth-slice';
 import { notificationAdded, notificationsCleared } from '@/store/slices/notifications-slice';
@@ -87,6 +90,8 @@ function handleUnauthorized(): void {
 }
 
 installLoggingInterceptor(apiClient);
+// Before the correlation interceptor: request interceptors run last-registered first.
+installTelemetryInterceptor(apiClient, { monitoring, traces, tracing: tracingEnabled });
 installCorrelationInterceptor(apiClient);
 installDeviceFingerprintInterceptor(apiClient);
 installAuthInterceptor(apiClient, { refresh: refreshSession, onUnauthorized: handleUnauthorized });
@@ -94,11 +99,14 @@ installAuthInterceptor(apiClient, { refresh: refreshSession, onUnauthorized: han
 /** The log lines say who the user is (id and role only: never a name, e-mail or phone). */
 function syncLogIdentity(): void {
   const user = store.getState().auth.user;
-  setLogIdentity(
-    user ? { userId: user.id, role: user.roles[0] ?? user.dashboard ?? undefined } : {},
-  );
+  const identity = user
+    ? { userId: user.id, role: user.roles[0] ?? user.dashboard ?? undefined }
+    : {};
+  setLogIdentity(identity);
+  setErrorIdentity(identity);
 }
 syncLogIdentity();
 store.subscribe(syncLogIdentity);
 
 if (typeof window !== 'undefined') installNetworkLogging(window);
+startMonitoring();

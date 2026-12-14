@@ -14,6 +14,8 @@ export interface MetricsRecorder {
   increment(name: string, labels?: MetricLabels, value?: number): void;
   observe(name: string, value: number, labels?: MetricLabels): void;
   gauge(name: string, value: number, labels?: MetricLabels): void;
+  /** Computes gauges when the endpoint is scraped (pool size, active sessions). Optional. */
+  addCollector?(collector: () => void | Promise<void>): void;
 }
 
 export class NoopMetricsRecorder implements MetricsRecorder {
@@ -27,3 +29,39 @@ export class NoopMetricsRecorder implements MetricsRecorder {
     /* intentionally empty */
   }
 }
+
+// --- process-wide access (docs/apm-tracing-metrics-api.md) --------------------------------------
+
+let current: MetricsRecorder = new NoopMetricsRecorder();
+
+/** The recorder services use, like `getLogger()`. `buildApp` installs the one it was given. */
+export function getMetrics(): MetricsRecorder {
+  return current;
+}
+
+export function setMetrics(recorder: MetricsRecorder): void {
+  current = recorder;
+}
+
+/**
+ * Records one counter and, when `durationMs` is given, one histogram, never throwing. The usual
+ * way to instrument an operation: `recordOperation(counter, labels, histogram, startedAt)`.
+ */
+export function recordOperation(
+  counter: string,
+  labels: MetricLabels,
+  histogram?: string,
+  startedAt?: number,
+): void {
+  try {
+    current.increment(counter, labels);
+    if (histogram && startedAt !== undefined) {
+      current.observe(histogram, performance.now() - startedAt);
+    }
+  } catch {
+    // Never interrupts the operation.
+  }
+}
+
+/** `now()` for `recordOperation`: a monotonic millisecond clock. */
+export const startTimer = (): number => performance.now();

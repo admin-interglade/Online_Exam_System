@@ -55,6 +55,10 @@ jobs:
         with:
           ref: ${{ env.GIT_SHA }}
 
+      # One release id for this deployment (also written to RELEASE_VERSION for the next steps).
+      - id: release
+        uses: ./.github/actions/release-id
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
@@ -70,9 +74,24 @@ jobs:
           REPOSITORY: ${{ vars.ECR_REPOSITORY }}
         run: |
           image="$REGISTRY/$REPOSITORY:$GIT_SHA"
-          docker build -t "$image" .
+          docker build --build-arg RELEASE_VERSION="$RELEASE_VERSION" --build-arg GIT_SHA="$GIT_SHA" -t "$image" .
           docker push "$image"
           echo "uri=$image" >> "$GITHUB_OUTPUT"
+
+      # Error tracking (docs/error-tracking-api.md decision 9). Skipped, never failing, when the
+      # organization has not set the Sentry variables for this environment. The auth token is a
+      # CI secret only; it never reaches the image or the task definition.
+      - name: Create the error-tracking release
+        if: ${{ vars.SENTRY_ORG != '' && vars.SENTRY_PROJECT != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: |
+          # Node runs with --enable-source-maps (Dockerfile), so stack traces arrive already mapped
+          # to the TypeScript sources: the backend needs no source-map upload, only the release.
+          npx --yes @sentry/cli@2 releases new "api@$RELEASE_VERSION"
+          npx --yes @sentry/cli@2 releases set-commits "api@$RELEASE_VERSION" --auto --ignore-missing
 
       - name: Publish non-secret environment config
         run: |
@@ -123,6 +142,16 @@ jobs:
           service: ${{ vars.ECS_SERVICE }}
           wait-for-service-stability: true
 
+      - name: Mark the release as deployed
+        if: ${{ vars.SENTRY_ORG != '' && vars.SENTRY_PROJECT != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: |
+          npx --yes @sentry/cli@2 releases finalize "api@$RELEASE_VERSION"
+          npx --yes @sentry/cli@2 releases deploys "api@$RELEASE_VERSION" new -e "$TARGET_ENV"
+
       - name: Smoke test
         run: |
           for attempt in 1 2 3 4 5 6; do
@@ -130,3 +159,13 @@ jobs:
             sleep 10
           done
           exit 1
+
+      # Confirms the release exists in Sentry and carries a deploy marker for this environment.
+      # It sends no fake error to production. Skipped when Sentry is not configured.
+      - name: Verify error tracking
+        if: ${{ vars.SENTRY_ORG != '' && vars.SENTRY_PROJECT != '' }}
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: node scripts/verify-error-tracking.mjs

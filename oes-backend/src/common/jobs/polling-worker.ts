@@ -1,6 +1,10 @@
 import type { Logger } from 'pino';
 
+import { reportWorkerFailure } from '../../error-tracking/worker-error-handler.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { runWithCorrelation } from '../../observability/request-context.js';
+import { withSpan } from '../../observability/tracing.js';
 import type { QueueName } from '../../queue/queue.constants.js';
 
 /**
@@ -78,8 +82,20 @@ export class PollingWorker {
         { service: `${this.job.name}-worker`, fields: { operation: `job.${this.job.name}` } },
         async (): Promise<'found' | 'idle' | 'failed'> => {
           const startedAt = performance.now();
+          const metrics = getMetrics();
+          const worker = this.job.name;
+          metrics.gauge(M.workerJobsActive, 1, { worker });
           try {
-            const found = await this.job.runOnce();
+            const found = await withSpan(
+              `job ${worker}`,
+              { operation: `job.${worker}`, worker },
+              () => this.job.runOnce(),
+            );
+            metrics.gauge(M.workerHealth, 1, { worker });
+            if (found) {
+              metrics.increment(M.workerJobs, { worker, result: 'success' });
+              metrics.observe(M.workerJobDuration, performance.now() - startedAt, { worker });
+            }
             if (found) {
               this.options.logger.info(
                 { job: this.job.name, durationMs: Math.round(performance.now() - startedAt) },
@@ -88,16 +104,30 @@ export class PollingWorker {
             }
             return found ? 'found' : 'idle';
           } catch (error: unknown) {
+            metrics.increment(M.workerJobs, { worker, result: 'failure' });
+            metrics.gauge(M.workerHealth, 0, { worker });
+            metrics.observe(M.workerJobDuration, performance.now() - startedAt, { worker });
+            const sentryEventId = reportWorkerFailure({
+              worker: this.job.name,
+              stage: 'job',
+              error,
+              queue: this.job.queue?.name,
+              code: 'BACKGROUND_JOB_FAILED',
+              durationMs: performance.now() - startedAt,
+            });
             this.options.logger.error(
               {
                 err: error,
                 job: this.job.name,
+                ...(sentryEventId ? { sentryEventId, errorTracked: true } : {}),
                 errorCode: 'BACKGROUND_JOB_FAILED',
                 durationMs: Math.round(performance.now() - startedAt),
               },
               'background job failed',
             );
             return 'failed';
+          } finally {
+            metrics.gauge(M.workerJobsActive, 0, { worker });
           }
         },
       );

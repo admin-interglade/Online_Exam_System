@@ -146,7 +146,7 @@ export function AttendanceTab({ examId }: { examId: string }) {
       <div className={styles.grid}>
         <StatCard label="Allocated" value={stats?.totalAllocated ?? '—'} />
         <StatCard label="Present" value={stats?.present ?? '—'} tone="success" />
-        <StatCard label="Absent" value={stats?.absent ?? '—'} tone="danger" />
+        <StatCard label="Absent" value={stats?.absent ?? '—'} tone="error" />
         <StatCard label="Pending" value={stats?.pending ?? '—'} tone="warning" />
         <StatCard
           label="Attendance"

@@ -9,6 +9,7 @@ import {
   standardErrorResponses,
 } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
+import { instrumentExamAttempts } from '../../observability/exam-instrumentation.js';
 import { deviceFingerprintOf } from '../exams/index.js';
 
 import {
@@ -27,15 +28,17 @@ import { ExamAttemptsService } from './exam-attempts.service.js';
 
 /** The service of the app (also used by the module registry for the re-attempt exam access). */
 export function examAttemptsService(deps: AppDependencies): ExamAttemptsService {
-  return new ExamAttemptsService({
-    db: deps.db,
-    audit: deps.audit,
-    settings: deps.tenantSettings,
-    timeZone: deps.config.publicSite.timeZone,
-    cache: deps.cache,
-    cacheTtl: cacheTtlPolicy(deps.config),
-    logger: deps.logger.child({ component: 'exam-attempts' }),
-  });
+  return instrumentExamAttempts(
+    new ExamAttemptsService({
+      db: deps.db,
+      audit: deps.audit,
+      settings: deps.tenantSettings,
+      timeZone: deps.config.publicSite.timeZone,
+      cache: deps.cache,
+      cacheTtl: cacheTtlPolicy(deps.config),
+      logger: deps.logger.child({ component: 'exam-attempts' }),
+    }),
+  );
 }
 
 /**

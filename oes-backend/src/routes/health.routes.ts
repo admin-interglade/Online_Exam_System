@@ -7,11 +7,18 @@ import { AppError } from '../common/errors/app-error.js';
 import type { ApiRouter } from '../common/http/api-router.js';
 
 const liveSchema = z.object({ status: z.literal('ok') });
+const dependencyStatus = z.enum(['healthy', 'unhealthy', 'disabled']);
 const readySchema = z.object({
   status: z.enum(['ok', 'degraded', 'unavailable']),
   checks: z.array(
     z.object({ name: z.string(), status: z.enum(['ok', 'failed']), durationMs: z.number() }),
   ),
+  /** The dependencies of docs/apm-tracing-metrics-api.md: pass or fail only, no detail. */
+  dependencies: z.object({
+    database: dependencyStatus,
+    redis: dependencyStatus,
+    queue: dependencyStatus,
+  }),
 });
 
 const redisSchema = z.object({
@@ -77,7 +84,20 @@ export function healthRoutes(api: ApiRouter, deps: AppDependencies): void {
     async (_request, response) => {
       const report = await deps.health.readiness();
       response.status(report.status === 'unavailable' ? 503 : 200);
-      return { status: report.status, checks: [...report.checks] };
+      const dependency = (name: string) => {
+        const check = report.checks.find((item) => item.name === name);
+        if (!check) return 'disabled' as const;
+        return check.status === 'ok' ? ('healthy' as const) : ('unhealthy' as const);
+      };
+      return {
+        status: report.status,
+        checks: [...report.checks],
+        dependencies: {
+          database: dependency('database'),
+          redis: dependency('redis'),
+          queue: dependency('queue'),
+        },
+      };
     },
   );
 }

@@ -1,0 +1,256 @@
+# Prometheus alert rules for the OES backend (docs/apm-tracing-metrics-api.md).
+#
+# Thresholds are starting points for a 1,000+ concurrent-student exam: tune them against the
+# first real exam's baseline before paging anyone. Every alert carries `runbook` text and the
+# labels `service`/`environment` of the metric, so it can be traced to a dashboard and, through
+# the trace id in the logs, to the operation. Nothing here is applied automatically.
+groups:
+  - name: oes-api
+    rules:
+      - alert: OesApi5xxRateHigh
+        expr: |
+          sum by (environment) (rate(http_request_errors_total{status_class="5xx"}[5m]))
+            / sum by (environment) (rate(http_requests_total[5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 2% of API requests fail with 5xx ({{ $labels.environment }})"
+          runbook: "Dashboard 'OES / API Performance' -> slowest/erroring route; open a trace from the log line (traceId) of a failed request."
+      - alert: OesApiLatencyP95High
+        expr: |
+          histogram_quantile(0.95, sum by (le, environment) (rate(http_request_duration_ms_bucket[5m]))) > 1500
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "API p95 latency above 1.5 s ({{ $labels.environment }})"
+          runbook: "Check 'Database and Cache' (pool waiting, slow queries) and the queue backlog."
+      - alert: OesApiRequestTimeouts
+        expr: sum by (environment) (rate(http_request_timeouts_total[5m])) > 0.1
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "API requests are timing out ({{ $labels.environment }})"
+          runbook: "Requests hit the server time limit: look for pool exhaustion or a blocked event loop."
+      - alert: OesAuthFailuresSpike
+        expr: sum by (environment) (rate(auth_failure_total[5m])) > 5
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Authentication or authorization failures are elevated ({{ $labels.environment }})"
+          runbook: "Check the reasons (auth_failure_total by reason): lock-outs, expired sessions, credential stuffing."
+      - alert: OesRepeatedAuthorizationFailures
+        expr: sum by (environment, route) (rate(authorization_failure_total{status="403"}[10m])) > 1
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Repeated 403 on {{ $labels.route }}"
+          runbook: "A client or script keeps calling a route it may not use."
+
+  - name: oes-exam
+    rules:
+      - alert: OesExamSubmissionErrors
+        expr: |
+          sum by (environment) (rate(http_request_errors_total{route=~".*/submit",status_class="5xx"}[5m])) > 0
+        for: 3m
+        labels: { severity: page }
+        annotations:
+          summary: "Exam submissions are failing ({{ $labels.environment }})"
+          runbook: "Students are being refused at submission. Check the submit trace, then the evaluation queue."
+      - alert: OesAnswerSaveFailureRateHigh
+        expr: |
+          sum by (environment) (rate(exam_answer_save_total{result="failure"}[5m]))
+            / sum by (environment) (rate(exam_answer_save_total[5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 2% of answer saves fail ({{ $labels.environment }})"
+          runbook: "Answers are queued in the browsers (IndexedDB); check the database and the answer-save latency panel."
+      - alert: OesAnswerSyncFailures
+        expr: sum by (environment) (rate(exam_answer_sync_failure_total[5m])) > 0.5
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: "Offline answer synchronization is failing ({{ $labels.environment }})"
+          runbook: "Stale-version conflicts or server errors on POST /answers/sync."
+      - alert: OesActiveSessionsDropped
+        expr: |
+          sum by (environment) (exam_active_attempts) < 0.5 * sum by (environment) (exam_active_attempts offset 5m)
+            and sum by (environment) (exam_active_attempts offset 5m) > 50
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "Active exam sessions fell by more than half in 5 minutes ({{ $labels.environment }})"
+          runbook: "A mass submission, a time-up, or an outage: compare with submissions per minute."
+      - alert: OesEvaluationBacklog
+        expr: sum by (environment) (queue_depth{queue="evaluation",state="ready"}) > 500
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Evaluation backlog above 500 ({{ $labels.environment }})"
+          runbook: "Scale the evaluation workers or check for failing jobs (dead-letter queue)."
+      - alert: OesSnapshotProcessingFailures
+        expr: |
+          sum by (environment) (rate(exam_snapshot_processing_total{result="failure"}[10m])) > 0.2
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Proctoring snapshot processing is failing ({{ $labels.environment }})"
+          runbook: "Check object storage and the face-analysis provider."
+
+  - name: oes-queue
+    rules:
+      - alert: OesQueueDepthHigh
+        expr: max by (environment, queue) (queue_depth{state="ready"}) > 1000
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Queue {{ $labels.queue }} has more than 1000 messages waiting"
+          runbook: "Consumers are behind: check worker health and processing latency."
+      - alert: OesQueueMessageTooOld
+        expr: max by (environment, queue) (queue_oldest_message_age_seconds) > 300
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Oldest message of {{ $labels.queue }} is older than 5 minutes"
+          runbook: "Messages are not being processed: is a consumer running (queue_consumers)?"
+      - alert: OesDeadLetterGrowth
+        expr: |
+          max by (environment, queue) (queue_dead_letter_depth) > 0
+            and increase(queue_failed_total[15m]) > 0
+        for: 5m
+        labels: { severity: warn }
+        annotations:
+          summary: "Dead letters are accumulating in {{ $labels.queue }}"
+          runbook: "Inspect and replay or close the dead letters (admin queue API)."
+      - alert: OesWorkerFailureRatioHigh
+        expr: |
+          sum by (environment, worker) (rate(worker_jobs_total{result="failure"}[10m]))
+            / sum by (environment, worker) (rate(worker_jobs_total[10m])) > 0.1
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "More than 10% of {{ $labels.worker }} jobs fail"
+          runbook: "Open the worker's failed trace and its logs (same correlation id)."
+      - alert: OesWorkerUnhealthy
+        expr: min by (environment, worker) (worker_health) == 0
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Worker {{ $labels.worker }} finished its last run with an error"
+          runbook: "Check the worker logs; the next run may recover on its own."
+
+  - name: oes-database
+    rules:
+      - alert: OesDbPoolSaturated
+        expr: max by (environment) (db_pool_waiting) > 0
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Requests wait for a database connection ({{ $labels.environment }})"
+          runbook: "Raise DATABASE_POOL_MAX (mind max_connections) or find the long transactions."
+      - alert: OesDbSlowQueries
+        expr: sum by (environment) (rate(db_slow_query_total[5m])) > 1
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Slow queries are frequent ({{ $labels.environment }})"
+          runbook: "Open a slow trace: the 'db <operation>' span carries oes.slow_query."
+      - alert: OesDbDeadlocks
+        expr: sum by (environment) (increase(db_deadlock_total[15m])) > 0
+        labels: { severity: warn }
+        annotations:
+          summary: "PostgreSQL deadlocks detected ({{ $labels.environment }})"
+          runbook: "Two transactions lock rows in opposite order; see the error logs by correlation id."
+      - alert: OesDbLockWaits
+        expr: sum by (environment) (rate(db_lock_wait_total[5m])) > 0.1
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Queries are failing on lock timeouts ({{ $labels.environment }})"
+          runbook: "A long-running transaction holds locks."
+
+  - name: oes-cache
+    rules:
+      - alert: OesRedisDown
+        expr: min by (environment) (redis_up) == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "Redis is not answering ({{ $labels.environment }})"
+          runbook: "Reads fall back to PostgreSQL (slower). Check the cache panel and the circuit breaker."
+      - alert: OesCacheHitRateLow
+        expr: |
+          sum by (environment) (rate(cache_hits_total[15m]))
+            / (sum by (environment) (rate(cache_hits_total[15m])) + sum by (environment) (rate(cache_misses_total[15m]))) < 0.8
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "Cache hit rate below 80% ({{ $labels.environment }})"
+          runbook: "Pre-warming did not run, keys were evicted, or Redis restarted."
+      - alert: OesRedisEvictions
+        expr: sum by (environment) (rate(redis_evicted_keys_total[10m])) > 0
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Redis is evicting keys ({{ $labels.environment }})"
+          runbook: "Memory is full: raise the instance size or shorten TTLs."
+
+  - name: oes-payments-notifications
+    rules:
+      - alert: OesPaymentFailureRateHigh
+        expr: |
+          sum by (environment) (rate(payment_failure_total[15m]))
+            / sum by (environment) (rate(payment_attempt_total[15m])) > 0.2
+            and sum by (environment) (increase(payment_attempt_total[15m])) > 10
+        for: 10m
+        labels: { severity: page }
+        annotations:
+          summary: "More than 20% of payments fail ({{ $labels.environment }})"
+          runbook: "Check the gateway status and the gateway latency panel."
+      - alert: OesPaymentGatewayErrors
+        expr: |
+          sum by (environment, provider) (rate(integration_request_total{outcome="error"}[10m])) > 0.2
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Provider {{ $labels.provider }} calls are failing"
+          runbook: "External service outage or credentials; retries are already applied."
+      - alert: OesNotificationFailureRateHigh
+        expr: |
+          sum by (environment, channel) (rate(notification_sent_total{result="failed"}[15m]))
+            / sum by (environment, channel) (rate(notification_sent_total[15m])) > 0.2
+            and sum by (environment, channel) (increase(notification_sent_total[15m])) > 10
+        for: 15m
+        labels: { severity: warn }
+        annotations:
+          summary: "More than 20% of {{ $labels.channel }} notifications fail"
+          runbook: "Check the provider status and the notification retry queue."
+
+  - name: oes-platform
+    rules:
+      - alert: OesApiTargetDown
+        expr: up{job="oes-api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "Prometheus cannot scrape {{ $labels.instance }}"
+          runbook: "Instance down, wrong METRICS_TOKEN, or the address is not in METRICS_ALLOWED_CIDRS."
+      - alert: OesApiRestarts
+        expr: changes(process_start_time_seconds{job="oes-api"}[15m]) > 2
+        labels: { severity: warn }
+        annotations:
+          summary: "{{ $labels.instance }} restarted more than twice in 15 minutes"
+          runbook: "Crash loop: check container logs and memory."
+      - alert: OesEventLoopLagHigh
+        expr: max by (instance) (nodejs_eventloop_lag_p99_seconds{job="oes-api"}) > 0.5
+        for: 10m
+        labels: { severity: warn }
+        annotations:
+          summary: "Event loop lag above 500 ms on {{ $labels.instance }}"
+          runbook: "CPU-bound work or a blocked loop; scale out or profile."
+      - alert: OesTelemetryExportFailing
+        expr: sum by (environment) (increase(oes_telemetry_export_failures_total[15m])) > 0
+        labels: { severity: warn }
+        annotations:
+          summary: "Traces are not reaching the collector ({{ $labels.environment }})"
+          runbook: "Check OTEL_EXPORTER_OTLP_ENDPOINT and the Collector. The application is unaffected."

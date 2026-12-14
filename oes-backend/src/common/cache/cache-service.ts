@@ -13,7 +13,7 @@ import {
   isSafeDeletePattern,
   isValidCacheKey,
 } from './cache-keys.js';
-import type { CacheStore } from './cache-store.js';
+import type { CacheStore, RedisServerStats } from './cache-store.js';
 import { type BreakerState, CircuitBreaker } from './circuit-breaker.js';
 
 /**
@@ -452,6 +452,16 @@ export class CacheService {
       return { status: 'healthy', latencyMs };
     } catch {
       return { status: 'unhealthy', latencyMs: null };
+    }
+  }
+
+  /** Redis INFO totals for the metrics endpoint, or null when disabled or unavailable. Bypasses the breaker. */
+  async serverStats(): Promise<RedisServerStats | null> {
+    if (!this.enabled || !this.options.store.serverStats) return null;
+    try {
+      return await this.options.store.serverStats();
+    } catch {
+      return null;
     }
   }
 

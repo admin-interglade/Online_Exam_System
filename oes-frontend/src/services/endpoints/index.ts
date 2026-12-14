@@ -60,6 +60,7 @@ export {
   WHATSAPP_TEMPLATE_ENDPOINTS,
 } from './messaging-endpoints';
 export { MY_EXAMS_ENDPOINTS } from './my-exams-endpoints';
+export { OPERATIONS_ENDPOINTS } from './operations-endpoints';
 export { ORGANIZATION_DASHBOARD_ENDPOINTS } from './organization-dashboard-endpoints';
 export { ORGANIZATION_REVENUE_ENDPOINTS } from './organization-revenue-endpoints';
 export { PAYMENT_ENDPOINTS } from './payment-endpoints';

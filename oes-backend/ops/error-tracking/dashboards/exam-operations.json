@@ -1,0 +1,25 @@
+{
+  "title": "OES / Exam operations errors",
+  "description": "Failures of the exam-critical operations. The operation tag is the span name (exam.answer.save...).",
+  "filters": { "release": [] },
+  "widgets": [
+    { "title": "Answer save failures", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "save", "conditions": "operation:exam.answer.save", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 0, "y": 0, "w": 2, "h": 2 } },
+    { "title": "Submission failures", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "submit", "conditions": "operation:[exam.submit,exam.force-submit,exam.finalize]", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 2, "y": 0, "w": 2, "h": 2 } },
+    { "title": "Resume and synchronization failures", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "resume sync", "conditions": "operation:[exam.resume,exam.answer.sync]", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 4, "y": 0, "w": 2, "h": 2 } },
+    { "title": "Proctor and snapshot processing failures", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "proctor", "conditions": "operation:[exam.proctor.event,exam.proctor.events,exam.snapshot.process]", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 0, "y": 2, "w": 3, "h": 2 } },
+    { "title": "Evaluation failures", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "evaluation", "conditions": "operation:[evaluation.*,queue.exam-evaluation]", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 3, "y": 2, "w": 3, "h": 2 } },
+    { "title": "Failing operations (grouped)", "displayType": "table", "interval": "1h",
+      "queries": [{ "name": "ops", "conditions": "operation:exam.*", "fields": ["operation", "priority", "count()", "count_unique(user)"], "aggregates": ["count()", "count_unique(user)"], "columns": ["operation", "priority"], "orderby": "-count()" }],
+      "layout": { "x": 0, "y": 4, "w": 6, "h": 3 } }
+  ]
+}

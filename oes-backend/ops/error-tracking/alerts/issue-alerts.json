@@ -1,0 +1,56 @@
+{
+  "_comment": "Sentry issue alert rules. Create with POST /api/0/projects/<org>/<project>/rules/ (one object per rule). Replace <TEAM_ID>, <JIRA_INTEGRATION_ID> and the notification target. Messages carry only safe references: service, environment, release, trace id, correlation id (tags).",
+  "rules": [
+    {
+      "name": "New critical production error (P0)",
+      "environment": "production",
+      "actionMatch": "all", "filterMatch": "all", "frequency": 5,
+      "conditions": [{ "id": "sentry.rules.conditions.first_seen_event.FirstSeenEventCondition" }],
+      "filters": [{ "id": "sentry.rules.filters.tagged_event.TaggedEventFilter", "key": "priority", "match": "eq", "value": "P0" }],
+      "actions": [
+        { "id": "sentry.mail.actions.NotifyEmailAction", "targetType": "Team", "targetIdentifier": "<TEAM_ID>" },
+        { "id": "sentry.integrations.jira.notify_action.JiraCreateTicketAction", "integration": "<JIRA_INTEGRATION_ID>", "dynamic_form_fields": [{ "name": "labels", "value": "oes,error-tracking,P0" }] }
+      ]
+    },
+    {
+      "name": "New high-priority production error (P1)",
+      "environment": "production",
+      "actionMatch": "all", "filterMatch": "all", "frequency": 30,
+      "conditions": [{ "id": "sentry.rules.conditions.first_seen_event.FirstSeenEventCondition" }],
+      "filters": [{ "id": "sentry.rules.filters.tagged_event.TaggedEventFilter", "key": "priority", "match": "eq", "value": "P1" }],
+      "actions": [{ "id": "sentry.mail.actions.NotifyEmailAction", "targetType": "Team", "targetIdentifier": "<TEAM_ID>" }]
+    },
+    {
+      "name": "Regression: an issue marked resolved came back in a newer release",
+      "environment": "production",
+      "actionMatch": "all", "filterMatch": "all", "frequency": 60,
+      "conditions": [{ "id": "sentry.rules.conditions.regression_event.RegressionEventCondition" }],
+      "filters": [],
+      "actions": [{ "id": "sentry.mail.actions.NotifyEmailAction", "targetType": "IssueOwners", "fallthroughType": "ActiveMembers" }]
+    },
+    {
+      "name": "Sudden increase of one issue (10x in an hour)",
+      "environment": "production",
+      "actionMatch": "all", "filterMatch": "all", "frequency": 30,
+      "conditions": [{ "id": "sentry.rules.conditions.event_frequency.EventFrequencyPercentCondition", "interval": "1h", "value": 1000, "comparisonType": "count" }],
+      "filters": [],
+      "actions": [{ "id": "sentry.mail.actions.NotifyEmailAction", "targetType": "IssueOwners", "fallthroughType": "ActiveMembers" }]
+    },
+    {
+      "name": "One issue affects many students (100 users in 15 minutes)",
+      "environment": "production",
+      "actionMatch": "all", "filterMatch": "all", "frequency": 30,
+      "conditions": [{ "id": "sentry.rules.conditions.event_frequency.EventUniqueUserFrequencyCondition", "interval": "15m", "value": 100 }],
+      "filters": [],
+      "actions": [{ "id": "sentry.mail.actions.NotifyEmailAction", "targetType": "Team", "targetIdentifier": "<TEAM_ID>" }]
+    },
+    {
+      "name": "Security signal: access denials or lockouts spike",
+      "environment": "production",
+      "actionMatch": "all", "filterMatch": "all", "frequency": 60,
+      "conditions": [{ "id": "sentry.rules.conditions.event_frequency.EventFrequencyCondition", "interval": "1h", "value": 50 }],
+      "filters": [{ "id": "sentry.rules.filters.tagged_event.TaggedEventFilter", "key": "component", "match": "eq", "value": "security" }],
+      "actions": [{ "id": "sentry.mail.actions.NotifyEmailAction", "targetType": "Team", "targetIdentifier": "<TEAM_ID>" }]
+    }
+  ]
+}

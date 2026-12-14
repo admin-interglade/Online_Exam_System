@@ -1,0 +1,52 @@
+# Prometheus scrape configuration for the OES backend (docs/apm-tracing-metrics-api.md).
+# An example to copy into the approved Prometheus (or Grafana Agent / Amazon Managed Prometheus
+# agent). Nothing applies it automatically.
+#
+# GET /metrics needs `Authorization: Bearer <METRICS_TOKEN>` and, when METRICS_ALLOWED_CIDRS is set,
+# a scraper address inside it. Keep the token in a secret store, never in this file.
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: oes
+
+rule_files:
+  - /etc/prometheus/rules/alerts.yml
+
+scrape_configs:
+  - job_name: oes-api
+    metrics_path: /metrics
+    scheme: https
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/oes-metrics-token
+    # Static targets (one per instance behind the load balancer's private addresses)...
+    static_configs:
+      - targets: ["oes-api-1.internal:8080", "oes-api-2.internal:8080"]
+        labels: { tier: api }
+    # ...or Kubernetes discovery of the pods (use one of the two):
+    # kubernetes_sd_configs:
+    #   - role: pod
+    #     namespaces: { names: [oes] }
+    # relabel_configs:
+    #   - source_labels: [__meta_kubernetes_pod_label_app]
+    #     regex: oes-api
+    #     action: keep
+    scrape_timeout: 10s
+
+  # Exporters the infrastructure dashboard expects (see the README, "Prerequisites").
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter.internal:9100"]
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor.internal:8080"]
+  - job_name: kube-state-metrics
+    static_configs:
+      - targets: ["kube-state-metrics.internal:8080"]
+  - job_name: postgres
+    static_configs:
+      - targets: ["postgres-exporter.internal:9187"]
+  - job_name: redis
+    static_configs:
+      - targets: ["redis-exporter.internal:9121"]

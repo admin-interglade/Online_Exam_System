@@ -8,6 +8,8 @@ import { isProviderError } from '../../integrations/errors.js';
 import type { SmsProvider } from '../../integrations/sms/sms-provider.js';
 import type { WhatsAppProvider } from '../../integrations/whatsapp/whatsapp-provider.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { EmailNotificationQueue } from '../email-notifications/index.js';
 import { isEmailEventType } from '../email-templates/index.js';
 import {
@@ -174,6 +176,10 @@ export class MessageDeliveryService {
         clearPayload: isSensitive(row.event_type),
       });
       if (!updated) return;
+      getMetrics().increment(M.notificationSent, {
+        channel: row.channel.toLowerCase(),
+        result: 'sent',
+      });
       await repository.insertAttempt({
         notificationId: row.id,
         attemptNumber: row.attempts,
@@ -245,6 +251,10 @@ export class MessageDeliveryService {
         reason: failure.message,
       });
       if (!updated) return;
+      getMetrics().increment(M.notificationSent, {
+        channel: row.channel.toLowerCase(),
+        result: 'failed',
+      });
       await repository.insertAttempt({
         notificationId: row.id,
         attemptNumber: row.attempts,
@@ -289,6 +299,10 @@ export class MessageDeliveryService {
       });
       if (!changed) return false;
       if (attempted) {
+        getMetrics().increment(M.notificationSent, {
+          channel: row.channel.toLowerCase(),
+          result: 'failed',
+        });
         await repository.insertAttempt({
           notificationId: row.id,
           attemptNumber: row.attempts,

@@ -1,3 +1,4 @@
+import { context as otelContext, trace } from '@opentelemetry/api';
 import type { RequestHandler } from 'express';
 
 import { runWithRequestContext } from '../observability/request-context.js';
@@ -18,5 +19,14 @@ export const requestContext: RequestHandler = (request, _response, next) => {
     log: request.log,
   };
   request.opContext = context;
+  // The request's trace span becomes the active span here too, for the same reason: body parsing
+  // loses the async context, so everything downstream (services, queries, queue) is opened below it.
+  const span = request.otelSpan;
+  if (span) {
+    otelContext.with(trace.setSpan(otelContext.active(), span), () =>
+      runWithRequestContext(context, next),
+    );
+    return;
+  }
   runWithRequestContext(context, next);
 };

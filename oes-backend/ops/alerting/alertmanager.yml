@@ -1,0 +1,182 @@
+# Alertmanager configuration for OES (docs/alerting-operations-api.md). Receivers read their secrets
+# from files (mounted from the secret store); nothing secret is in this repository. The approved
+# on-call platform is PagerDuty; Slack and e-mail carry the lower severities. Nothing here is applied
+# automatically: review and deploy it with your Alertmanager.
+global:
+  resolve_timeout: 5m
+  smtp_smarthost: smtp.example.com:587          # EDIT ME
+  smtp_from: oes-alerts@example.com             # EDIT ME
+  smtp_auth_username: oes-alerts@example.com    # EDIT ME
+  smtp_auth_password_file: /etc/alertmanager/secrets/smtp-password
+
+route:
+  receiver: slack-notice
+  # One notification per alert name and service: a provider outage is not thousands of messages.
+  group_by: [alertname, service, environment]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 4h
+  routes:
+    # 1. Every alert is recorded by OES (alerts, incidents, the Alert dashboard), then routing continues.
+    - receiver: oes-record
+      continue: true
+      group_by: [alertname, alert_key, level, service, environment, route, queue, provider]
+      group_wait: 5s
+      group_interval: 1m
+      repeat_interval: 1h
+    # 2. A running maintenance window is only recorded.
+    - receiver: "null"
+      matchers: [maintenance="true"]
+    # 3. Notice that maintenance is about to start goes to the on-call channel, not the pager.
+    - receiver: slack-oncall-notice
+      matchers: [route_to="oncall-notice"]
+    # 4. Severity routing.
+    - receiver: pagerduty-p0
+      matchers: [severity="P0"]
+      group_wait: 0s
+      group_interval: 2m
+      repeat_interval: 30m
+      continue: true
+    - receiver: slack-p0
+      matchers: [severity="P0"]
+      group_wait: 0s
+      repeat_interval: 30m
+    - receiver: pagerduty-p1
+      matchers: [severity="P1"]
+      group_wait: 15s
+      repeat_interval: 2h
+      continue: true
+    - receiver: slack-p1
+      matchers: [severity="P1"]
+      repeat_interval: 2h
+    - receiver: p2-notify
+      matchers: [severity="P2"]
+      repeat_interval: 6h
+    - receiver: slack-notice
+      matchers: [severity="P3"]
+      repeat_interval: 24h
+      # Example of a recurring, planned quiet period (EDIT ME or remove): nightly maintenance.
+      # mute_time_intervals: [nightly-maintenance]
+
+# Expected, recurring maintenance can also be a time interval. Critical availability and security
+# alerts must not be muted here: route those above this one, or keep them out of the muted route.
+time_intervals:
+  - name: nightly-maintenance
+    time_intervals:
+      - times: [{ start_time: "02:00", end_time: "03:00" }]
+        weekdays: ["sunday"]
+
+inhibit_rules:
+  # A critical level silences the high and warning level of the same alert (one page per problem).
+  - source_matchers: [level="critical"]
+    target_matchers: [level=~"high|warning"]
+    equal: [alert_key, environment, service, queue, provider, exam_mode]
+  - source_matchers: [level="high"]
+    target_matchers: [level="warning"]
+    equal: [alert_key, environment, service, queue, provider, exam_mode]
+  # PostgreSQL unavailable is the main alert: its symptoms are grouped under it.
+  - source_matchers: [alertname="PostgreSQLUnavailable"]
+    target_matchers: [category=~"api|exam|payment|queue|database", alertname!="PostgreSQLUnavailable"]
+    equal: [environment]
+  - source_matchers: [alertname="RedisUnavailable"]
+    target_matchers: [category="redis"]
+    equal: [environment]
+  - source_matchers: [alertname="ExamApiUnavailable"]
+    target_matchers: [category=~"api|exam", alertname!="ExamApiUnavailable"]
+    equal: [environment]
+  - source_matchers: [alertname="PaymentGatewayUnavailable"]
+    target_matchers: [category=~"payment|external"]
+    equal: [environment, provider]
+  - source_matchers: [alertname="NotificationProviderUnavailable"]
+    target_matchers: [category="external", alertname!="NotificationProviderUnavailable"]
+    equal: [environment]
+  - source_matchers: [alertname="NodeDown"]
+    target_matchers: [category="infrastructure"]
+    equal: [instance]
+  # Maintenance: the alerts of the scope are suppressed, except security alerts and critical
+  # availability alerts, which always stay active. Scope "all" covers every category.
+  - source_matchers: [maintenance="true", maintenance_scope="all"]
+    target_matchers: [alertname!="MaintenanceActive", security!="true", availability!="critical"]
+  - source_matchers: [maintenance="true"]
+    target_matchers: [alertname!="MaintenanceActive", security!="true", availability!="critical"]
+    equal: [category]
+
+receivers:
+  - name: "null"
+  - name: oes-record
+    webhook_configs:
+      - url: https://api.example.com/api/v1/operations/alertmanager-webhook   # EDIT ME
+        send_resolved: true
+        max_alerts: 100
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/secrets/oes-alert-webhook-token   # = ALERT_WEBHOOK_TOKEN
+  # P0: page the primary on-call; PagerDuty's escalation policy waits for the acknowledgement and
+  # then notifies the secondary and the engineering lead (see docs/operations/on-call.md).
+  - name: pagerduty-p0
+    pagerduty_configs:
+      - routing_key_file: /etc/alertmanager/secrets/pagerduty-p0-routing-key
+        severity: critical
+        description: "{{ .CommonAnnotations.summary }}"
+        details:
+          service: '{{ .CommonLabels.service }}'
+          environment: '{{ .CommonLabels.environment }}'
+          runbook: '{{ .CommonAnnotations.runbook_url }}'
+          dashboard: '{{ .CommonAnnotations.dashboard_url }}'
+          logs: '{{ .CommonAnnotations.logs_url }}'
+          traces: '{{ .CommonAnnotations.trace_url }}'
+          errors: '{{ .CommonAnnotations.error_url }}'
+  - name: pagerduty-p1
+    pagerduty_configs:
+      - routing_key_file: /etc/alertmanager/secrets/pagerduty-p1-routing-key
+        severity: error
+        description: "{{ .CommonAnnotations.summary }}"
+        details:
+          service: '{{ .CommonLabels.service }}'
+          environment: '{{ .CommonLabels.environment }}'
+          runbook: '{{ .CommonAnnotations.runbook_url }}'
+          dashboard: '{{ .CommonAnnotations.dashboard_url }}'
+          logs: '{{ .CommonAnnotations.logs_url }}'
+          traces: '{{ .CommonAnnotations.trace_url }}'
+          errors: '{{ .CommonAnnotations.error_url }}'
+  - name: slack-p0
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack-webhook-p0
+        send_resolved: true
+        title: ':rotating_light: [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} (P0)'
+        text: &alert_text |-
+          *{{ .CommonAnnotations.summary }}*
+          Environment: {{ .CommonLabels.environment }} | Service: {{ .CommonLabels.service }}
+          {{ range .Alerts }}• {{ .Annotations.description }}
+          {{ end }}
+          <{{ .CommonAnnotations.dashboard_url }}|Dashboard> · <{{ .CommonAnnotations.logs_url }}|Logs> · <{{ .CommonAnnotations.trace_url }}|Traces> · <{{ .CommonAnnotations.error_url }}|Errors> · <{{ .CommonAnnotations.runbook_url }}|Runbook>
+  - name: slack-p1
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack-webhook-p1
+        send_resolved: true
+        title: ':warning: [{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} (P1)'
+        text: *alert_text
+  - name: p2-notify
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack-webhook-p2
+        send_resolved: true
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} (P2)'
+        text: *alert_text
+    email_configs:
+      - to: oes-ops@example.com      # EDIT ME: a team mailbox, never a person
+        send_resolved: false
+  - name: slack-notice
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack-webhook-notice
+        send_resolved: false
+        title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }} (P3)'
+        text: *alert_text
+  - name: slack-oncall-notice
+    slack_configs:
+      - api_url_file: /etc/alertmanager/secrets/slack-webhook-oncall
+        send_resolved: false
+        title: 'Planned maintenance: {{ .CommonAnnotations.summary }}'
+        text: *alert_text
+    email_configs:
+      - to: oes-oncall@example.com   # EDIT ME: the on-call team's list

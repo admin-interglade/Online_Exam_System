@@ -28,6 +28,7 @@ import { myExamsModule } from '@/features/my-exams/routes';
 import { notificationChannelsModule } from '@/features/notification-channels/routes';
 import { notificationPreferencesModule } from '@/features/notification-preferences/routes';
 import { notificationsModule } from '@/features/notifications/routes';
+import { operationsModule } from '@/features/operations/routes';
 import { organizationRevenueModule } from '@/features/organization-revenue/routes';
 import { paymentManagementModule } from '@/features/payment-management/routes';
 import { paymentReconciliationModule } from '@/features/payment-reconciliation/routes';
@@ -135,6 +136,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   reattemptRulesModule,
   engagementCampaignsModule,
   studentEngagementModule,
+  operationsModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */

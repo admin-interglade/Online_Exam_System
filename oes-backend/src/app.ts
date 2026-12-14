@@ -18,12 +18,15 @@ import type { Integrations } from './integrations/index.js';
 import { correlationMiddleware } from './middleware/correlation.middleware.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
 import { errorLoggerMiddleware } from './middleware/error-logger.middleware.js';
+import { metricsMiddleware } from './middleware/metrics.middleware.js';
 import { requestContext } from './middleware/request-context.js';
 import { requestLoggerMiddleware } from './middleware/request-logger.middleware.js';
 import { registerSecurity } from './middleware/security.js';
 import type { Auditor } from './observability/audit/audit-service.js';
 import type { HealthRegistry } from './observability/health.js';
 import type { MetricsRecorder } from './observability/metrics.js';
+import { setMetrics } from './observability/metrics.js';
+import { metricsHandler } from './observability/metrics-endpoint.js';
 import type { QueueRuntime } from './queue/index.js';
 import { registerRoutes } from './routes/index.js';
 import { buildOpenApiDocument, type OpenApiDocument, registerOpenApi } from './routes/openapi.js';
@@ -96,8 +99,9 @@ export function buildApp(deps: AppDependencies): App {
   // false, a hop count, or a list of proxy IPs/CIDRs. Drives `request.ip` and `request.protocol`.
   app.set('trust proxy', config.server.trustProxy);
 
+  setMetrics(deps.metrics);
   app.use(correlationMiddleware(deps));
-  app.use(requestLoggerMiddleware());
+  app.use(metricsMiddleware(deps));
   app.use(requestLoggerMiddleware());
   app.use((_request, response, next) => {
     if (!closing) {
@@ -108,6 +112,8 @@ export function buildApp(deps: AppDependencies): App {
     throw new AppError('SERVICE_UNAVAILABLE');
   });
   registerSecurity(app, config);
+  // Prometheus scrape endpoint: bearer token, not part of the API or its OpenAPI document.
+  app.get('/metrics', metricsHandler(deps));
   app.use(
     express.json({
       limit: config.server.bodyLimitBytes,

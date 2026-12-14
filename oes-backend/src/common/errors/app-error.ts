@@ -164,6 +164,9 @@ export const ERROR_CODES = {
   // Level 3 attendance and results (docs/level3-results-api.md)
   ATTENDANCE_ALREADY_MARKED: 'ATTENDANCE_ALREADY_MARKED',
   CORRECTION_REQUIRED: 'CORRECTION_REQUIRED',
+  // Alerting and incidents (docs/alerting-operations-api.md)
+  INVALID_STATUS_TRANSITION: 'INVALID_STATUS_TRANSITION',
+  MAINTENANCE_WINDOW_INVALID: 'MAINTENANCE_WINDOW_INVALID',
   WRONG_SLOT: 'WRONG_SLOT',
   WRONG_EXAM: 'WRONG_EXAM',
   ADMIT_CARD_INVALID: 'ADMIT_CARD_INVALID',
@@ -359,6 +362,8 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   VENUE_INACTIVE: 409,
   ATTENDANCE_ALREADY_MARKED: 409,
   CORRECTION_REQUIRED: 403,
+  INVALID_STATUS_TRANSITION: 409,
+  MAINTENANCE_WINDOW_INVALID: 409,
   WRONG_SLOT: 409,
   WRONG_EXAM: 409,
   ADMIT_CARD_INVALID: 409,
@@ -571,6 +576,8 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   VENUE_INACTIVE: 'This venue is not active.',
   ATTENDANCE_ALREADY_MARKED: 'Attendance has already been marked for this student.',
   CORRECTION_REQUIRED: 'This change needs the correction permission (level3:correct).',
+  INVALID_STATUS_TRANSITION: 'That status change is not allowed from the current status.',
+  MAINTENANCE_WINDOW_INVALID: 'The maintenance window is not valid.',
   WRONG_SLOT: 'This admit card is for a different venue slot.',
   WRONG_EXAM: 'This admit card is for a different exam.',
   ADMIT_CARD_INVALID: 'This admit card is not valid.',

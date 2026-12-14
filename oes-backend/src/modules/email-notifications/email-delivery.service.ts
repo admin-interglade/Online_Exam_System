@@ -7,6 +7,8 @@ import { withTransaction } from '../../database/transaction.js';
 import type { EmailProvider } from '../../integrations/email/email-provider.js';
 import { isProviderError } from '../../integrations/errors.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { EmailTemplatesRepository, renderEmail } from '../email-templates/index.js';
 
 import { EmailNotificationsRepository } from './email-notifications.repository.js';
@@ -134,6 +136,7 @@ export class EmailDeliveryService {
         at,
       });
       if (!updated) return;
+      getMetrics().increment(M.notificationSent, { channel: 'email', result: 'sent' });
       await repository.insertAttempt({
         notificationId: row.id,
         attemptNumber: row.attempts,
@@ -202,6 +205,7 @@ export class EmailDeliveryService {
         reason: failure.message,
       });
       if (!updated) return;
+      getMetrics().increment(M.notificationSent, { channel: 'email', result: 'failed' });
       await repository.insertAttempt({
         notificationId: row.id,
         attemptNumber: row.attempts,
@@ -241,6 +245,7 @@ export class EmailDeliveryService {
       });
       if (!changed) return false;
       if (recordAttempt) {
+        getMetrics().increment(M.notificationSent, { channel: 'email', result: 'failed' });
         await repository.insertAttempt({
           notificationId: row.id,
           attemptNumber: row.attempts,

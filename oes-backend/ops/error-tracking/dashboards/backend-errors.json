@@ -1,0 +1,28 @@
+{
+  "title": "OES / Backend errors",
+  "description": "API, database, Redis, queue publishing and external-service errors (services api and *-worker).",
+  "filters": { "release": [] },
+  "widgets": [
+    { "title": "API errors (5xx)", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "api", "conditions": "service:api http.status_code:[500,502,503,504]", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 0, "y": 0, "w": 3, "h": 2 } },
+    { "title": "Database errors", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "db", "conditions": "component:database", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 3, "y": 0, "w": 3, "h": 2 } },
+    { "title": "Redis errors", "displayType": "line", "interval": "5m",
+      "queries": [{ "name": "redis", "conditions": "component:redis", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }],
+      "layout": { "x": 0, "y": 2, "w": 3, "h": 2 } },
+    { "title": "Queue publishing and dead letters", "displayType": "line", "interval": "5m",
+      "queries": [
+        { "name": "dead letters", "conditions": "dead_letter:true", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" },
+        { "name": "queue publish", "conditions": "operation:queue.publish*", "fields": ["count()"], "aggregates": ["count()"], "columns": [], "orderby": "" }
+      ],
+      "layout": { "x": 3, "y": 2, "w": 3, "h": 2 } },
+    { "title": "External service failures by provider", "displayType": "table", "interval": "1h",
+      "queries": [{ "name": "providers", "conditions": "has:provider", "fields": ["provider", "component", "count()"], "aggregates": ["count()"], "columns": ["provider", "component"], "orderby": "-count()" }],
+      "layout": { "x": 0, "y": 4, "w": 3, "h": 3 } },
+    { "title": "Error rate by service and release", "displayType": "table", "interval": "1h",
+      "queries": [{ "name": "service release", "conditions": "", "fields": ["service", "release", "count()", "count_unique(issue)"], "aggregates": ["count()", "count_unique(issue)"], "columns": ["service", "release"], "orderby": "-count()" }],
+      "layout": { "x": 3, "y": 4, "w": 3, "h": 3 } }
+  ]
+}

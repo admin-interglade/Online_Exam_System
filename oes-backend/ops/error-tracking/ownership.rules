@@ -1,0 +1,29 @@
+# Sentry issue ownership (Project Settings -> Issue Owners). Format: <rule type>:<pattern> <owner>.
+# Owners are Sentry teams. Replace the team slugs with the real ones. The first matching rule wins
+# for assignment; critical production errors (priority P0/P1) are assigned automatically.
+#
+# By code location (backend stack frames are mapped to src/ by --enable-source-maps):
+path:src/modules/exam-runner/**            #exam-engine
+path:src/modules/exam-attempts/**          #exam-engine
+path:src/modules/exam-submission/**        #exam-engine
+path:src/modules/exam-evaluation/**        #evaluation
+path:src/modules/level3/**                 #exam-engine
+path:src/modules/level3-results/**         #evaluation
+path:src/modules/payments/**               #payments
+path:src/integrations/payments/**          #payments
+path:src/modules/email-notifications/**    #notifications
+path:src/modules/message-notifications/**  #notifications
+path:src/queue/**                          #platform
+path:src/database/**                       #platform
+path:src/common/cache/**                   #platform
+# Frontend code (source-mapped from the release's uploaded maps):
+path:src/features/student-exam-runner/**   #exam-engine
+path:src/features/**                       #frontend
+#
+# By what the SDK tagged (the tags are set in src/error-tracking/error-context.ts):
+tags.component:payment                     #payments
+tags.component:database                    #platform
+tags.component:redis                       #platform
+tags.component:worker                      #platform
+tags.component:notification                #notifications
+tags.priority:P0                           #on-call

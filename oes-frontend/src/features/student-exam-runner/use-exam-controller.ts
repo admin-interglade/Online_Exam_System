@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { useExamRunnerActions } from '@/hooks/use-exam-runner';
-import { examMonitoringService } from '@/services/student-exam-runner/exam-monitoring-service';
 import { currentCorrelationId, logger } from '@/services/logger';
+import { monitoring } from '@/services/observability';
+import { examMonitoringService } from '@/services/student-exam-runner/exam-monitoring-service';
 import { examRunnerService } from '@/services/student-exam-runner/exam-runner-service';
 import { type SnapshotResult, type SnapshotUpload } from '@/types/exam-monitoring';
 import {
@@ -321,6 +322,11 @@ export function useExamController({ initial, reload }: ControllerInput): ExamCon
   useEffect(() => {
     pausedRef.current = paused;
   }, [paused]);
+
+  // The player has its first paper on screen: its init time for the browser telemetry.
+  useEffect(() => {
+    monitoring.examPlayerReady();
+  }, []);
 
   useEffect(() => {
     actionsRef.current = actions;

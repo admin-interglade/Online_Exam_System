@@ -6,7 +6,9 @@ import type { Logger } from 'pino';
 
 import { delay } from '../common/utils/async.js';
 import type { AppConfig } from '../config/index.js';
+import type { MetricsRecorder } from '../observability/metrics.js';
 
+import { instrumentPool } from './db-instrumentation.js';
 import type { Database } from './schema.js';
 import { installTransactionCorrelation } from './transaction-correlation.js';
 
@@ -35,7 +37,11 @@ function buildSslOptions(config: AppConfig['database']['ssl']): pg.PoolConfig['s
   }
 }
 
-export function createDatabase(config: AppConfig, logger: Logger): DatabaseHandle {
+export function createDatabase(
+  config: AppConfig,
+  logger: Logger,
+  metrics?: MetricsRecorder,
+): DatabaseHandle {
   installTransactionCorrelation();
   const log = logger.child({ component: 'database' });
   const { database } = config;
@@ -51,6 +57,8 @@ export function createDatabase(config: AppConfig, logger: Logger): DatabaseHandl
     idle_in_transaction_session_timeout: database.statementTimeoutMs * 2,
     application_name: `${config.app.name}:${config.env}`,
   });
+
+  if (metrics) instrumentPool(pool, { metrics, slowQueryMs: database.slowQueryMs });
 
   // Errors on idle clients (e.g. the server restarted) must not crash the process.
   pool.on('error', (error) => {

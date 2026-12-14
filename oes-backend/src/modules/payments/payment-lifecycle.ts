@@ -5,6 +5,8 @@ import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { GatewayPayment } from '../../integrations/payments/payment-gateway.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { activateStudentAfterFeePayment, todayInTimeZone } from '../auth/index.js';
 import { EmailNotificationQueue } from '../email-notifications/index.js';
 
@@ -206,6 +208,7 @@ export class PaymentLifecycle {
       ? { type: 'user' as const, id: options.actorUserId }
       : { type: 'integration' as const, id: null };
     if (result.kind === 'applied') {
+      getMetrics().increment(M.paymentSuccess, { purpose: payment.purpose });
       await this.deps.audit.record({
         action: 'payments.payment.succeeded',
         outcome: 'success',
@@ -339,6 +342,7 @@ export class PaymentLifecycle {
     });
     const { payment, result } = outcome;
     if (payment && result.kind === 'applied') {
+      getMetrics().increment(M.paymentFailure, { purpose: payment.purpose });
       await this.deps.audit.record({
         action: 'payments.payment.failed',
         outcome: 'success',
@@ -435,7 +439,12 @@ export class PaymentLifecycle {
       return 'queued';
     } catch (error) {
       this.deps.logger.error(
-        { err: error, paymentId, operation: 'payment.receipt.email', errorCode: 'RECEIPT_EMAIL_FAILED' },
+        {
+          err: error,
+          paymentId,
+          operation: 'payment.receipt.email',
+          errorCode: 'RECEIPT_EMAIL_FAILED',
+        },
         'payment receipt email failed',
       );
       return 'failed';

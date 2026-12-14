@@ -64,6 +64,7 @@ export const http = {
     apiRequest<T>({ ...options, url, data, method: 'PUT' }),
   patch: <T>(url: string, data?: unknown, options?: RequestOptions) =>
     apiRequest<T>({ ...options, url, data, method: 'PATCH' }),
-  delete: <T>(url: string, options?: RequestOptions) =>
+  /** DELETE may carry a JSON body (e.g. a reason) through `options.data`. */
+  delete: <T>(url: string, options?: RequestOptions & { data?: unknown }) =>
     apiRequest<T>({ ...options, url, method: 'DELETE' }),
 };

@@ -7,6 +7,8 @@ import { uniqueViolationConstraint } from '../../database/errors.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { SchoolsService } from '../schools/index.js';
 import { StudentCategoriesService } from '../student-categories/index.js';
 
@@ -134,6 +136,7 @@ export class RegistrationService {
       input,
     });
 
+    getMetrics().increment(M.registration);
     await this.deps.audit.record({
       action: 'auth.student.registered',
       outcome: 'success',

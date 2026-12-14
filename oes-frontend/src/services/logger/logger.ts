@@ -52,6 +52,17 @@ const KNOWN_FIELDS = new Set<string>([
 
 const SERVICE = 'oes-frontend';
 
+/**
+ * A listener that sees every call before filtering (error tracking: breadcrumbs and captures).
+ * It can never throw into the caller and is null unless error tracking is switched on.
+ */
+export type LogSink = (level: LogLevel, message: string, input: unknown) => void;
+let logSink: LogSink | null = null;
+
+export function setLogSink(next: LogSink | null): void {
+  logSink = next;
+}
+
 function splitFields(input: unknown): LogFields {
   if (input === undefined || input === null) return {};
   if (typeof input !== 'object' || Array.isArray(input) || input instanceof Error) {
@@ -146,6 +157,11 @@ export class Logger {
   }
 
   private write(level: LogLevel, message: string, input?: unknown): void {
+    try {
+      logSink?.(level, message, input);
+    } catch {
+      // A sink failure must never reach the caller.
+    }
     try {
       const { consoleLevel, shipLevel, shipper } = this.options;
       const toConsole =

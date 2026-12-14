@@ -1,0 +1,18 @@
+name: Release id
+description: >
+  The one release identifier of a deployment (docs/error-tracking-api.md decision 2):
+  YYYY.MM.DD.<run number>. Frontend, backend and workers of the same run share it, so a release
+  is searchable by the same id everywhere. It is a plain string, never a secret.
+outputs:
+  release:
+    description: The release id, for example 2026.10.30.7
+    value: ${{ steps.id.outputs.release }}
+runs:
+  using: composite
+  steps:
+    - id: id
+      shell: bash
+      run: |
+        release="$(date -u +%Y.%m.%d).${GITHUB_RUN_NUMBER}"
+        echo "release=${release}" >> "$GITHUB_OUTPUT"
+        echo "RELEASE_VERSION=${release}" >> "$GITHUB_ENV"

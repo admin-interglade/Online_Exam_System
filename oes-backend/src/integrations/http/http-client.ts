@@ -3,7 +3,10 @@ import type { ZodType } from 'zod';
 
 import { HEADERS } from '../../common/constants/headers.js';
 import { backoffDelayMs, delay } from '../../common/utils/async.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { getCorrelationId } from '../../observability/request-context.js';
+import { injectTraceContext, SpanKind, withSpan } from '../../observability/tracing.js';
 import { ProviderError, providerErrorKindFromStatus } from '../errors.js';
 
 /**
@@ -73,7 +76,36 @@ export function createHttpClient(options: HttpClientOptions): HttpClient {
   if (base.protocol !== 'https:' && !options.allowInsecureHttp) {
     throw new Error(`Provider "${options.provider}" base URL must use https://`);
   }
-  const fetchImpl = options.fetchImpl ?? fetch;
+  const rawFetch = options.fetchImpl ?? fetch;
+  // Every provider call is a CLIENT span with the W3C trace context forwarded, and is counted and
+  // timed per provider (docs/apm-tracing-metrics-api.md). Only the provider name is a label.
+  const fetchImpl: typeof fetch = async (input, init) => {
+    const startedAt = performance.now();
+    let outcome = 'error';
+    try {
+      const response = await withSpan(
+        `http ${options.provider}`,
+        { operation: 'integration.request', provider: options.provider, method: init?.method },
+        async () =>
+          rawFetch(input, {
+            ...init,
+            headers: {
+              ...(init?.headers as Record<string, string> | undefined),
+              ...injectTraceContext(),
+            },
+          }),
+        { kind: SpanKind.CLIENT },
+      );
+      outcome = response.ok ? 'success' : response.status >= 500 ? 'error' : 'client_error';
+      return response;
+    } finally {
+      const metrics = getMetrics();
+      metrics.increment(M.integrationRequest, { provider: options.provider, outcome });
+      metrics.observe(M.integrationDuration, performance.now() - startedAt, {
+        provider: options.provider,
+      });
+    }
+  };
   const log = options.logger.child({ component: 'http-client', provider: options.provider });
   const retryCapMs = options.retryCapMs ?? 5_000;
 

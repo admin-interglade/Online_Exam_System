@@ -14,6 +14,8 @@ import type {
   PaymentGateway,
 } from '../../integrations/payments/payment-gateway.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { resolvePeriod } from '../admin-dashboard/index.js';
 import { todayInTimeZone } from '../auth/index.js';
 import { FALLBACK_CURRENCY } from '../organization-revenue/index.js';
@@ -484,6 +486,9 @@ export class AdminPaymentsService {
     });
     if (!result) return 'PENDING';
     if (result.changed) {
+      getMetrics().increment(M.paymentRefund, {
+        result: result.status === 'SUCCESS' ? 'success' : 'failure',
+      });
       await this.deps.audit.record({
         action:
           result.status === 'SUCCESS' ? 'payments.refund.succeeded' : 'payments.refund.failed',

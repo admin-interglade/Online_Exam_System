@@ -1,0 +1,21 @@
+# Recording rules that turn the application's threshold gauges into the threshold in force
+# (docs/alerting-operations-api.md, decision 2). The application exposes every configured value as
+# oes_alert_threshold{alert,level,mode} and the exam-window mode as oes_exam_window_active; the
+# generated alert rules compare their measurement with oes:alert_threshold:effective, so a threshold
+# edited through PUT /admin/operations/alert-profiles reaches the alerts at the next scrape.
+groups:
+  - name: oes-thresholds
+    interval: 15s
+    rules:
+      # 1 while an exam window is preparing, running or in its grace period (any instance says so).
+      - record: oes:exam_window:active
+        expr: max(oes_exam_window_active) or vector(0)
+      # The exam value while the window is on, the normal value otherwise.
+      - record: oes:alert_threshold:effective
+        expr: |
+          max by (alert, level) (oes_alert_threshold{mode="exam"} and on() (oes:exam_window:active == 1))
+          or
+          max by (alert, level) (oes_alert_threshold{mode="normal"} and on() (oes:exam_window:active == 0))
+      # EDIT ME: the object storage quota the storage_growth alert measures against (bytes).
+      - record: oes:storage_quota_bytes
+        expr: vector(1099511627776)

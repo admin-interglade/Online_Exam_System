@@ -1,5 +1,6 @@
 import { type AxiosInstance } from 'axios';
 
+import { reportApiError } from '@/error-tracking/capture';
 import { normalizeApiError } from '@/services/api/api-error';
 import { type LogLevel } from '@/services/logger/log-types';
 import { logger } from '@/services/logger/logger';
@@ -72,6 +73,15 @@ export function installLoggingInterceptor(client: AxiosInstance): () => void {
           attemptId: meta?.attemptId,
           examId: meta?.examId,
         };
+        // Central API-error reporting: only server failures and exam-critical network failures.
+        reportApiError(apiError, {
+          operation: fields.operation,
+          route: meta?.route,
+          method: fields.method,
+          correlationId: fields.correlationId,
+          requestId: apiError.requestId,
+          critical: (meta?.critical ?? false) || (meta?.upload ?? false),
+        });
         if (level === 'ERROR') logger.error(message, fields);
         else if (level === 'WARN') logger.warn(message, fields);
         else if (level === 'INFO') logger.info(message, fields);

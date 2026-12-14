@@ -12,6 +12,8 @@ import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
 import { logEvent } from '../../observability/logger.js';
+import { M } from '../../observability/metric-names.js';
+import { getMetrics } from '../../observability/metrics.js';
 import { getCorrelationId } from '../../observability/request-context.js';
 import { enforceSingleSessionOnSignIn } from '../exams/index.js';
 
@@ -126,12 +128,15 @@ export class LoginService {
 
     // Security event for the log platform (no identifier, password or token: ids and reasons only).
     if (attempt.ok) {
+      getMetrics().increment(M.authLogin, { result: 'success' });
       logEvent('auth.login.succeeded', 'Login succeeded', {
         userId: attempt.userId,
         role: attempt.role,
         ...(attempt.revokedSessions > 0 ? { replacedSessions: attempt.revokedSessions } : {}),
       });
     } else {
+      getMetrics().increment(M.authLogin, { result: 'failure' });
+      getMetrics().increment(M.authFailure, { reason: attempt.reason.toLowerCase() });
       logEvent(
         attempt.reason === 'ACCOUNT_LOCKED' ? 'auth.account.locked' : 'auth.login.failed',
         attempt.reason === 'ACCOUNT_LOCKED' ? 'Login refused: account locked' : 'Login failed',

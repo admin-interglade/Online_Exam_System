@@ -19,7 +19,7 @@ import { DbTenantSettingsProvider } from '../../src/modules/system-settings/inde
 import { AuditService, InMemoryAuditSink } from '../../src/observability/audit/audit-service.js';
 import { DatabaseAuditSink } from '../../src/observability/audit/database-audit-sink.js';
 import { type HealthCheck, HealthRegistry } from '../../src/observability/health.js';
-import { NoopMetricsRecorder } from '../../src/observability/metrics.js';
+import { type MetricsRecorder, NoopMetricsRecorder } from '../../src/observability/metrics.js';
 import { createQueueRuntime, type QueueRuntime } from '../../src/queue/index.js';
 
 /** Minimal valid environment for tests. The database URL is never connected to unless a test pings it. */
@@ -98,6 +98,8 @@ export interface TestAppOptions {
   readonly integrations?: Partial<Integrations>;
   /** The application logger (default: silent). Structured-logging tests capture the lines. */
   readonly logger?: (config: AppConfig) => Logger;
+  /** The metrics recorder (default: a no-op). Observability tests pass a PrometheusMetricsRecorder. */
+  readonly metrics?: MetricsRecorder;
 }
 
 type TestDb = ReturnType<typeof createDatabase>['db'];
@@ -166,7 +168,8 @@ function request(port: number, options: InjectOptions): Promise<InjectResponse> 
 export async function buildTestApp(options: TestAppOptions = {}) {
   const config = testConfig(options.env);
   const logger = options.logger?.(config) ?? pino({ level: 'silent' });
-  const database = createDatabase(config, logger);
+  const metrics = options.metrics ?? new NoopMetricsRecorder();
+  const database = createDatabase(config, logger, options.metrics);
   const auditSink = new InMemoryAuditSink();
   const health = new HealthRegistry();
   for (const check of options.healthChecks ?? [
@@ -193,12 +196,12 @@ export async function buildTestApp(options: TestAppOptions = {}) {
     tenantSettings: options.dbSettings
       ? new DbTenantSettingsProvider({ db: database.db, logger })
       : new EmptyTenantSettingsProvider(),
-    metrics: new NoopMetricsRecorder(),
+    metrics,
     health,
-    cache: options.cache ?? disabledCacheService(logger, new NoopMetricsRecorder()),
+    cache: options.cache ?? disabledCacheService(logger, metrics),
     queue:
       options.queue?.(database.db) ??
-      createQueueRuntime(config, database.db, new NoopMetricsRecorder()),
+      createQueueRuntime(config, database.db, metrics),
   });
   options.routes?.(app);
   app.onClose(() => database.db.destroy());

@@ -1,0 +1,70 @@
+# OpenTelemetry Collector for the OES backend (docs/apm-tracing-metrics-api.md).
+#
+# The API exports traces over OTLP/HTTP to this Collector (OTEL_EXPORTER_OTLP_ENDPOINT). The
+# Collector keeps what matters, drops the rest, and forwards to the approved tracing backend
+# (Tempo, Jaeger, an APM vendor, X-Ray via the AWS distro ...). An example only: nothing applies it.
+#
+# Sampling: the application samples at the head (OTEL_TRACES_SAMPLER_RATIO, 10% in staging and
+# production). A head sampler cannot know a request will fail, so to keep EVERY error and slow
+# trace run the API with OTEL_TRACES_SAMPLER_RATIO=1 and let the tail sampler below choose, as
+# long as the Collector can take the volume. The ratio in the last policy is the baseline.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 75
+    spike_limit_percentage: 20
+
+  # Defence in depth: the application already sends only allow-listed attributes, and these
+  # delete anything sensitive that a future change might add by mistake.
+  attributes/privacy:
+    actions:
+      - { key: http.request.header.authorization, action: delete }
+      - { key: http.request.header.cookie, action: delete }
+      - { key: http.url, action: delete }
+      - { key: url.full, action: delete }
+      - { key: url.query, action: delete }
+      - { key: db.statement, action: delete }
+      - { key: db.query.text, action: delete }
+      - { key: enduser.id, action: delete }
+      - { key: user.email, action: delete }
+
+  tail_sampling:
+    decision_wait: 10s
+    num_traces: 200000
+    expected_new_traces_per_sec: 2000
+    policies:
+      - { name: errors, type: status_code, status_code: { status_codes: [ERROR] } }
+      - { name: slow, type: latency, latency: { threshold_ms: 2000 } }
+      - { name: slow-flag, type: boolean_attribute, boolean_attribute: { key: oes.slow_request, value: true } }
+      - { name: baseline, type: probabilistic, probabilistic: { sampling_percentage: 10 } }
+
+  batch:
+    timeout: 5s
+    send_batch_size: 512
+
+exporters:
+  # Replace with the approved backend. Tempo shown; any OTLP backend works the same way.
+  otlp/traces:
+    endpoint: ${env:TRACES_BACKEND_ENDPOINT}
+    tls:
+      insecure: false
+  debug:
+    verbosity: basic
+
+service:
+  telemetry:
+    logs:
+      level: info
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, attributes/privacy, tail_sampling, batch]
+      exporters: [otlp/traces]

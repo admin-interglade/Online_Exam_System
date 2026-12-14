@@ -9,6 +9,8 @@ import {
 import type { RequestLike } from '../common/security/session.js';
 import { isWithinTenant, requireTenant, type TenantRef } from '../common/security/tenant.js';
 import { logEvent } from '../observability/logger.js';
+import { M } from '../observability/metric-names.js';
+import { getMetrics } from '../observability/metrics.js';
 import { getRequestContext } from '../observability/request-context.js';
 
 /**
@@ -25,6 +27,7 @@ export async function authenticate(request: RequestLike): Promise<Principal> {
   if (request.principal) return request.principal;
   const principal = await request.deps.sessionResolver.resolve(request);
   if (!principal || principal.expiresAt.getTime() <= Date.now()) {
+    getMetrics().increment(M.authFailure, { reason: 'session_invalid' });
     // Token/session validation failure (never the token itself).
     logEvent(
       'auth.session.invalid',

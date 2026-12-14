@@ -134,6 +134,9 @@ export function registerSecurity(app: Express, config: AppConfig): void {
         'X-Request-Id',
         // The business operation's id, kept by the browser across related calls (structured logging).
         'X-Correlation-ID',
+        // W3C Trace Context from the browser (docs/apm-tracing-metrics-api.md).
+        'traceparent',
+        'tracestate',
         'Idempotency-Key',
         // A visitor's practice attempt secret (practice-tests module).
         'X-Practice-Token',
@@ -143,6 +146,7 @@ export function registerSecurity(app: Express, config: AppConfig): void {
         'X-Device-Fingerprint',
       ],
       exposedHeaders: [
+        'X-Trace-Id',
         'X-Request-Id',
         'X-Correlation-ID',
         'Retry-After',

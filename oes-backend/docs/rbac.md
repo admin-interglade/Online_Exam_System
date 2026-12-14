@@ -55,6 +55,8 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `attempts:read`                     | View exam attempts                                                         | ✓         | ✓            | ✓            | ✓       |         |
 | `attempts:force-submit`             | Force-submit a running exam attempt (proctoring action)                    | ✓         | ✓            |              |         |         |
 | `level3:correct`                    | Correct finalized Level 3 attendance and results                           | ✓         | ✓            |              |         |         |
+| `operations:read`                  | View alerts, incidents, exam-window monitoring and readiness checks         | ✓         | ✓            |              |         |         |
+| `operations:manage`                | Acknowledge alerts, manage incidents, maintenance windows and thresholds    |           | ✓            |              |         |         |
 | `logging:manage`                    | Read and temporarily change the runtime log level (audited)                |           | ✓            |              |         |         |
 | `results:read`                      | View results and performance                                               | ✓         | ✓            | ✓            | ✓       |         |
 | `results:publish`                   | Compute, override and publish results                                      | ✓         | ✓            |              |         |         |

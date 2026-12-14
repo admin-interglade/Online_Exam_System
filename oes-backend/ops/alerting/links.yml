@@ -1,0 +1,18 @@
+# The links every alert carries (docs/alerting-operations-api.md, decision 5). The generated rule
+# files (scripts/generate-alert-rules.ts) bake these in from environment variables, so an engineer
+# reaches the dashboard, logs, traces, error issues and the runbook from the alert itself.
+variables:
+  GRAFANA_BASE_URL: https://grafana.example.com          # EDIT ME
+  LOGS_BASE_URL: https://logs.example.com                # OpenSearch Dashboards, Kibana, Loki/Grafana Explore or CloudWatch
+  TRACE_BASE_URL: https://traces.example.com             # Tempo, Jaeger or the APM UI
+  SENTRY_BASE_URL: https://sentry.example.com
+  RUNBOOK_BASE_URL: https://github.com/your-org/oes/blob/main/oes-backend/docs/runbooks
+links:
+  dashboard_url: "{GRAFANA_BASE_URL}/d/oes-{category}"             # ops/observability/grafana + the Exam operations dashboard
+  logs_url: "{LOGS_BASE_URL}/?q=level:ERROR service:{service}"      # search by correlationId/traceId from the alert's trace
+  trace_url: "{TRACE_BASE_URL}/search?service=oes-api&tags=error"
+  error_url: "{SENTRY_BASE_URL}/issues/?query=is%3Aunresolved"
+  runbook_url: "{RUNBOOK_BASE_URL}/{runbook}.md"
+rules:
+  - only https links are stored by the application (anything else is dropped)
+  - a link never carries a student, token or payment value

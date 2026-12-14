@@ -1,4 +1,5 @@
 // Type-only imports are erased at runtime, so this file creates no import cycle with app.ts.
+import type { Span } from '@opentelemetry/api';
 import type { Logger } from 'pino';
 
 import type { AppDependencies } from '../app.js';
@@ -13,6 +14,8 @@ declare module 'express-serve-static-core' {
     correlationId: string;
     /** The route template the request matched (`/api/v1/x/:id`); set by the router. */
     routeTemplate?: string;
+    /** The server span of this request (OpenTelemetry), created by `metricsMiddleware`. */
+    otelSpan?: Span;
     /** The operation context (log fields); set by `requestContext`. */
     opContext?: RequestContext;
     /** Request-scoped logger; every line carries `correlationId`. */

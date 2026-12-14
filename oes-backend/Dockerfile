@@ -11,7 +11,10 @@ RUN npm run build && npm prune --omit=dev --ignore-scripts
 
 # ---- runtime: production deps + compiled output, non-root ---------------------
 FROM node:22-alpine AS runtime
-ENV NODE_ENV=production
+# The release id of this build (error tracking, docs/error-tracking-api.md): set by CI, never a secret.
+ARG RELEASE_VERSION=dev
+ARG GIT_SHA=
+ENV NODE_ENV=production RELEASE_VERSION=$RELEASE_VERSION GIT_SHA=$GIT_SHA
 WORKDIR /app
 RUN apk add --no-cache tini
 COPY --from=build --chown=node:node /app/package.json ./

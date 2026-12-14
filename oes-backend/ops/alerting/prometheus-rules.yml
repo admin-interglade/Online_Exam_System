@@ -1,0 +1,20 @@
+# Add to prometheus.yml (the OES-116 file ops/observability/prometheus/prometheus.yml has the scrape
+# jobs). The generated rules are plain Prometheus rule files; promtool checks them:
+#   promtool check rules ops/alerting/rules/*.yml
+#   promtool test rules ops/alerting/tests/*.yml
+rule_files:
+  - /etc/prometheus/oes-alerting/rules/thresholds.yml
+  - /etc/prometheus/oes-alerting/rules/availability.yml
+  - /etc/prometheus/oes-alerting/rules/api.yml
+  - /etc/prometheus/oes-alerting/rules/exam-operations.yml
+  - /etc/prometheus/oes-alerting/rules/queues-workers.yml
+  - /etc/prometheus/oes-alerting/rules/payments.yml
+  - /etc/prometheus/oes-alerting/rules/database.yml
+  - /etc/prometheus/oes-alerting/rules/redis.yml
+  - /etc/prometheus/oes-alerting/rules/infrastructure.yml
+  - /etc/prometheus/oes-alerting/rules/certificates.yml
+  - /etc/prometheus/oes-alerting/rules/external-services.yml
+  - /etc/prometheus/oes-alerting/rules/meta.yml
+alerting:
+  alertmanagers:
+    - static_configs: [{ targets: ["alertmanager:9093"] }]

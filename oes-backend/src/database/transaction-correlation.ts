@@ -1,6 +1,9 @@
 import { sql, type Transaction, TransactionBuilder } from 'kysely';
 
+import { M } from '../observability/metric-names.js';
+import { getMetrics } from '../observability/metrics.js';
 import { getRequestContext } from '../observability/request-context.js';
+import { injectTraceContext } from '../observability/tracing.js';
 
 /**
  * Hands the operation's correlation id to the database (docs/structured-logging-api.md).
@@ -28,21 +31,33 @@ export function installTransactionCorrelation(): void {
     this: unknown,
     callback: (trx: Transaction<never>) => Promise<T>,
   ): Promise<T> {
-    return (await original.call(this, async (trx) => {
-      const context = getRequestContext();
-      if (context) {
-        // Best effort: a failure here must not fail the business transaction.
-        try {
-          await sql`
+    const startedAt = performance.now();
+    let outcome = 'commit';
+    try {
+      return (await original.call(this, async (trx) => {
+        const context = getRequestContext();
+        if (context) {
+          // Best effort: a failure here must not fail the business transaction.
+          try {
+            const trace = injectTraceContext();
+            await sql`
             select set_config('oes.correlation_id', ${context.correlationId}, true),
-                   set_config('oes.request_id', ${context.requestId ?? ''}, true)
+                   set_config('oes.request_id', ${context.requestId ?? ''}, true),
+                   set_config('oes.traceparent', ${trace.traceparent ?? ''}, true),
+                   set_config('oes.tracestate', ${trace.tracestate ?? ''}, true)
           `.execute(trx);
-        } catch {
-          // A failed statement aborts the transaction in PostgreSQL; the callback's first query
-          // would then fail loudly, which is the correct signal. Nothing to do here.
+          } catch {
+            // A failed statement aborts the transaction in PostgreSQL; the callback's first query
+            // would then fail loudly, which is the correct signal. Nothing to do here.
+          }
         }
-      }
-      return callback(trx);
-    })) as T;
+        return callback(trx);
+      })) as T;
+    } catch (error: unknown) {
+      outcome = 'rollback';
+      throw error;
+    } finally {
+      getMetrics().observe(M.dbTransactionDuration, performance.now() - startedAt, { outcome });
+    }
   } as typeof TransactionBuilder.prototype.execute;
 }

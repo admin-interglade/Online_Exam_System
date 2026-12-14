@@ -110,6 +110,16 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     roles: [PORTAL_ADMIN],
   },
   {
+    code: 'operations:read',
+    description: 'View alerts, incidents, exam-window monitoring and readiness checks',
+    roles: CENTRAL,
+  },
+  {
+    code: 'operations:manage',
+    description: 'Acknowledge alerts, manage incidents, maintenance windows and alert thresholds',
+    roles: [PORTAL_ADMIN],
+  },
+  {
     code: 'level3:correct',
     description: 'Correct finalized Level 3 attendance and results',
     roles: CENTRAL,

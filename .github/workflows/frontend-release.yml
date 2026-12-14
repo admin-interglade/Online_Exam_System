@@ -1,0 +1,93 @@
+name: Frontend Release
+
+# Builds oes-frontend with a unique release id, uploads the (hidden) source maps to the error
+# tracker for that release, removes the maps from the deployable bundle, then marks the release
+# as deployed. The deploy step itself is left to the hosting pipeline (CDN/S3 sync): this
+# workflow produces the artifact and the error-tracking release. See
+# oes-backend/docs/error-tracking-api.md (decisions 2 and 9).
+#
+# GitHub Environment secrets/variables (development / staging / production):
+#   secrets:   SENTRY_AUTH_TOKEN (CI only, never in the bundle)
+#   variables: SENTRY_ORG, SENTRY_PROJECT, VITE_API_BASE_URL, VITE_SENTRY_DSN (public DSN)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        required: true
+        type: choice
+        options: [development, staging, production]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-release-${{ inputs.environment }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    working-directory: oes-frontend
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: ${{ inputs.environment }}
+    env:
+      SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+      SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+      SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+      VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
+      VITE_SENTRY_DSN: ${{ vars.VITE_SENTRY_DSN }}
+      VITE_APP_ENV: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: oes-frontend/package-lock.json
+
+      - name: Compute the release id
+        run: echo "VITE_RELEASE=web@$(date -u +%Y.%m.%d).${{ github.run_number }}" >> "$GITHUB_ENV"
+
+      - run: npm ci
+
+      - name: Verify (types, lint, tests)
+        run: npm run typecheck && npm run lint && npm run test
+
+      - name: Create the release
+        if: env.SENTRY_AUTH_TOKEN != ''
+        run: npx --yes @sentry/cli releases new "$VITE_RELEASE" --org "$SENTRY_ORG" --project "$SENTRY_PROJECT"
+
+      # Production build: hidden source maps; the Sentry Vite plugin uploads them for
+      # VITE_RELEASE and deletes them from dist. Without the token the build deletes them anyway.
+      - name: Build
+        run: npm run build
+
+      - name: Check no source map is shipped
+        run: |
+          if find dist -name '*.map' | grep -q .; then
+            echo "Source maps found in dist: they must never be deployed" >&2
+            exit 1
+          fi
+          if grep -R "sourceMappingURL" dist --include='*.js' -l | grep -q .; then
+            echo "Bundles reference a source map" >&2
+            exit 1
+          fi
+
+      - name: Finalize the release and mark it deployed
+        if: env.SENTRY_AUTH_TOKEN != ''
+        run: |
+          npx --yes @sentry/cli releases set-commits "$VITE_RELEASE" --auto --ignore-missing --org "$SENTRY_ORG" || true
+          npx --yes @sentry/cli releases finalize "$VITE_RELEASE" --org "$SENTRY_ORG"
+          npx --yes @sentry/cli releases deploys "$VITE_RELEASE" new -e "${{ inputs.environment }}" --org "$SENTRY_ORG"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: web-${{ env.VITE_RELEASE }}
+          path: oes-frontend/dist
+          if-no-files-found: error

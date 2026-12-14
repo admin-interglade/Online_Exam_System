@@ -1,0 +1,87 @@
+# promtool unit tests: `promtool test rules ops/alerting/tests/*.yml` (docs/alerting-operations-api.md).
+rule_files:
+  - ../rules/thresholds.yml
+  - ../rules/queues-workers.yml
+  - ../rules/exam-operations.yml
+  - ../rules/certificates.yml
+evaluation_interval: 15s
+tests:
+  # The threshold in force switches to the exam value while an exam window is on.
+  - interval: 1m
+    input_series:
+      - series: 'oes_alert_threshold{alert="api_5xx_rate", level="critical", mode="normal", service="oes-api", environment="production"}'
+        values: "5x10"
+      - series: 'oes_alert_threshold{alert="api_5xx_rate", level="critical", mode="exam", service="oes-api", environment="production"}'
+        values: "2x10"
+      - series: 'oes_exam_window_active{service="oes-api", environment="production"}'
+        values: "0 0 0 0 0 1 1 1 1 1 1"
+    promql_expr_test:
+      - expr: oes:alert_threshold:effective{alert="api_5xx_rate", level="critical"}
+        eval_time: 2m
+        exp_samples:
+          - labels: 'oes:alert_threshold:effective{alert="api_5xx_rate", level="critical"}'
+            value: 5
+      - expr: oes:alert_threshold:effective{alert="api_5xx_rate", level="critical"}
+        eval_time: 8m
+        exp_samples:
+          - labels: 'oes:alert_threshold:effective{alert="api_5xx_rate", level="critical"}'
+            value: 2
+
+  # A deep queue raises the critical alert (P1) outside an exam window.
+  - interval: 15s
+    input_series:
+      - series: 'oes_alert_threshold{alert="queue_depth", level="critical", mode="normal", service="oes-api", environment="production"}'
+        values: "5000x60"
+      - series: 'oes_alert_threshold{alert="queue_depth", level="critical", mode="exam", service="oes-api", environment="production"}'
+        values: "2000x60"
+      - series: 'oes_exam_window_active{service="oes-api", environment="production"}'
+        values: "0x60"
+      - series: 'queue_depth{queue="exam.evaluation", state="ready", service="oes-api", environment="production"}'
+        values: "6000x60"
+    promql_expr_test:
+      - expr: ALERTS{alertname="QueueDepthCritical", alertstate="firing"}
+        eval_time: 10m
+        exp_samples:
+          - labels: 'ALERTS{alertname="QueueDepthCritical", alertstate="firing", alert_key="queue_depth", category="queue", environment="production", level="critical", queue="exam.evaluation", service="oes-api", severity="P1"}'
+            value: 1
+
+  # During an exam window an exam-related alert is one severity higher (P1 to P0) and only the exam variant fires.
+  - interval: 15s
+    input_series:
+      - series: 'oes_alert_threshold{alert="exam_resume_failure_rate", level="critical", mode="normal", service="oes-api", environment="production"}'
+        values: "10x80"
+      - series: 'oes_alert_threshold{alert="exam_resume_failure_rate", level="critical", mode="exam", service="oes-api", environment="production"}'
+        values: "5x80"
+      - series: 'oes_exam_window_active{service="oes-api", environment="production"}'
+        values: "1x80"
+      - series: 'http_requests_total{route="/api/v1/student/exam-attempts/:attemptId/resume", status="200", service="oes-api", environment="production"}'
+        values: "0+80x80"
+      - series: 'http_requests_total{route="/api/v1/student/exam-attempts/:attemptId/resume", status="500", service="oes-api", environment="production"}'
+        values: "0+20x80"
+    promql_expr_test:
+      - expr: ALERTS{alertname="ExamResumeFailureRateCriticalExam", alertstate="firing"}
+        eval_time: 15m
+        exp_samples:
+          - labels: 'ALERTS{alertname="ExamResumeFailureRateCriticalExam", alertstate="firing", alert_key="exam_resume_failure_rate", category="exam", environment="production", exam_mode="true", level="critical", service="oes-api", severity="P0"}'
+            value: 1
+      - expr: ALERTS{alertname="ExamResumeFailureRateCritical", alertstate="firing"}
+        eval_time: 15m
+        exp_samples: []
+
+  # A certificate with 5 days left (the expiry is 5 days after the test clock's zero) is critical.
+  - interval: 1m
+    input_series:
+      - series: 'oes_alert_threshold{alert="certificate_days_remaining", level="critical", mode="normal", service="oes-api", environment="production"}'
+        values: "7x120"
+      - series: 'oes_alert_threshold{alert="certificate_days_remaining", level="critical", mode="exam", service="oes-api", environment="production"}'
+        values: "7x120"
+      - series: 'oes_exam_window_active{service="oes-api", environment="production"}'
+        values: "0x120"
+      - series: 'probe_ssl_earliest_cert_expiry{instance="https://www.example.com", job="oes-tls"}'
+        values: "432000x120"
+    promql_expr_test:
+      - expr: ALERTS{alertname="CertificateDaysRemainingCritical", alertstate="firing"}
+        eval_time: 90m
+        exp_samples:
+          - labels: 'ALERTS{alertname="CertificateDaysRemainingCritical", alertstate="firing", alert_key="certificate_days_remaining", category="certificate", instance="https://www.example.com", job="oes-tls", level="critical", security="true", severity="P1"}'
+            value: 1

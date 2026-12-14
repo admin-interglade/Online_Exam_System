@@ -1,7 +1,10 @@
 import type { Logger } from 'pino';
 
+import { reportWorkerFailure } from '../error-tracking/worker-error-handler.js';
+import { M } from '../observability/metric-names.js';
 import type { MetricsRecorder } from '../observability/metrics.js';
 import { runWithCorrelation } from '../observability/request-context.js';
+import { extractTraceContext, SpanKind, withSpan } from '../observability/tracing.js';
 
 import type { QueueSettings } from './queue.config.js';
 import type { DeadLetterStore } from './queue.dlq.js';
@@ -136,24 +139,42 @@ export class QueueConsumer {
       message = validateMessage(delivery.body);
       const received = message;
       // The worker runs as part of the operation that published the message: same correlation id.
-      await this.operation(delivery, received, async () => {
-        logger.info(
-          { messageType: received.messageType, deliveryCount: delivery.deliveryCount },
-          'message received',
-        );
-        logger.info({ messageType: received.messageType }, 'processing started');
-        await this.options.handler(received, {
-          queue: this.queue,
-          deliveryCount: delivery.deliveryCount,
-        });
-        logger.info(
+      await this.operation(delivery, received, () =>
+        withSpan(
+          `queue ${this.queue} process`,
           {
-            messageType: received.messageType,
-            durationMs: Math.round(performance.now() - startedAt),
+            operation: 'queue.process',
+            queue: this.queue,
+            message_type: received.messageType,
+            retry_count: delivery.deliveryCount - 1,
           },
-          'processing completed',
-        );
-      });
+          async () => {
+            logger.info(
+              { messageType: received.messageType, deliveryCount: delivery.deliveryCount },
+              'message received',
+            );
+            logger.info({ messageType: received.messageType }, 'processing started');
+            await this.options.handler(received, {
+              queue: this.queue,
+              deliveryCount: delivery.deliveryCount,
+            });
+            logger.info(
+              {
+                messageType: received.messageType,
+                durationMs: Math.round(performance.now() - startedAt),
+              },
+              'processing completed',
+            );
+          },
+          {
+            kind: SpanKind.CONSUMER,
+            parent: extractTraceContext({
+              ...(received.traceparent ? { traceparent: received.traceparent } : {}),
+              ...(received.tracestate ? { tracestate: received.tracestate } : {}),
+            }),
+          },
+        ),
+      );
       outcome = await this.settle(delivery, () => broker.ack(delivery), 'ack', 'acked');
       if (outcome === 'acked') {
         const age = (Date.now() - Date.parse(message.occurredAt)) / 1000;
@@ -171,6 +192,11 @@ export class QueueConsumer {
     }
     const type = message?.messageType ?? 'unknown';
     metrics.increment(QUEUE_METRICS.consumed, { queue: this.queue, type, outcome });
+    metrics.increment(M.workerJobs, {
+      worker: this.queue,
+      result: outcome === 'acked' ? 'success' : outcome === 'retried' ? 'retry' : 'failure',
+    });
+    metrics.observe(M.workerJobDuration, performance.now() - startedAt, { worker: this.queue });
     metrics.observe(QUEUE_METRICS.processing, (performance.now() - startedAt) / 1000, {
       queue: this.queue,
       type,
@@ -239,6 +265,17 @@ export class QueueConsumer {
     if (delayMs !== null) {
       this.operation(delivery, message, () => {
         logger.warn({ ...context, err: error, retryInMs: delayMs }, 'message failed, will retry');
+        // Error tracking only notes the retry (a breadcrumb); it does not change the retry itself.
+        reportWorkerFailure({
+          worker: `${this.queue}-worker`,
+          stage: 'retry',
+          error,
+          queue: this.queue,
+          messageId: context.messageId,
+          messageType: context.messageType,
+          retryCount: delivery.deliveryCount - 1,
+          code: failure.code,
+        });
       });
       return this.settle(
         delivery,
@@ -263,9 +300,33 @@ export class QueueConsumer {
       });
       this.operation(delivery, message, () => {
         logger.error({ ...context, err: recordError }, 'dead letter could not be recorded');
+        reportWorkerFailure({
+          worker: `${this.queue}-worker`,
+          stage: 'abandoned',
+          error: recordError,
+          queue: this.queue,
+          messageId: context.messageId,
+          messageType: context.messageType,
+          retryCount: delivery.deliveryCount - 1,
+          code: failure.code,
+        });
       });
       return 'abandoned';
     }
+    // The message is now a dead letter (recorded, about to be acknowledged): report the failure
+    // that put it there, linked to the original request by the message's correlation id.
+    this.operation(delivery, message, () => {
+      reportWorkerFailure({
+        worker: `${this.queue}-worker`,
+        stage: 'dead_letter',
+        error,
+        queue: this.queue,
+        messageId: context.messageId,
+        messageType: context.messageType,
+        retryCount: delivery.deliveryCount - 1,
+        code: failure.code,
+      });
+    });
     return this.settle(delivery, () => broker.ack(delivery), 'ack', 'dead_lettered');
   }
 

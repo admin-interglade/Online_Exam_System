@@ -1,0 +1,41 @@
+# Blackbox exporter modules and the Prometheus scrape jobs that use them: TLS certificate expiry
+# (certificate_days_remaining) and the CDN probe. List every production domain, API, CDN and
+# required integration host (docs/operations/alert-catalog.md).
+modules:
+  https_2xx_tls:
+    prober: http
+    timeout: 5s
+    http:
+      method: GET
+      valid_status_codes: []
+      fail_if_not_ssl: true
+      preferred_ip_protocol: ip4
+  tcp_tls:
+    prober: tcp
+    timeout: 5s
+    tcp:
+      tls: true
+      preferred_ip_protocol: ip4
+
+# --- add to prometheus.yml (scrape_configs) ---------------------------------------------------------
+# scrape_configs:
+#   - job_name: oes-tls
+#     metrics_path: /probe
+#     params: { module: [https_2xx_tls] }
+#     static_configs:
+#       - targets:                       # EDIT ME
+#           - https://www.example.com
+#           - https://api.example.com
+#           - https://cdn.example.com
+#     relabel_configs:
+#       - { source_labels: [__address__], target_label: __param_target }
+#       - { source_labels: [__param_target], target_label: instance }
+#       - { target_label: __address__, replacement: blackbox-exporter:9115 }
+#   - job_name: oes-cdn
+#     metrics_path: /probe
+#     params: { module: [https_2xx_tls] }
+#     static_configs: [{ targets: ["https://cdn.example.com/health.txt"] }]
+#     relabel_configs:
+#       - { source_labels: [__address__], target_label: __param_target }
+#       - { source_labels: [__param_target], target_label: instance }
+#       - { target_label: __address__, replacement: blackbox-exporter:9115 }

@@ -5,6 +5,7 @@ import type { AppConfig } from '../config/index.js';
 import { PROCESS_CORRELATION_ID } from './correlation.js';
 import { sanitizeLogValue, sanitizeString } from './log-sanitizer.js';
 import { getRequestContext } from './request-context.js';
+import { currentTraceIds } from './tracing.js';
 
 export type { Logger } from 'pino';
 
@@ -61,6 +62,11 @@ export function buildLoggerOptions(config: AppConfig): LoggerOptions {
       if (!(BOUND in (logger as object))) {
         fields.correlationId = context?.correlationId ?? PROCESS_CORRELATION_ID;
         if (context?.requestId) fields.requestId = context.requestId;
+      }
+      const trace = currentTraceIds();
+      if (trace) {
+        fields.traceId = trace.traceId;
+        fields.spanId = trace.spanId;
       }
       if (context) {
         const principal = context.principal;

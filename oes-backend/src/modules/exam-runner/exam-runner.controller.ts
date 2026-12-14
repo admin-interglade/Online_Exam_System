@@ -12,6 +12,7 @@ import {
   standardErrorResponses,
 } from '../../common/http/response.js';
 import { authenticate, requireAccess } from '../../middleware/auth.js';
+import { instrumentExamRunner } from '../../observability/exam-instrumentation.js';
 import { deviceFingerprintOf } from '../exams/index.js';
 
 import {
@@ -68,14 +69,16 @@ export function sessionOf(request: Request): string | null {
  */
 /** The runner service every controller and job of this module shares the construction of. */
 export function examRunnerService(deps: AppDependencies): ExamRunnerService {
-  return new ExamRunnerService({
-    db: deps.db,
-    audit: deps.audit,
-    settings: deps.tenantSettings,
-    timeZone: deps.config.publicSite.timeZone,
-    cache: deps.cache,
-    cacheTtl: cacheTtlPolicy(deps.config),
-  });
+  return instrumentExamRunner(
+    new ExamRunnerService({
+      db: deps.db,
+      audit: deps.audit,
+      settings: deps.tenantSettings,
+      timeZone: deps.config.publicSite.timeZone,
+      cache: deps.cache,
+      cacheTtl: cacheTtlPolicy(deps.config),
+    }),
+  );
 }
 
 function idempotencyKeyOf(request: Request): string | null {

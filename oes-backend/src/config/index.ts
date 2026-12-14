@@ -66,6 +66,39 @@ export interface AppConfig {
     readonly startup: { readonly retries: number; readonly retryDelayMs: number };
   };
   readonly logging: { readonly level: LogLevel; readonly pretty: boolean };
+  /** APM: Prometheus metrics, OpenTelemetry tracing, browser telemetry (docs/apm-tracing-metrics-api.md). */
+  readonly observability: {
+    readonly metrics: {
+      readonly enabled: boolean;
+      /** Bearer token the scraper presents; null = the endpoint answers 404. */
+      readonly token: string | null;
+      readonly allowedCidrs: readonly string[];
+    };
+    readonly tracing: {
+      readonly enabled: boolean;
+      readonly endpoint: string | null;
+      readonly serviceName: string;
+      readonly sampleRatio: number;
+      readonly slowRequestMs: number;
+    };
+    readonly clientTelemetryEnabled: boolean;
+  };
+  /** Alerting and incident response (docs/alerting-operations-api.md). */
+  readonly operations: {
+    /** Bearer token Alertmanager presents; null = the webhook answers 404. */
+    readonly webhookToken: string | null;
+    readonly autoIncidents: boolean;
+    readonly webhookRateLimitPerMinute: number;
+    readonly examWindow: {
+      readonly enabled: boolean;
+      readonly prepMinutes: number;
+      readonly graceMinutes: number;
+    };
+    readonly tlsHosts: readonly string[];
+    readonly cdnUrl: string | null;
+  };
+  /** Error tracking (docs/error-tracking-api.md). */
+  readonly errorTracking: { readonly enabled: boolean };
   readonly audit: { readonly enabled: boolean; readonly sink: 'log' | 'database' };
   readonly docs: { readonly openApiEnabled: boolean };
   readonly integrations: {
@@ -393,6 +426,35 @@ export function loadConfig(
       },
     },
     logging: { level: env.LOG_LEVEL, pretty: env.LOG_PRETTY },
+    observability: {
+      metrics: {
+        // Staging/production: only with a token, so the endpoint is never reachable without one.
+        enabled: env.METRICS_ENABLED ?? (!isDeployed || env.METRICS_TOKEN !== undefined),
+        token: env.METRICS_TOKEN ?? null,
+        allowedCidrs: env.METRICS_ALLOWED_CIDRS,
+      },
+      tracing: {
+        enabled: env.OTEL_ENABLED,
+        endpoint: env.OTEL_EXPORTER_OTLP_ENDPOINT ?? null,
+        serviceName: env.OTEL_SERVICE_NAME,
+        sampleRatio: env.OTEL_TRACES_SAMPLER_RATIO ?? (isDeployed ? 0.1 : 1),
+        slowRequestMs: env.OTEL_SLOW_REQUEST_MS,
+      },
+      clientTelemetryEnabled: env.CLIENT_TELEMETRY_ENABLED,
+    },
+    operations: {
+      webhookToken: env.ALERT_WEBHOOK_TOKEN ?? null,
+      autoIncidents: env.OPS_AUTO_INCIDENTS,
+      webhookRateLimitPerMinute: env.OPS_WEBHOOK_RATE_LIMIT_PER_MINUTE,
+      examWindow: {
+        enabled: env.OPS_EXAM_WINDOW_ENABLED,
+        prepMinutes: env.OPS_EXAM_WINDOW_PREP_MINUTES,
+        graceMinutes: env.OPS_EXAM_WINDOW_GRACE_MINUTES,
+      },
+      tlsHosts: env.OPS_TLS_HOSTS,
+      cdnUrl: env.OPS_CDN_URL ?? null,
+    },
+    errorTracking: { enabled: env.SENTRY_DSN !== undefined },
     audit: {
       enabled: env.AUDIT_LOG_ENABLED,
       sink: env.AUDIT_SINK ?? (isDeployed ? 'database' : 'log'),

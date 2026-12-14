@@ -21,7 +21,7 @@ import {
 
 export const PAGE_SIZE_OPTIONS = [10, 25, 50] as const;
 
-type Tone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
+type Tone = 'neutral' | 'success' | 'warning' | 'error' | 'info';
 interface Label {
   readonly label: string;
   readonly tone: Tone;
@@ -30,7 +30,7 @@ interface Label {
 export const ATTENDANCE_TEXT: Readonly<Record<AttendanceStatus, Label>> = {
   PENDING: { label: 'Pending', tone: 'warning' },
   PRESENT: { label: 'Present', tone: 'success' },
-  ABSENT: { label: 'Absent', tone: 'danger' },
+  ABSENT: { label: 'Absent', tone: 'error' },
   CANCELLED: { label: 'Cancelled', tone: 'neutral' },
 };
 
@@ -63,7 +63,7 @@ export const WINNER_TEXT: Readonly<Record<WinnerType, string>> = {
 export const RANKING_STATUS_TEXT: Readonly<Record<RankingStatus, Label>> = {
   NOT_CALCULATED: { label: 'Not calculated', tone: 'warning' },
   CALCULATED: { label: 'Calculated', tone: 'success' },
-  STALE: { label: 'Out of date: recalculate', tone: 'danger' },
+  STALE: { label: 'Out of date: recalculate', tone: 'error' },
 };
 
 export const IMPORT_STATUS_TEXT: Readonly<Record<ImportStatus, string>> = {

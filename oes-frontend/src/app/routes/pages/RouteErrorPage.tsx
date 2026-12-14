@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { isRouteErrorResponse, useNavigate, useRouteError } from 'react-router';
 import { LayoutDashboard } from 'lucide-react';
 
@@ -6,6 +6,8 @@ import { ROUTES } from '@/app/routes/paths';
 import { Button } from '@/components/buttons/Button';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { HTTP_STATUS } from '@/constants/http';
+import { captureError } from '@/error-tracking/capture';
+import { correlation, currentCorrelationId } from '@/services/logger/correlation-scope';
 import { logger } from '@/utils/logger';
 
 import { NotFoundPage } from './NotFoundPage';
@@ -32,9 +34,15 @@ export function RouteErrorPage({ scope = 'page' }: RouteErrorPageProps) {
   const error = useRouteError();
   const navigate = useNavigate();
 
+  const reference = useMemo(() => correlation.lastKnown() ?? currentCorrelationId(), []);
+
   useEffect(() => {
+    // A missing page is not a failure; everything else is reported once with its reference.
+    if (!(isRouteErrorResponse(error) && error.status === HTTP_STATUS.NOT_FOUND)) {
+      captureError(error, { component: 'route', level: 'error', correlationId: reference });
+    }
     logger.error('Unhandled route error', error);
-  }, [error]);
+  }, [error, reference]);
 
   if (isRouteErrorResponse(error) && error.status === HTTP_STATUS.NOT_FOUND) {
     return <NotFoundPage />;
@@ -54,6 +62,7 @@ export function RouteErrorPage({ scope = 'page' }: RouteErrorPageProps) {
           window.location.reload();
         }}
       />
+      <p className={styles.muted}>Reference: {reference}</p>
       {scope === 'app' && (
         <Button
           variant="tertiary"
