@@ -690,7 +690,10 @@ export class ExamAttemptsService {
       return answer('RESULT_NOT_PUBLISHED', 'Your Level 1 result has not been published yet.');
     }
     if (summary.running) {
-      return answer('ATTEMPT_IN_PROGRESS', 'You have an attempt in progress. Open the exam to resume it.');
+      return answer(
+        'ATTEMPT_IN_PROGRESS',
+        'You have an attempt in progress. Open the exam to resume it.',
+      );
     }
     if (used >= exam.max_attempts) {
       return answer('NO_ATTEMPTS_LEFT', 'You have used all the attempts allowed for this exam.');
@@ -818,6 +821,10 @@ export class ExamAttemptsService {
       student,
       exam,
     );
+    const concurrentSessionPolicy = await resolveConcurrentSessionPolicy(this.deps.settings, {
+      organizationId: student.organization_id,
+      schoolId: student.school_id,
+    });
     // Pre-exam identity verification (docs/exam-identity-verification-api.md): decided under the
     // same lock as the attempt, so a selfie submitted meanwhile cannot slip past it.
     const identityConfig = await loadIdentityConfig(
@@ -825,10 +832,7 @@ export class ExamAttemptsService {
       { organizationId: student.organization_id, schoolId: student.school_id },
       exam.proctoring_enabled,
     );
-    const concurrentSessionPolicy = await resolveConcurrentSessionPolicy(this.deps.settings, {
-      organizationId: student.organization_id,
-      schoolId: student.school_id,
-    });
+    
     const closed: AuditInput[] = [];
 
     let outcome;
