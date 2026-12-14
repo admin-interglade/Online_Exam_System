@@ -43,7 +43,8 @@
 { "error": {
     "code": "VALIDATION_FAILED",
     "message": "The request contains invalid data.",
-    "correlationId": "5f0c…",
+    "correlationId": "cor_01jxyz…",
+    "requestId": "req_01jxyz…",
     "details": [ { "field": "body.email", "issue": "Invalid email address" } ] } }
 ```
 
@@ -74,7 +75,8 @@ strip anything not declared, so internal columns cannot leak.
 
 | Header            | Direction | Purpose                                                                         |
 | ----------------- | --------- | ------------------------------------------------------------------------------- |
-| `X-Request-Id`    | both      | Correlation ID (accepted if 8–128 safe chars, else generated)                   |
+| `X-Correlation-ID` | both     | The business operation's id; the browser keeps one per exam attempt, login or payment (8–64 safe chars, else generated) |
+| `X-Request-Id`    | both      | This request's own id (accepted if 8–64 safe chars, else generated)             |
 | `Idempotency-Key` | request   | Required on retry-able `POST`s that create money/messages (see integrations.md) |
 | `Retry-After`     | response  | With 429/503                                                                    |
 

@@ -200,7 +200,13 @@ export class PaymentLifecycle {
       await this.sendReceiptEmail(payment.student_id, payment.id);
     } else if (result.kind === 'amount_mismatch' || result.kind === 'duplicate_capture') {
       this.deps.logger.error(
-        { paymentId: payment.id, gatewayPaymentId: charge.paymentId, kind: result.kind },
+        {
+          paymentId: payment.id,
+          gatewayPaymentId: charge.paymentId,
+          kind: result.kind,
+          operation: 'payment.capture.rejected',
+          errorCode: result.kind.toUpperCase(),
+        },
         'gateway capture not applied to the payment',
       );
       await this.deps.audit.record({
@@ -373,7 +379,10 @@ export class PaymentLifecycle {
       await repository.markReceiptEmailed(paymentId, this.now());
       return 'queued';
     } catch (error) {
-      this.deps.logger.error({ err: error, paymentId }, 'payment receipt email failed');
+      this.deps.logger.error(
+        { err: error, paymentId, operation: 'payment.receipt.email', errorCode: 'RECEIPT_EMAIL_FAILED' },
+        'payment receipt email failed',
+      );
       return 'failed';
     }
   }

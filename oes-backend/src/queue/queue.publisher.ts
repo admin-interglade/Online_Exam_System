@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { MetricsRecorder } from '../observability/metrics.js';
+import { getCorrelationId, getRequestId } from '../observability/request-context.js';
 
 import type { QueueName } from './queue.constants.js';
 import { forbiddenPayloadKey, validatePayload } from './queue.messages.js';
@@ -15,20 +16,26 @@ export interface NewMessage {
   readonly organizationId: string | null;
   readonly payload: Record<string, unknown>;
   readonly correlationId?: string;
+  readonly requestId?: string;
   readonly messageId?: string;
   readonly occurredAt?: Date;
 }
 
-/** A complete envelope; the message id doubles as the correlation id when none is given. */
+/**
+ * A complete envelope. The correlation id is the caller's, else the current operation's (so a
+ * message published inside a request or another message keeps the chain), else the message id.
+ */
 export function buildEnvelope(message: NewMessage): QueueEnvelope {
   const messageId = message.messageId ?? randomUUID();
+  const requestId = message.requestId ?? getRequestId();
   return {
     messageId,
     messageType: message.messageType,
     version: message.version,
     occurredAt: (message.occurredAt ?? new Date()).toISOString(),
     source: message.source,
-    correlationId: message.correlationId ?? messageId,
+    correlationId: message.correlationId ?? getCorrelationId() ?? messageId,
+    ...(requestId ? { requestId } : {}),
     idempotencyKey: message.idempotencyKey,
     organizationId: message.organizationId,
     payload: message.payload,

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { useExamRunnerActions } from '@/hooks/use-exam-runner';
 import { examMonitoringService } from '@/services/student-exam-runner/exam-monitoring-service';
+import { currentCorrelationId, logger } from '@/services/logger';
 import { examRunnerService } from '@/services/student-exam-runner/exam-runner-service';
 import { type SnapshotResult, type SnapshotUpload } from '@/types/exam-monitoring';
 import {
@@ -436,15 +437,27 @@ export function useExamController({ initial, reload }: ControllerInput): ExamCon
       setOnline(next);
       if (finishedRef.current) return;
       if (!next) {
+        logger.warn('Network disconnected during the exam', {
+          operation: 'network.disconnected',
+          attemptId,
+          correlationId: currentCorrelationId(`attempt:${attemptId}`),
+          details: { pendingAnswers: queue.size },
+        });
         networkLog.disconnected(new Date(), connectionType());
         queue.setOnline(false);
         return;
       }
+      logger.info('Network reconnected during the exam', {
+        operation: 'network.reconnected',
+        attemptId,
+        correlationId: currentCorrelationId(`attempt:${attemptId}`),
+        details: { pendingAnswers: queue.size },
+      });
       networkLog.reconnected(new Date(), queue.size, connectionType());
       queue.setOnline(true);
       reload?.();
     },
-    [networkLog, queue],
+    [attemptId, networkLog, queue],
   );
 
   const sync = useCallback(async () => {

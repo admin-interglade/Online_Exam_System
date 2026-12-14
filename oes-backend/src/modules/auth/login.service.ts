@@ -11,6 +11,7 @@ import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
+import { logEvent } from '../../observability/logger.js';
 import { getCorrelationId } from '../../observability/request-context.js';
 import { enforceSingleSessionOnSignIn } from '../exams/index.js';
 
@@ -123,6 +124,22 @@ export class LoginService {
       },
     });
 
+    // Security event for the log platform (no identifier, password or token: ids and reasons only).
+    if (attempt.ok) {
+      logEvent('auth.login.succeeded', 'Login succeeded', {
+        userId: attempt.userId,
+        role: attempt.role,
+        ...(attempt.revokedSessions > 0 ? { replacedSessions: attempt.revokedSessions } : {}),
+      });
+    } else {
+      logEvent(
+        attempt.reason === 'ACCOUNT_LOCKED' ? 'auth.account.locked' : 'auth.login.failed',
+        attempt.reason === 'ACCOUNT_LOCKED' ? 'Login refused: account locked' : 'Login failed',
+        { userId: attempt.userId, errorCode: attempt.reason, identifierType },
+        'warn',
+      );
+    }
+
     if (attempt.ok) {
       return { kind: 'success', session: attempt.session, tokens: attempt.tokens };
     }
@@ -138,6 +155,7 @@ export class LoginService {
    */
   async logout(tokens: PresentedTokens): Promise<void> {
     await this.deps.sessions.revoke(tokens, 'LOGOUT');
+    logEvent('auth.logout', 'Logout');
   }
 
   /** R7: the signed-in user, rebuilt from the database for the current session. */

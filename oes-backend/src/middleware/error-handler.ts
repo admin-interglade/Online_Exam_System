@@ -31,6 +31,7 @@ function body(
   code: ErrorCode,
   message: string,
   correlationId: string,
+  requestId: string | undefined,
   details?: readonly ErrorDetail[],
 ) {
   return {
@@ -38,6 +39,7 @@ function body(
       code,
       message,
       correlationId,
+      ...(requestId ? { requestId } : {}),
       ...(details && details.length > 0 ? { details: [...details] } : {}),
     },
   };
@@ -56,11 +58,15 @@ function httpErrorStatus(error: unknown): number | undefined {
  * Everything else gets the code's standard message, so internals (SQL, stack traces, provider
  * responses, file paths) never leak.
  */
-export function toErrorResponse(error: unknown, correlationId: string): ErrorResponse {
+export function toErrorResponse(
+  error: unknown,
+  correlationId: string,
+  requestId?: string,
+): ErrorResponse {
   if (error instanceof AppError) {
     return {
       statusCode: error.statusCode,
-      body: body(error.code, error.message, correlationId, error.details),
+      body: body(error.code, error.message, correlationId, requestId, error.details),
       headers: error.headers ?? {},
     };
   }
@@ -70,7 +76,7 @@ export function toErrorResponse(error: unknown, correlationId: string): ErrorRes
       error.kind === 'not_configured' ? 'SERVICE_UNAVAILABLE' : 'UPSTREAM_ERROR';
     return {
       statusCode: code === 'UPSTREAM_ERROR' ? 502 : 503,
-      body: body(code, DEFAULT_MESSAGES[code], correlationId),
+      body: body(code, DEFAULT_MESSAGES[code], correlationId, requestId),
       headers: {},
     };
   }
@@ -81,14 +87,19 @@ export function toErrorResponse(error: unknown, correlationId: string): ErrorRes
       const code = CODE_BY_STATUS[status] ?? 'BAD_REQUEST';
       return {
         statusCode: status,
-        body: body(code, DEFAULT_MESSAGES[code], correlationId),
+        body: body(code, DEFAULT_MESSAGES[code], correlationId, requestId),
         headers: {},
       };
     }
     if (status === 503) {
       return {
         statusCode: 503,
-        body: body('SERVICE_UNAVAILABLE', DEFAULT_MESSAGES.SERVICE_UNAVAILABLE, correlationId),
+        body: body(
+          'SERVICE_UNAVAILABLE',
+          DEFAULT_MESSAGES.SERVICE_UNAVAILABLE,
+          correlationId,
+          requestId,
+        ),
         headers: {},
       };
     }
@@ -96,7 +107,7 @@ export function toErrorResponse(error: unknown, correlationId: string): ErrorRes
 
   return {
     statusCode: 500,
-    body: body('INTERNAL_ERROR', DEFAULT_MESSAGES.INTERNAL_ERROR, correlationId),
+    body: body('INTERNAL_ERROR', DEFAULT_MESSAGES.INTERNAL_ERROR, correlationId, requestId),
     headers: {},
   };
 }
@@ -112,7 +123,10 @@ function recordDenial(error: unknown, request: Request): void {
   const api = typeof route === 'string' ? `${request.baseUrl}${route}` : request.path;
   const reason = error instanceof AppError ? (error.reason ?? 'forbidden') : 'forbidden';
   const principal = request.principal;
-  request.log.warn({ userId: principal?.userId ?? null, api, reason }, 'access denied');
+  request.log.warn(
+    { operation: 'authz.denied', userId: principal?.userId ?? null, api, reason },
+    'access denied',
+  );
   request.deps.audit
     .record({
       action: 'auth.access.denied',
@@ -132,22 +146,14 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, request, respo
     next(error);
     return;
   }
-  const result = toErrorResponse(error, request.id);
+  const result = toErrorResponse(error, request.correlationId, request.id);
   if (result.body.error.code === 'FORBIDDEN') recordDenial(error, request);
-  if (result.statusCode >= 500) {
-    // Full diagnostics (stack, cause chain) go to protected logs only.
-    request.log.error({ err: error }, 'request failed');
-  } else {
-    request.log.info(
-      { code: result.body.error.code, statusCode: result.statusCode },
-      'request rejected',
-    );
-  }
+  // The structured line for this error is written by errorLoggerMiddleware, just before.
   response.status(result.statusCode).set(result.headers).json(result.body);
 };
 
 /** Runs after every router: nothing matched. */
 export const notFoundHandler: RequestHandler = (request, response) => {
-  const result = toErrorResponse(new AppError('NOT_FOUND'), request.id);
+  const result = toErrorResponse(new AppError('NOT_FOUND'), request.correlationId, request.id);
   response.status(404).json(result.body);
 };

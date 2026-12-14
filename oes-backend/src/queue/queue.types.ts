@@ -20,6 +20,8 @@ export const queueEnvelopeSchema = z.object({
   occurredAt: z.iso.datetime({ offset: true }),
   source: z.string().min(1).max(200),
   correlationId: z.string().min(1).max(200),
+  /** The HTTP request that caused the message (docs/structured-logging-api.md); optional. */
+  requestId: z.string().min(1).max(200).optional(),
   idempotencyKey: z.string().min(1).max(300),
   organizationId: z.uuid().nullable(),
   payload: z.record(z.string(), z.unknown()),

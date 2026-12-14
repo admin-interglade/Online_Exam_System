@@ -15,8 +15,11 @@ import type { AppConfig } from './config/index.js';
 import type { FeatureFlagProvider, TenantSettingsProvider } from './config/settings.js';
 import type { Database } from './database/schema.js';
 import type { Integrations } from './integrations/index.js';
+import { correlationMiddleware } from './middleware/correlation.middleware.js';
 import { errorHandler, notFoundHandler } from './middleware/error-handler.js';
-import { requestContext, requestIdentity } from './middleware/request-context.js';
+import { errorLoggerMiddleware } from './middleware/error-logger.middleware.js';
+import { requestContext } from './middleware/request-context.js';
+import { requestLoggerMiddleware } from './middleware/request-logger.middleware.js';
 import { registerSecurity } from './middleware/security.js';
 import type { Auditor } from './observability/audit/audit-service.js';
 import type { HealthRegistry } from './observability/health.js';
@@ -93,7 +96,9 @@ export function buildApp(deps: AppDependencies): App {
   // false, a hop count, or a list of proxy IPs/CIDRs. Drives `request.ip` and `request.protocol`.
   app.set('trust proxy', config.server.trustProxy);
 
-  app.use(requestIdentity(deps));
+  app.use(correlationMiddleware(deps));
+  app.use(requestLoggerMiddleware());
+  app.use(requestLoggerMiddleware());
   app.use((_request, response, next) => {
     if (!closing) {
       next();
@@ -120,6 +125,7 @@ export function buildApp(deps: AppDependencies): App {
   app.use(api.router);
 
   app.use(notFoundHandler);
+  app.use(errorLoggerMiddleware);
   app.use(errorHandler);
 
   const server = createServer(config, app);

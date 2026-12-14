@@ -1,0 +1,281 @@
+{
+  "description": "CloudWatch metric filters and alarms for the OES structured logs. Create each filter on the API log group (aws logs put-metric-filter) and an alarm on its metric (aws cloudwatch put-metric-alarm) with the threshold/period shown.",
+  "filters": [
+    {
+      "filterName": "oes-http-5xx",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.message = \"API request completed\" && $.statusCode >= 500 }",
+      "metricTransformations": [
+        {
+          "metricName": "Http5xx",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-http-5xx",
+        "statistic": "Sum",
+        "period": 300,
+        "evaluationPeriods": 1,
+        "threshold": 20,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "page"
+      }
+    },
+    {
+      "filterName": "oes-slow-requests",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.message = \"API request completed\" && $.durationMs > 1000 }",
+      "metricTransformations": [
+        {
+          "metricName": "SlowRequests",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-slow-requests",
+        "statistic": "Sum",
+        "period": 600,
+        "evaluationPeriods": 1,
+        "threshold": 100,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "ticket"
+      }
+    },
+    {
+      "filterName": "oes-auth-failures",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.operation = \"auth.login.failed\" || $.operation = \"auth.account.locked\" }",
+      "metricTransformations": [
+        {
+          "metricName": "AuthFailures",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-auth-failures",
+        "statistic": "Sum",
+        "period": 300,
+        "evaluationPeriods": 1,
+        "threshold": 50,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "ticket"
+      }
+    },
+    {
+      "filterName": "oes-authz-denials",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.operation = \"authz.denied\" }",
+      "metricTransformations": [
+        {
+          "metricName": "AuthzDenials",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-authz-denials",
+        "statistic": "Sum",
+        "period": 600,
+        "evaluationPeriods": 1,
+        "threshold": 100,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "ticket"
+      }
+    },
+    {
+      "filterName": "oes-submission-failures",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ ( $.operation = \"exam.submit\" || $.operation = \"exam.force-submit\" ) && $.statusCode >= 500 }",
+      "metricTransformations": [
+        {
+          "metricName": "SubmissionFailures",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-submission-failures",
+        "statistic": "Sum",
+        "period": 300,
+        "evaluationPeriods": 1,
+        "threshold": 0,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "page"
+      }
+    },
+    {
+      "filterName": "oes-evaluation-failures",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.operation = \"evaluation.process\" && $.level = \"ERROR\" }",
+      "metricTransformations": [
+        {
+          "metricName": "EvaluationFailures",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-evaluation-failures",
+        "statistic": "Sum",
+        "period": 600,
+        "evaluationPeriods": 1,
+        "threshold": 0,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "page"
+      }
+    },
+    {
+      "filterName": "oes-queue-retries",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.message = \"message failed, will retry\" }",
+      "metricTransformations": [
+        {
+          "metricName": "QueueRetries",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-queue-retries",
+        "statistic": "Sum",
+        "period": 600,
+        "evaluationPeriods": 1,
+        "threshold": 20,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "ticket"
+      }
+    },
+    {
+      "filterName": "oes-dead-letters",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.message = \"message moved to the dead-letter queue\" }",
+      "metricTransformations": [
+        {
+          "metricName": "DeadLetters",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-dead-letters",
+        "statistic": "Sum",
+        "period": 900,
+        "evaluationPeriods": 1,
+        "threshold": 0,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "page"
+      }
+    },
+    {
+      "filterName": "oes-proctoring-failures",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.operation = \"exam.proctor-event.receive\" && $.statusCode >= 500 }",
+      "metricTransformations": [
+        {
+          "metricName": "ProctoringFailures",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-proctoring-failures",
+        "statistic": "Sum",
+        "period": 300,
+        "evaluationPeriods": 1,
+        "threshold": 0,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "ticket"
+      }
+    },
+    {
+      "filterName": "oes-payment-errors",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.operation = \"payment.*\" && $.level = \"ERROR\" }",
+      "metricTransformations": [
+        {
+          "metricName": "PaymentErrors",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-payment-errors",
+        "statistic": "Sum",
+        "period": 600,
+        "evaluationPeriods": 1,
+        "threshold": 0,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "page"
+      }
+    },
+    {
+      "filterName": "oes-notification-failures",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.operation = \"notification.*\" && $.level = \"ERROR\" }",
+      "metricTransformations": [
+        {
+          "metricName": "NotificationFailures",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-notification-failures",
+        "statistic": "Sum",
+        "period": 900,
+        "evaluationPeriods": 1,
+        "threshold": 10,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "ticket"
+      }
+    },
+    {
+      "filterName": "oes-upload-failures",
+      "logGroupName": "${CLOUDWATCH_LOG_GROUP}",
+      "filterPattern": "{ $.level = \"ERROR\" && $.message = \"*upload*\" }",
+      "metricTransformations": [
+        {
+          "metricName": "UploadFailures",
+          "metricNamespace": "OES/Logs",
+          "metricValue": "1",
+          "defaultValue": 0
+        }
+      ],
+      "alarm": {
+        "alarmName": "oes-upload-failures",
+        "statistic": "Sum",
+        "period": 900,
+        "evaluationPeriods": 1,
+        "threshold": 5,
+        "comparisonOperator": "GreaterThanThreshold",
+        "treatMissingData": "notBreaching",
+        "severity": "ticket"
+      }
+    }
+  ]
+}

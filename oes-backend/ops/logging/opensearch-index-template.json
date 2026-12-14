@@ -1,0 +1,45 @@
+{
+  "index_patterns": ["oes-logs-*"],
+  "template": {
+    "settings": { "number_of_shards": 2, "number_of_replicas": 1, "refresh_interval": "5s" },
+    "mappings": {
+      "dynamic": true,
+      "properties": {
+        "timestamp": { "type": "date" },
+        "level": { "type": "keyword" },
+        "service": { "type": "keyword" },
+        "environment": { "type": "keyword" },
+        "version": { "type": "keyword" },
+        "message": { "type": "text", "fields": { "raw": { "type": "keyword", "ignore_above": 256 } } },
+        "correlationId": { "type": "keyword" },
+        "requestId": { "type": "keyword" },
+        "userId": { "type": "keyword" },
+        "role": { "type": "keyword" },
+        "attemptId": { "type": "keyword" },
+        "examId": { "type": "keyword" },
+        "examCycleId": { "type": "keyword" },
+        "questionId": { "type": "keyword" },
+        "queueName": { "type": "keyword" },
+        "messageId": { "type": "keyword" },
+        "jobId": { "type": "keyword" },
+        "retryCount": { "type": "integer" },
+        "operation": { "type": "keyword" },
+        "provider": { "type": "keyword" },
+        "method": { "type": "keyword" },
+        "route": { "type": "keyword" },
+        "statusCode": { "type": "short" },
+        "durationMs": { "type": "float" },
+        "errorCode": { "type": "keyword" },
+        "errorType": { "type": "keyword" },
+        "source": { "type": "keyword" },
+        "err": {
+          "properties": {
+            "type": { "type": "keyword" },
+            "message": { "type": "text" },
+            "stack": { "type": "text", "index": false }
+          }
+        }
+      }
+    }
+  }
+}

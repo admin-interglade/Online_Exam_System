@@ -162,7 +162,13 @@ export const envSchema = z
     DATABASE_STARTUP_RETRY_DELAY_MS: int(2_000, 100, 60_000),
 
     // Observability
-    LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
+    // DEBUG, Info ... are accepted as well (the log lines print the level in upper case).
+    LOG_LEVEL: z
+      .preprocess(
+        (value) => (typeof value === 'string' ? value.trim().toLowerCase() : value),
+        z.enum(LOG_LEVELS),
+      )
+      .default('info'),
     LOG_PRETTY: flag(false),
     AUDIT_LOG_ENABLED: flag(true),
     // Where audit events go: `log` (the audit log channel) or `database` (the append-only

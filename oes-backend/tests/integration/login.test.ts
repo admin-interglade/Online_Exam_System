@@ -192,8 +192,8 @@ describe.skipIf(!url)('login and sessions (PostgreSQL)', () => {
       expect(errorCode(response)).toBe('INVALID_CREDENTIALS');
     }
     const strip = (r: InjectResponse) => {
-      const { error } = r.json<{ error: { correlationId: string } }>();
-      return { ...error, correlationId: undefined };
+      const { error } = r.json<{ error: { correlationId: string; requestId?: string } }>();
+      return { ...error, correlationId: undefined, requestId: undefined };
     };
     expect(strip(wrong)).toEqual(strip(unknown));
   });

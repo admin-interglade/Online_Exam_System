@@ -132,6 +132,8 @@ export function registerSecurity(app: Express, config: AppConfig): void {
         'Content-Type',
         'Accept',
         'X-Request-Id',
+        // The business operation's id, kept by the browser across related calls (structured logging).
+        'X-Correlation-ID',
         'Idempotency-Key',
         // A visitor's practice attempt secret (practice-tests module).
         'X-Practice-Token',
@@ -140,7 +142,7 @@ export function registerSecurity(app: Express, config: AppConfig): void {
         // Non-reversible device hash for the single-exam-session policy (exam-single-session-api.md).
         'X-Device-Fingerprint',
       ],
-      exposedHeaders: ['X-Request-Id', 'Retry-After', 'Idempotent-Replay'],
+      exposedHeaders: ['X-Request-Id', 'X-Correlation-ID', 'Retry-After', 'Idempotent-Replay'],
       maxAge: 600,
     }),
   );

@@ -22,7 +22,7 @@ nothing leaves the process, nothing is charged, no message is sent.
 HTTPS only · TLS verification · per-attempt timeout (`OUTBOUND_HTTP_TIMEOUT_MS`) · bounded
 retries (`OUTBOUND_HTTP_MAX_RETRIES`) with full-jitter backoff on network/timeout/429/502/503/504,
 only for idempotent methods or requests with `idempotencyKey` · honours `Retry-After` ·
-forwards `X-Request-Id` · no redirects · logs method/host/path/status/duration only ·
+forwards `X-Request-Id` and `X-Correlation-ID` · no redirects · logs method/host/path/status/duration only ·
 normalized `ProviderError` (`kind`, `retryable`, `status`) · 502 `UPSTREAM_ERROR` to clients.
 
 ## Webhooks
