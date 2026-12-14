@@ -190,6 +190,14 @@ export const ERROR_CODES = {
   CERTIFICATE_STATUS_CONFLICT: 'CERTIFICATE_STATUS_CONFLICT',
   TEMPLATE_VERSION_CONFLICT: 'TEMPLATE_VERSION_CONFLICT',
   DOWNLOAD_LINK_EXPIRED: 'DOWNLOAD_LINK_EXPIRED',
+  // Leaderboard (docs/leaderboard-api.md)
+  LEADERBOARD_NOT_PUBLISHED: 'LEADERBOARD_NOT_PUBLISHED',
+  LEADERBOARD_FILTER_INVALID: 'LEADERBOARD_FILTER_INVALID',
+  LEADERBOARD_CALCULATION_IN_PROGRESS: 'LEADERBOARD_CALCULATION_IN_PROGRESS',
+  LEADERBOARD_NO_RESULTS: 'LEADERBOARD_NO_RESULTS',
+  LEADERBOARD_CYCLE_UNKNOWN: 'LEADERBOARD_CYCLE_UNKNOWN',
+  LEADERBOARD_VERSION_CONFLICT: 'LEADERBOARD_VERSION_CONFLICT',
+  LEADERBOARD_RULES_CONFLICT: 'LEADERBOARD_RULES_CONFLICT',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -353,6 +361,13 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   CERTIFICATE_STATUS_CONFLICT: 409,
   TEMPLATE_VERSION_CONFLICT: 409,
   DOWNLOAD_LINK_EXPIRED: 410,
+  LEADERBOARD_NOT_PUBLISHED: 409,
+  LEADERBOARD_FILTER_INVALID: 400,
+  LEADERBOARD_CALCULATION_IN_PROGRESS: 409,
+  LEADERBOARD_NO_RESULTS: 409,
+  LEADERBOARD_CYCLE_UNKNOWN: 409,
+  LEADERBOARD_VERSION_CONFLICT: 409,
+  LEADERBOARD_RULES_CONFLICT: 409,
 };
 
 /** Default client-safe messages. They never contain internal detail. */
@@ -541,6 +556,16 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   TEMPLATE_VERSION_CONFLICT:
     'This template was changed by someone else. Reload it and apply your changes again.',
   DOWNLOAD_LINK_EXPIRED: 'This download link has expired. Request the download again.',
+  LEADERBOARD_NOT_PUBLISHED: 'Leaderboard is not available yet.',
+  LEADERBOARD_FILTER_INVALID: 'This filter is not available for the selected leaderboard.',
+  LEADERBOARD_CALCULATION_IN_PROGRESS:
+    'Rankings are already being calculated for this level and cycle. Try again shortly.',
+  LEADERBOARD_NO_RESULTS: 'There are no published results to rank yet.',
+  LEADERBOARD_CYCLE_UNKNOWN: 'This exam has no start date, so its exam cycle is not known.',
+  LEADERBOARD_VERSION_CONFLICT:
+    'This ranking version can no longer be published. Reload the status and review the latest one.',
+  LEADERBOARD_RULES_CONFLICT:
+    'The ranking rules were changed by someone else. Reload them and apply your changes again.',
 };
 
 /** A field-level problem. `field` is a path such as `body.email` or `query.page`. */

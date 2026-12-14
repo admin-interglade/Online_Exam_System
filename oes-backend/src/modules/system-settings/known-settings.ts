@@ -397,6 +397,26 @@ export const DEFAULT_CERTIFICATE_RULES: CertificateRules = {
   meritMinPercentile: 90,
 };
 
+/**
+ * Leaderboard privacy (docs/leaderboard-api.md): whether students see other students' full
+ * names or masked ones (`Te*** Pa***`), and whether the school is shown. Applied by the server
+ * on every read; a change takes effect on the next read. Default: masked names, school shown.
+ */
+export const LEADERBOARD_PRIVACY_SETTING = {
+  key: 'leaderboard.privacy',
+  schema: z
+    .object({
+      displayNameMode: z.enum(['FULL', 'MASKED']),
+      showSchool: z.boolean(),
+    })
+    .strict(),
+} as const;
+export type LeaderboardPrivacy = z.infer<typeof LEADERBOARD_PRIVACY_SETTING.schema>;
+export const DEFAULT_LEADERBOARD_PRIVACY: LeaderboardPrivacy = {
+  displayNameMode: 'MASKED',
+  showSchool: true,
+};
+
 export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodType>([
   [REGISTRATION_FEE_SETTING.key, REGISTRATION_FEE_SETTING.schema],
   [PRACTICE_DAILY_LIMIT_SETTING.key, PRACTICE_DAILY_LIMIT_SETTING.schema],
@@ -410,4 +430,5 @@ export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodT
   [EXAM_CONCURRENT_SESSION_POLICY_SETTING.key, EXAM_CONCURRENT_SESSION_POLICY_SETTING.schema],
   [IMPROVEMENT_PLAN_CONFIG_SETTING.key, IMPROVEMENT_PLAN_CONFIG_SETTING.schema],
   [CERTIFICATE_RULES_SETTING.key, CERTIFICATE_RULES_SETTING.schema],
+  [LEADERBOARD_PRIVACY_SETTING.key, LEADERBOARD_PRIVACY_SETTING.schema],
 ]);

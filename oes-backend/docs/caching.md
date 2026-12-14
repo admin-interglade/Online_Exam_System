@@ -94,6 +94,7 @@ data. Glob characters are rejected in keys.
 | `exam:{examId}:config:v{configVersion}`                          | `exam_config` | 15 min                       | `exams` + published template version  | Versioned: any exam edit bumps `config_version`                 |
 | `config:org:{orgId}:school:{schoolId\|none}:setting:{key}`        | `config`      | 5 min                        | `system_settings`                     | `config:org:{orgId}:*` after every settings write commits       |
 | `leaderboard:{examId}:overall:summary`                           | `leaderboard` | 5 min                        | `results` (PUBLISHED)                 | `leaderboard:{examId}:*` after publication and ranking runs     |
+| `leaderboard:snapshot:{snapshotId}:page:{filterHash}`           | `leaderboard` | 5 min                        | `leaderboard_entries` (PUBLISHED snapshot) | Immutable snapshot. `leaderboard:snapshot:{oldId}:*` when a newer snapshot is published |
 | `dashboard:{scope}:{orgId}:{schoolId\|all}:{widget}:{filterHash}` | `dashboard`   | 2 min                        | dashboard queries                     | `dashboard:*:{orgId}:*` after publication and ranking runs; TTL |
 | `lock:{key}`                                                     | `lock`        | 5 s                          | none                                  | Released by its owner (compare-and-delete)                      |
 

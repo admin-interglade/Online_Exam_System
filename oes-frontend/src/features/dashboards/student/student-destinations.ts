@@ -5,6 +5,7 @@
  * as those features are registered.
  */
 import { competitionRegistrationPath } from '@/features/competition-registration/paths';
+import { LEADERBOARD_PATHS } from '@/features/leaderboard/paths';
 import { PRACTICE_PATH } from '@/features/practice-test/paths';
 import { STUDENT_EXAM_START_PATHS } from '@/features/student-exam-start/paths';
 import { STUDENT_RESULTS_PATH } from '@/features/student-results/paths';
@@ -43,5 +44,5 @@ export const STUDENT_DESTINATIONS: StudentDestinations = {
   practice: PRACTICE_PATH,
   practiceResults: STUDENT_RESULTS_PATH,
   studyMaterials: STUDENT_STUDY_MATERIAL_PATHS.list,
-  ranking: null,
+  ranking: LEADERBOARD_PATHS.student,
 };

@@ -37,6 +37,11 @@ export interface RateLimitOptions {
   readonly windowMs: number;
   /** Requests for which this limiter does not count. */
   readonly skip?: (request: Request) => boolean;
+  /**
+   * Counts per this key instead of per client IP. Use it after an authentication preHandler to
+   * limit per account, so students behind one school network address do not share a limit.
+   */
+  readonly key?: (request: Request) => string | undefined;
 }
 
 /**
@@ -55,6 +60,12 @@ export function createRateLimiter(options: RateLimitOptions): RequestHandler {
     standardHeaders: 'draft-7',
     legacyHeaders: false,
     ...(options.skip ? { skip: options.skip } : {}),
+    ...(options.key
+      ? {
+          keyGenerator: (request: Request) => options.key?.(request) ?? 'anonymous',
+          validate: { keyGeneratorIpFallback: false },
+        }
+      : {}),
     handler: (request, _response, next) => {
       const resetTime = (request as AugmentedRequest).rateLimit?.resetTime;
       const seconds = resetTime

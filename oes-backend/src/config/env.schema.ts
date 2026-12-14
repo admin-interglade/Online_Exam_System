@@ -465,6 +465,10 @@ export const envSchema = z
     CERTIFICATES_VERIFY_RATE_LIMIT_MAX: int(60, 1, 10_000),
     CERTIFICATES_VERIFY_RATE_LIMIT_WINDOW_MS: int(600_000, 1_000),
 
+    // Leaderboard (docs/leaderboard-api.md): student reads per account per window.
+    LEADERBOARD_RATE_LIMIT_MAX: int(120, 1, 10_000),
+    LEADERBOARD_RATE_LIMIT_WINDOW_MS: int(60_000, 1_000),
+
     // Read only to reject an insecure override; never set this.
     NODE_TLS_REJECT_UNAUTHORIZED: z.string().optional(),
   })

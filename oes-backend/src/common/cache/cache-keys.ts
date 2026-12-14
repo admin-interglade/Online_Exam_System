@@ -87,6 +87,15 @@ export const CacheKeys = {
   leaderboardPattern: (examId: string) => `leaderboard:${examId}:*`,
 
   /**
+   * One page of a published leaderboard snapshot (docs/leaderboard-api.md). The snapshot id is
+   * immutable, so a recalculated or republished ranking is a new snapshot and a new key; the
+   * filter hash covers scope, filters, page, page size and the name display mode.
+   */
+  leaderboardPage: (snapshotId: string, filters: unknown) =>
+    `leaderboard:snapshot:${snapshotId}:page:${filterHash(filters)}`,
+  leaderboardSnapshotPattern: (snapshotId: string) => `leaderboard:snapshot:${snapshotId}:*`,
+
+  /**
    * One dashboard widget for one tenant scope and filter set. The organization (and school)
    * always come from the session, so two tenants can never share an entry.
    */

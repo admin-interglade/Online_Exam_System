@@ -17,6 +17,7 @@ import { feeConfigurationModule } from '@/features/fee-configuration/routes';
 import { financialReportsModule } from '@/features/financial-reports/routes';
 import { guardianConsentModule } from '@/features/guardian-consent/routes';
 import { improvementPlanModule } from '@/features/improvement-plan/routes';
+import { leaderboardModule } from '@/features/leaderboard/routes';
 import { level3Module } from '@/features/level-3/routes';
 import { levelEligibilityModule } from '@/features/level-eligibility/routes';
 import { level3ResultsModule } from '@/features/level3-results/routes';
@@ -98,6 +99,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   studentExamRunnerModule,
   studentExamResultModule,
   certificatesModule,
+  leaderboardModule,
   guardianConsentModule,
   notificationsModule,
   competitionRegistrationModule,

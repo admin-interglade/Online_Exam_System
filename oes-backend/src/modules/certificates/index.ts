@@ -70,4 +70,5 @@ export const publicCertificatesModule: AppModule = {
   routes: publicCertificatesController,
 };
 
+export { examCycleOf } from './certificates.rules.js';
 export { CertificatesService } from './certificates.service.js';

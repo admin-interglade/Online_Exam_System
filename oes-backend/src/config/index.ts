@@ -279,6 +279,10 @@ export interface AppConfig {
     readonly workerEnabled: boolean;
     readonly verifyRateLimit: { readonly max: number; readonly windowMs: number };
   };
+  readonly leaderboard: {
+    /** Student leaderboard reads per account per window. */
+    readonly rateLimit: { readonly max: number; readonly windowMs: number };
+  };
 }
 
 /** Thrown when the environment is invalid. Lists variable names only, never their values. */
@@ -536,6 +540,12 @@ export function loadConfig(
       verifyRateLimit: {
         max: env.CERTIFICATES_VERIFY_RATE_LIMIT_MAX,
         windowMs: env.CERTIFICATES_VERIFY_RATE_LIMIT_WINDOW_MS,
+      },
+    },
+    leaderboard: {
+      rateLimit: {
+        max: env.LEADERBOARD_RATE_LIMIT_MAX,
+        windowMs: env.LEADERBOARD_RATE_LIMIT_WINDOW_MS,
       },
     },
     studyMaterials: {

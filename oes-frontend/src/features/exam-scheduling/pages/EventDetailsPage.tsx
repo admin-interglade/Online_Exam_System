@@ -7,6 +7,7 @@ import {
   ClipboardList,
   MapPin,
   Pencil,
+  Trophy,
   UserPlus,
   Users,
   XCircle,
@@ -21,6 +22,7 @@ import { Tabs } from '@/components/common/Tabs';
 import { ErrorState } from '@/components/feedback/ErrorState';
 import { Skeleton } from '@/components/loaders/Skeleton';
 import { EXAM_EVALUATION_PATHS, EXAM_EVALUATION_READ } from '@/features/exam-evaluation/access';
+import { LEADERBOARD_PATHS } from '@/features/leaderboard/paths';
 import { LEVEL_3_PATHS, LEVEL_3_READ } from '@/features/level-3/access';
 import {
   LEVEL_ELIGIBILITY_PATHS,
@@ -247,6 +249,16 @@ function Details({
           leadingIcon={<ClipboardCheck aria-hidden="true" />}
         >
           Evaluation
+        </CtaLink>
+      )}
+      {evaluation && (
+        <CtaLink
+          to={LEADERBOARD_PATHS.management(event.id)}
+          variant="secondary"
+          size="md"
+          leadingIcon={<Trophy aria-hidden="true" />}
+        >
+          Leaderboard
         </CtaLink>
       )}
       {assign && (
