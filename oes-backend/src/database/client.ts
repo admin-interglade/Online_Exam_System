@@ -84,7 +84,8 @@ export function createDatabase(config: AppConfig, logger: Logger): DatabaseHandl
       for (let attempt = 0; ; attempt++) {
         try {
           await ping();
-          log.info('database connection established');
+          // Pinned to info so it prints even when LOG_LEVEL hides other info logs.
+          log.child({}, { level: 'info' }).info('database connected');
           return;
         } catch (error: unknown) {
           if (attempt >= retries) {

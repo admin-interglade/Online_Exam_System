@@ -135,16 +135,11 @@ async function main(): Promise<void> {
   await app.listen({ host: config.server.host, port: config.server.port });
   for (const worker of work.pollers) worker.start();
   for (const consumer of work.consumers) consumer.start();
-  logger.info(
-    {
-      port: config.server.port,
-      tls: config.server.tls !== null,
-      docs: config.docs.openApiEnabled,
-      queueProvider: queue.broker.provider,
-      consumedQueues: work.consumers.map((consumer) => consumer.queue),
-    },
-    'server ready',
-  );
+  // Pinned to info so it prints even when LOG_LEVEL hides other info logs.
+  const protocol = config.server.tls ? 'https' : 'http';
+  logger
+    .child({}, { level: 'info' })
+    .info(`server running on ${protocol}://localhost:${config.server.port}`);
 }
 
 main().catch((error: unknown) => {
