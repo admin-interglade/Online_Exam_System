@@ -21,7 +21,8 @@ export async function up(db: Kysely<unknown>): Promise<void> {
       add column client_snapshot_ref varchar(64),
       add column source text not null default 'CLIENT',
       add column client_ip varchar(64),
-      add column user_agent varchar(512),
+      -- Also added by 202612190001_exam_single_session (same type): keep one column.
+      add column if not exists user_agent varchar(512),
       add column correlation_id varchar(128),
       add column device jsonb not null default '{}'::jsonb,
       add constraint ck_proctoring_events_source check (source in ('CLIENT', 'SERVER')),
@@ -78,7 +79,6 @@ export async function down(db: Kysely<unknown>): Promise<void> {
       drop constraint ck_proctoring_events_source,
       drop column device,
       drop column correlation_id,
-      drop column user_agent,
       drop column client_ip,
       drop column source,
       drop column client_snapshot_ref,

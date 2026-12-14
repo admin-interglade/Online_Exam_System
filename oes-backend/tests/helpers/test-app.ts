@@ -90,15 +90,12 @@ export interface TestAppOptions {
   readonly databaseAudit?: boolean;
   /** Registers extra routes (e.g. a probe route) on the root router. */
   readonly routes?: (app: App) => void;
-<<<<<<< Updated upstream
   /** The cache (default: disabled, every read goes to PostgreSQL). */
   readonly cache?: CacheService;
   /** The queue runtime (default: the PostgreSQL broker on the test database). */
   readonly queue?: (db: TestDb) => QueueRuntime;
-=======
   /** Replaces individual integration adapters (e.g. a face-match provider that mismatches). */
   readonly integrations?: Partial<Integrations>;
->>>>>>> Stashed changes
 }
 
 type TestDb = ReturnType<typeof createDatabase>['db'];

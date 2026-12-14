@@ -25,10 +25,8 @@ export interface AttemptRow {
   resume_policy: Record<string, unknown> | null;
   active_session_id: string | null;
   proctoring_policy: Record<string, unknown> | null;
-<<<<<<< Updated upstream
   /** Single exam session: the policy captured at start (null for older attempts). */
   concurrent_session_policy: string | null;
-=======
   /** The template's violation rules captured at start (docs/proctoring-rules-api.md). */
   violation_rules: Record<string, unknown> | null;
   /** 0 to 100, as numeric text. */
@@ -37,7 +35,6 @@ export interface AttemptRow {
   /** Set while a proctoring rule holds the attempt paused (the deadline is then frozen). */
   paused_at: Date | null;
   pause_reason: string | null;
->>>>>>> Stashed changes
   /** The rules captured at start (docs/level-eligibility-api.md); null for older attempts. */
   rules_snapshot: Record<string, unknown> | null;
   student_id: string;
@@ -135,15 +132,12 @@ export class ExamRunnerRepository {
         'a.resume_policy',
         'a.active_session_id',
         'a.proctoring_policy',
-<<<<<<< Updated upstream
         'a.concurrent_session_policy',
-=======
         'a.violation_rules',
         'a.integrity_score',
         'a.proctoring_review_status',
         'a.paused_at',
         'a.pause_reason',
->>>>>>> Stashed changes
         'a.rules_snapshot',
         'a.student_id',
         'a.exam_id',

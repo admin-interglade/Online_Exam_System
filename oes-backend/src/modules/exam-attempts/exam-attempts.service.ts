@@ -8,17 +8,13 @@ import { uniqueViolationConstraint } from '../../database/errors.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
-<<<<<<< Updated upstream
-import { consumeSnapshot, takePaperForAttempt } from '../exam-runner/exam-paper.js';
-=======
 import {
   type GateResult,
   identityGateForStart,
   linkIdentityVerification,
   loadIdentityConfig,
 } from '../exam-identity/index.js';
-import { composeAttemptQuestions } from '../exam-runner/exam-runner.composer.js';
->>>>>>> Stashed changes
+import { consumeSnapshot, takePaperForAttempt } from '../exam-runner/exam-paper.js';
 import { finalizeExamAttempt, recordAudit } from '../exam-runner/exam-submission.js';
 import { resolveConcurrentSessionPolicy } from '../exams/index.js';
 import { LevelEligibilityService, targetExamState } from '../level-eligibility/index.js';
@@ -580,11 +576,8 @@ export class ExamAttemptsService {
     return {
       resumePolicy: templateResume ?? organizationResume ?? DEFAULT_RESUME_POLICY,
       proctoringPolicy: templateProctoring ?? organizationProctoring ?? DEFAULT_PROCTORING_POLICY,
-<<<<<<< Updated upstream
-=======
       // The template's own rules win over the simple policy (docs/proctoring-rules-api.md).
       violationRules,
->>>>>>> Stashed changes
     };
   }
 
@@ -820,13 +813,6 @@ export class ExamAttemptsService {
     });
 
     // The policies in force are captured on the attempt: later edits never change a running exam.
-<<<<<<< Updated upstream
-    const { resumePolicy, proctoringPolicy } = await this.policiesOf(reader, student, exam);
-    const concurrentSessionPolicy = await resolveConcurrentSessionPolicy(this.deps.settings, {
-      organizationId: student.organization_id,
-      schoolId: student.school_id,
-    });
-=======
     const { resumePolicy, proctoringPolicy, violationRules } = await this.policiesOf(
       reader,
       student,
@@ -839,7 +825,10 @@ export class ExamAttemptsService {
       { organizationId: student.organization_id, schoolId: student.school_id },
       exam.proctoring_enabled,
     );
->>>>>>> Stashed changes
+    const concurrentSessionPolicy = await resolveConcurrentSessionPolicy(this.deps.settings, {
+      organizationId: student.organization_id,
+      schoolId: student.school_id,
+    });
     const closed: AuditInput[] = [];
 
     let outcome;
@@ -922,14 +911,10 @@ export class ExamAttemptsService {
           }),
           paperSnapshotId: paper.snapshot.snapshotId,
         });
-<<<<<<< Updated upstream
         await repository.insertAttemptQuestions(inserted.id, paper.snapshot.questions);
         if (paper.consume) await consumeSnapshot(trx, paper.snapshot.snapshotId, inserted.id);
-=======
-        await repository.insertAttemptQuestions(inserted.id, composed);
         // The selfie and ID card evidence now belong to this attempt.
         await linkIdentityVerification(trx, student.user_id, exam.id, inserted.id);
->>>>>>> Stashed changes
         return {
           kind: 'started' as const,
           attempt: { ...inserted, attemptNumber: facts.summary.nextNumber },

@@ -19,12 +19,9 @@ import {
 import { emailTemplatesModule } from './email-templates/index.js';
 import { examAttemptsModule } from './exam-attempts/index.js';
 import { examEvaluationModule, studentExamResultModule } from './exam-evaluation/index.js';
-<<<<<<< Updated upstream
-import { examPaperCacheModule } from './exam-paper-cache/index.js';
-=======
 import { examIdentityModule } from './exam-identity/index.js';
 import { examMonitoringModule, examMonitoringReviewModule } from './exam-monitoring/index.js';
->>>>>>> Stashed changes
+import { examPaperCacheModule } from './exam-paper-cache/index.js';
 import { examProctorModule, examRunnerModule } from './exam-runner/index.js';
 import { examEventsModule, studentExamEventsModule } from './exam-scheduling/index.js';
 import { examTemplatesModule } from './exam-templates/index.js';
