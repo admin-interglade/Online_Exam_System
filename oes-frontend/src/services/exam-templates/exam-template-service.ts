@@ -26,6 +26,7 @@ import {
   type ProctoringPolicy,
   type ProgressionType,
   type ResumePolicy,
+  RULE_EVENT_TYPES,
   type ScoringConfig,
   type TemplateAllowedActions,
   type TemplateConfiguration,
@@ -35,6 +36,9 @@ import {
   type TemplateValidation,
   TIE_BREAKERS,
   type UsableTemplateVersion,
+  VIOLATION_RULE_ACTIONS,
+  VIOLATION_RULE_METRICS,
+  type ViolationRules,
 } from '@/types/exam-templates';
 
 /*
@@ -150,6 +154,38 @@ export function readProctoringPolicy(value: unknown): ProctoringPolicy | null {
   };
 }
 
+/** Absent means "no custom rules"; a broken one is a broken response. */
+export function readViolationRules(value: unknown): ViolationRules | null {
+  if (value === null || value === undefined) return null;
+  const raw = record(value);
+  return {
+    enabled: bool(raw.enabled),
+    events: list(raw.events).map((item) => {
+      const event = record(item);
+      if (typeof event.weight !== 'number') throw new ShapeError('weight');
+      return {
+        eventType: oneOf(event.eventType, RULE_EVENT_TYPES),
+        weight: event.weight,
+        countsAsViolation: bool(event.countsAsViolation),
+      };
+    }),
+    thresholds: list(raw.thresholds).map((item) => {
+      const threshold = record(item);
+      if (typeof threshold.value !== 'number') throw new ShapeError('value');
+      return {
+        id: text(threshold.id),
+        metric: oneOf(threshold.metric, VIOLATION_RULE_METRICS),
+        ...(threshold.eventType === undefined || threshold.eventType === null
+          ? {}
+          : { eventType: oneOf(threshold.eventType, RULE_EVENT_TYPES) }),
+        value: threshold.value,
+        action: oneOf(threshold.action, VIOLATION_RULE_ACTIONS),
+        ...(typeof threshold.message === 'string' ? { message: threshold.message } : {}),
+      };
+    }),
+  };
+}
+
 /** Same rule as the other policies: absent means "none set", a broken one is a broken response. */
 export function readScoringConfig(value: unknown): ScoringConfig | null {
   if (value === null || value === undefined) return null;
@@ -202,6 +238,7 @@ function readTemplate(data: unknown): ExamTemplate {
     },
     resumePolicy: readResumePolicy(raw.resumePolicy),
     proctoringPolicy: readProctoringPolicy(raw.proctoringPolicy),
+    violationRules: readViolationRules(raw.violationRules),
     scoringConfig: readScoringConfig(raw.scoringConfig),
     sections: list(raw.sections).map((item) => {
       const section = record(item);

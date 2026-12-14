@@ -6,6 +6,8 @@ import {
   proctoringPolicySchema,
   type ResumePolicy,
   resumePolicySchema,
+  type ViolationRules,
+  violationRulesSchema,
 } from '../system-settings/index.js';
 
 import type { AttemptFacts, EligibilityState } from './exam-attempts.rules.js';
@@ -206,7 +208,16 @@ export class ExamAttemptsRepository {
   async attemptsOf(studentId: string, examId: string, lock = false): Promise<AttemptFacts[]> {
     let query = this.db
       .selectFrom('exam_attempts')
-      .select(['id', 'status', 'attempt_number', 'started_at', 'expires_at', 'submitted_at'])
+      .select([
+        'id',
+        'status',
+        'attempt_number',
+        'started_at',
+        // A paused attempt's time is frozen (docs/proctoring-rules-api.md): it does not expire.
+        sql<Date>`case when paused_at is null then expires_at
+          else expires_at + (greatest(now(), paused_at) - paused_at) end`.as('expires_at'),
+        'submitted_at',
+      ])
       .where('student_id', '=', studentId)
       .where('exam_id', '=', examId)
       .orderBy('attempt_number');
@@ -309,6 +320,8 @@ export class ExamAttemptsRepository {
     resumePolicy: ResumePolicy;
     /** The proctoring policy in force, captured the same way (docs/exam-submission-api.md). */
     proctoringPolicy: ProctoringPolicy;
+    /** The template's violation rules, captured the same way (docs/proctoring-rules-api.md). */
+    violationRules: ViolationRules | null;
     /** The rules captured at start (docs/level-eligibility-api.md, decision 7). */
     rulesSnapshot: RulesSnapshot;
     /** The immutable paper the attempt uses (docs/caching.md). */
@@ -336,6 +349,7 @@ export class ExamAttemptsRepository {
         resume_policy: JSON.stringify(values.resumePolicy),
         max_resumes: values.resumePolicy.maxResumes,
         proctoring_policy: JSON.stringify(values.proctoringPolicy),
+        violation_rules: values.violationRules ? JSON.stringify(values.violationRules) : null,
         rules_snapshot: JSON.stringify(values.rulesSnapshot),
         paper_snapshot_id: values.paperSnapshotId,
         submitted_at: null,
@@ -400,6 +414,18 @@ export class ExamAttemptsRepository {
       .executeTakeFirst();
     if (!row?.proctoring_policy) return null;
     const parsed = proctoringPolicySchema.safeParse(row.proctoring_policy);
+    return parsed.success ? parsed.data : null;
+  }
+
+  /** The violation rules stored on a template version (null: none configured, or unreadable). */
+  async templateViolationRules(versionId: string): Promise<ViolationRules | null> {
+    const row = await this.db
+      .selectFrom('exam_template_versions')
+      .select('violation_rules')
+      .where('id', '=', versionId)
+      .executeTakeFirst();
+    if (!row?.violation_rules) return null;
+    const parsed = violationRulesSchema.safeParse(row.violation_rules);
     return parsed.success ? parsed.data : null;
   }
 

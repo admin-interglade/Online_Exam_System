@@ -14,6 +14,7 @@ import { formatStudentDateTime } from '@/features/student-exam-events/student-ev
 import { useAccess } from '@/hooks/use-access';
 import {
   useExamInstructions,
+  useIdentityVerification,
   useLogSystemCheck,
   useRecordExamConsent,
   useStartExam,
@@ -36,6 +37,8 @@ import {
   modeLabel,
   startFailure,
 } from '../exam-start-model';
+import { asksForEvidence } from '../identity/identity-model';
+import { IdentityVerificationPanel } from '../identity/IdentityVerificationPanel';
 import { STUDENT_EXAM_START_PATHS } from '../paths';
 import { CHECK_TITLES } from '../system-check/types';
 import { useSystemCheck } from '../system-check/use-system-check';
@@ -157,6 +160,7 @@ function OnlineExamView({ examId, data, refreshing, onRefresh }: OnlineProps): R
   const consent = useRecordExamConsent(examId);
   const log = useLogSystemCheck(examId);
   const system = useSystemCheck(data.technicalRequirements, log.mutateAsync);
+  const identity = useIdentityVerification(examId);
   const [failure, setFailure] = useState<FailureView | null>(null);
   const [consentError, setConsentError] = useState<string | null>(null);
   const [declarationUpdated, setDeclarationUpdated] = useState<string | null>(null);
@@ -168,8 +172,10 @@ function OnlineExamView({ examId, data, refreshing, onRefresh }: OnlineProps): R
   const declared = consentCheck === undefined || consentCheck.passed;
   const running = eligibility.attempt.existing !== null;
   const systemReady = system.summary.canProceed;
+  // The server's own identity gate (the same decision `start` makes); unknown counts as not ready.
+  const identityReady = identity.data?.gate.canStart === true;
   // Display only: the server decides again when the exam is started.
-  const canStart = eligibility.eligible && systemReady && canAct;
+  const canStart = eligibility.eligible && systemReady && identityReady && canAct;
 
   const blockers: string[] = [];
   if (!system.summary.finished) blockers.push('The system check is still running.');
@@ -177,6 +183,15 @@ function OnlineExamView({ examId, data, refreshing, onRefresh }: OnlineProps): R
     blockers.push(
       `Fix these system checks: ${system.summary.blocking.map((row) => CHECK_TITLES[row.check]).join(', ')}.`,
     );
+  }
+  if (identity.data === undefined) {
+    blockers.push(
+      identity.isError
+        ? 'Your identity verification status could not be loaded.'
+        : 'Your identity verification status is still loading.',
+    );
+  } else {
+    blockers.push(...identity.data.gate.blockers.map((blocker) => blocker.message));
   }
   if (!declared) blockers.push('Accept and record the declaration.');
 
@@ -236,6 +251,16 @@ function OnlineExamView({ examId, data, refreshing, onRefresh }: OnlineProps): R
 
       <InstructionsPanel data={data} />
       <SystemCheckPanel state={system} requirements={data.technicalRequirements} />
+      {(identity.data === undefined || asksForEvidence(identity.data)) && (
+        <IdentityVerificationPanel
+          examId={examId}
+          verification={identity.data}
+          loadError={identity.isError}
+          refreshing={identity.isFetching}
+          onRefresh={() => void identity.refetch()}
+          canAct={canAct}
+        />
+      )}
       <DeclarationPanel
         declaration={data.declaration}
         recorded={declared}

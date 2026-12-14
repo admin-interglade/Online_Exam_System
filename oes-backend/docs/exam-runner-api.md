@@ -93,7 +93,8 @@ IN_PROGRESS it still answers 200 with `status` SUBMITTED/AUTO_SUBMITTED, `questi
   "timerMode": "OVERALL", "navigationMode": "FREE", "currentSectionId": "section-1",
   "fullscreenRequired": true,
   "warningThresholdsSeconds": [600, 300, 60],
-  "proctoring": { "enabled": true },
+  "proctoring": { "enabled": true, "policyEnabled": true, "maxViolations": 5, "flagAfter": 3,
+                  "action": "FLAG_FOR_REVIEW", "violationCount": 0 },
   "totals": { "questions": 35, "answered": 2, "markedForReview": 1, "notVisited": 30 },
   "sections": [ { "sectionId": "section-1", "name": "Arithmetic", "order": 1, "questionCount": 5,
                   "answeredCount": 2, "markedForReviewCount": 1, "accessible": true } ],
@@ -146,15 +147,65 @@ Response `{ "questionId", "markedForReview", "status" }`. Same errors as navigat
 
 ## POST `/proctor-events`
 
-Body (strict) `{ "eventType": "FULLSCREEN_EXIT"|"TAB_SWITCH"|"WINDOW_BLUR"|"COPY_PASTE"|"CAMERA_DENIED"|
-"CAMERA_LOST"|"NETWORK_LOST"|"OTHER", "occurredAt": "…Z", "metadata": { ≤ 10 scalar values, ≤ 1 KB } }`.
-Ownership check, only while IN_PROGRESS (a finished attempt: 409 `ATTEMPT_NOT_ACTIVE`). Stored with the
-client's `occurredAt` clamped into `[started_at, now]` (server `created_at` is the real time); severity
-`INFO` for WINDOW_BLUR/NETWORK_LOST, `WARNING` for the others, and `CRITICAL` from the 3rd FULLSCREEN_EXIT or
-TAB_SWITCH of the attempt (flag for review; the exam is never terminated). At most 200 events per attempt
-(further ones are accepted with 202 and dropped). Response 201 `{ "data": { "recorded": true } }`
-(202 `{ "data": { "recorded": false } }` when dropped). Audited only as a count at finalize
-(`exam-attempts.proctor-flagged` when any CRITICAL), not per event.
+The batch route `POST /proctor-events/batch`, the extra context fields (`questionId`,
+`sectionId`, `snapshotRef`, `device`), the reviewer timeline and the log's retention are in
+`proctoring-events-api.md`.
+
+Body (strict) `{ "eventType", "eventId"?, "occurredAt": "…Z", "metadata"?: { ≤ 10 scalar values, ≤ 1 KB } }`.
+
+`eventType`: `FULLSCREEN_EXIT | TAB_SWITCH | WINDOW_BLUR | COPY_PASTE | CAMERA_DENIED | CAMERA_LOST |
+NETWORK_LOST | NETWORK_DISCONNECTED | NETWORK_RECONNECTED | OTHER | RIGHT_CLICK | KEYBOARD_SHORTCUT |
+WINDOW_RESIZE | PAGE_RELOAD | MULTIPLE_DISPLAYS | AUDIO_ACTIVITY` (`EXAM_RESUMED`, `SESSION_STARTED`, `SESSION_ENDED` are
+written by the server only, as are the snapshot detections `NO_FACE`, `MULTIPLE_FACES`,
+`FACE_TURNED_AWAY` and `FACE_MISMATCH`: docs/exam-monitoring-api.md).
+
+Metadata is checked per type. The new types reject other keys; the older types keep free-form metadata.
+
+| Type | Metadata |
+|---|---|
+| `COPY_PASTE` | `action`: `copy` \| `cut` \| `paste` (other keys still allowed) |
+| `RIGHT_CLICK` | none |
+| `KEYBOARD_SHORTCUT` | `shortcut`: `COPY` \| `CUT` \| `PASTE` \| `PRINT` \| `SAVE` \| `VIEW_SOURCE` \| `DEVTOOLS` \| `PRINT_SCREEN` |
+| `WINDOW_RESIZE` | `width`, `height`, `screenWidth`, `screenHeight`: numbers 0–100000 |
+| `PAGE_RELOAD` | `navigationType`: `reload` \| `back_forward` \| `navigate` |
+| `MULTIPLE_DISPLAYS` | `extended`: boolean |
+| `AUDIO_ACTIVITY` | `durationSeconds`, `peakLevel` (0–100): numbers. A `WARNING` signal, never a violation (docs/exam-monitoring-api.md) |
+
+`eventId` (`^[A-Za-z0-9_-]{8,64}$`, optional for older clients) is chosen by the browser once per event
+and reused on every retry or offline replay. An `eventId` the attempt already has is not stored again
+(200, `duplicate: true`). It is unique per attempt (`ux_proctoring_events_client_event`).
+
+Ownership is checked, and events are accepted only while the attempt is IN_PROGRESS (a finished attempt
+gets 409 `ATTEMPT_NOT_ACTIVE`). Times: the client's `occurredAt` is kept as sent in `client_occurred_at`;
+`occurred_at` is that time clamped into `[started_at, now]`; `created_at` is the server's receipt time.
+
+Violations are counted by the server from the stored events: `FULLSCREEN_EXIT`, `TAB_SWITCH`,
+`COPY_PASTE`, `RIGHT_CLICK`, `KEYBOARD_SHORTCUT`, `CAMERA_DENIED`, `CAMERA_LOST`, `NO_FACE`,
+`MULTIPLE_FACES`. Severity is `INFO` for WINDOW_BLUR, WINDOW_RESIZE and the network events, and `WARNING`
+otherwise. A violation becomes `CRITICAL` (flagged for review) from the policy's `flagAfter`-th violation
+on. `PAGE_RELOAD` and `MULTIPLE_DISPLAYS` are `WARNING` signals for the reviewer and never count as
+violations. The policy's `action` applies at `maxViolations` (FORCE_SUBMIT ends the exam, see
+docs/exam-submission-api.md). An attempt stores at most 200 events; further ones are accepted with 202
+and dropped.
+
+Response `data`: `{ "recorded", "duplicate", "violation", "violationCount", "maxViolations", "flagAfter",
+"policyEnabled", "action": "WARN"|"FLAG_FOR_REVIEW"|"FORCE_SUBMIT", "severity": "INFO"|"WARNING"|"CRITICAL"|null,
+"attemptStatus"?: "FORCED_SUBMITTED" }`. Status: 201 stored, 200 duplicate or forced submission, 202
+dropped. `violationCount` includes this event. Events are audited only as a count at finalize
+(`exam-attempts.proctor-flagged` when any is CRITICAL), not one by one.
+
+The attempt payload (`GET /questions`) carries `proctoring: { enabled, policyEnabled, maxViolations,
+flagAfter, action, violationCount }`, so a reloaded page shows the same count.
+
+Browser limits. The page enforces only what a browser allows, and the docs say so:
+- A right-click, and the copy, cut, paste, print, save and view-source shortcuts, are blocked in the exam
+  page and reported.
+- F12 and the developer-tools shortcuts are blocked where the browser lets the page see the keys. Opening
+  developer tools from the browser menu cannot be blocked.
+- PrintScreen cannot be blocked, because the operating system takes the screenshot. It is reported when
+  the browser sees the key.
+- `MULTIPLE_DISPLAYS` is reported only where `screen.isExtended` exists (Chromium browsers).
+- A reload is reported on the next load of the page.
 
 ## POST `/submit`
 

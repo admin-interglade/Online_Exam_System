@@ -19,6 +19,12 @@ export const STUDENT_EXAM_RUNNER_ENDPOINTS = {
     `${attempt(attemptId)}/questions/${encodeURIComponent(questionId)}/review`,
   /** POST: fullscreen exit, tab switch and similar events. */
   proctorEvents: (attemptId: string) => `${attempt(attemptId)}/proctor-events`,
+  /** POST { events, device }: up to 50 events, each stored once (docs/proctoring-events-api.md). */
+  proctorEventBatch: (attemptId: string) => `${attempt(attemptId)}/proctor-events/batch`,
+  /** GET: webcam and audio monitoring settings (docs/exam-monitoring-api.md). */
+  monitoring: (attemptId: string) => `${attempt(attemptId)}/monitoring`,
+  /** POST { snapshotId, data… }: one webcam snapshot, idempotent per snapshotId. */
+  snapshots: (attemptId: string) => `${attempt(attemptId)}/snapshots`,
   /** POST { questionId… }: bulk synchronisation of queued answers (docs/exam-recovery-api.md). */
   syncAnswers: (attemptId: string) => `${attempt(attemptId)}/answers/sync`,
   /** POST { sessionId }: starts, continues or resumes the exam session. */

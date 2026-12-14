@@ -849,6 +849,111 @@ describe.skipIf(!url)('exam runner (PostgreSQL)', () => {
     expect(errorOf(finished).code).toBe('ATTEMPT_NOT_ACTIVE');
   });
 
+  it('records browser activity once per event id, validates its metadata and reports the count', async () => {
+    const f = await attempt({ sections: [[await choice()]], proctoring: true });
+    const send = (body: Record<string, unknown>) =>
+      call(f.who, 'POST', `${BASE}/${f.attemptId}/proctor-events`, {
+        occurredAt: new Date().toISOString(),
+        ...body,
+      });
+    type Result = {
+      recorded: boolean;
+      duplicate: boolean;
+      violation: boolean;
+      violationCount: number;
+      maxViolations: number;
+      severity: string | null;
+    };
+
+    const first = data<Result>(
+      await send({ eventType: 'RIGHT_CLICK', eventId: 'evt-right-0001' }),
+      201,
+    );
+    expect(first).toMatchObject({
+      recorded: true,
+      duplicate: false,
+      violation: true,
+      violationCount: 1,
+    });
+    expect(first.maxViolations).toBeGreaterThan(0);
+
+    // A retry with the same id (a lost response, an offline replay) is stored once.
+    const retry = data<Result>(
+      await send({ eventType: 'RIGHT_CLICK', eventId: 'evt-right-0001' }),
+      200,
+    );
+    expect(retry).toMatchObject({
+      recorded: true,
+      duplicate: true,
+      violationCount: 1,
+      severity: 'WARNING',
+    });
+
+    const shortcut = data<Result>(
+      await send({
+        eventType: 'KEYBOARD_SHORTCUT',
+        eventId: 'evt-key-0001',
+        metadata: { shortcut: 'PRINT_SCREEN' },
+      }),
+      201,
+    );
+    expect(shortcut).toMatchObject({ violation: true, violationCount: 2 });
+
+    // Signals for the reviewer, not violations.
+    const resize = data<Result>(
+      await send({ eventType: 'WINDOW_RESIZE', metadata: { width: 800, height: 600 } }),
+      201,
+    );
+    expect(resize).toMatchObject({ violation: false, violationCount: 2, severity: 'INFO' });
+    expect(
+      data<Result>(
+        await send({ eventType: 'PAGE_RELOAD', metadata: { navigationType: 'reload' } }),
+        201,
+      ),
+    ).toMatchObject({ violation: false, severity: 'WARNING' });
+    expect(
+      data<Result>(
+        await send({ eventType: 'MULTIPLE_DISPLAYS', metadata: { extended: true } }),
+        201,
+      ),
+    ).toMatchObject({ violation: false, severity: 'WARNING' });
+
+    // The client time is kept as sent; the stored time is clamped; the event id is stored.
+    const claimed = new Date(Date.now() + 3_600_000).toISOString();
+    data(await send({ eventType: 'OTHER', eventId: 'evt-future-01', occurredAt: claimed }), 201);
+    const stored = await sql<{ occurred_at: Date; client_occurred_at: Date; created_at: Date }>`
+      select occurred_at, client_occurred_at, created_at from proctoring_events
+      where attempt_id = ${f.attemptId} and client_event_id = 'evt-future-01'`.execute(database.db);
+    expect(stored.rows[0]?.client_occurred_at.toISOString()).toBe(claimed);
+    expect(stored.rows[0]?.occurred_at.getTime()).toBeLessThanOrEqual(
+      (stored.rows[0]?.created_at.getTime() ?? 0) + 1_000,
+    );
+    const rows = await sql<{ n: string }>`
+      select count(*) as n from proctoring_events
+      where attempt_id = ${f.attemptId} and client_event_id = 'evt-right-0001'`.execute(
+      database.db,
+    );
+    expect(rows.rows[0]?.n).toBe('1');
+
+    // Metadata must fit the type.
+    for (const body of [
+      { eventType: 'KEYBOARD_SHORTCUT', metadata: { shortcut: 'ALT_TAB' } },
+      { eventType: 'RIGHT_CLICK', metadata: { x: 10 } },
+      { eventType: 'WINDOW_RESIZE', metadata: { width: 'wide' } },
+      { eventType: 'COPY_PASTE', metadata: { action: 'drag' } },
+      { eventType: 'MULTIPLE_DISPLAYS', metadata: { extended: 'yes' } },
+      { eventType: 'TAB_SWITCH', eventId: 'short' },
+    ]) {
+      expect((await send(body)).statusCode).toBe(400);
+    }
+
+    // The attempt payload carries the policy and the server's count.
+    const attemptView = data<{ proctoring: Record<string, unknown> }>(
+      await call(f.who, 'GET', `${BASE}/${f.attemptId}/questions`),
+    );
+    expect(attemptView.proctoring).toMatchObject({ enabled: true, violationCount: 2 });
+  });
+
   // --- submission and evaluation ----------------------------------------------------------------
 
   it('submits idempotently, locks the attempt and evaluates with negative marking', async () => {

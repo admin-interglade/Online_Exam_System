@@ -11,6 +11,9 @@ const CHECK_LABELS: Readonly<Record<string, string>> = {
   schedule: 'Schedule',
   consent: 'Consent',
   previousAttempt: 'Previous attempts',
+  // Start refusals of the identity gate (docs/exam-identity-verification-api.md).
+  identityVerification: 'Identity verification',
+  idCard: 'ID card',
 };
 
 const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);

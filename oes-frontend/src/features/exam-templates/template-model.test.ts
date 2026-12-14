@@ -181,6 +181,7 @@ describe('exam template model', () => {
         flagAfter: 3,
         action: 'FLAG_FOR_REVIEW',
       },
+      violationRules: null,
       scoringConfig: {
         scorePrecision: 2,
         percentagePrecision: 2,

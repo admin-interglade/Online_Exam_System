@@ -178,6 +178,9 @@
   --size-dashboard-question: 340px;
   --size-dashboard-art: 440px;
 
+  /* The student's own webcam preview during a monitored exam. */
+  --size-webcam-preview: 128px;
+
   /* ---------- Typography ---------- */
   --font-family-base:
     'Inter Variable', inter, system-ui, -apple-system, 'Segoe UI', roboto, sans-serif;

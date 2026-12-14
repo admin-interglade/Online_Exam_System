@@ -26,6 +26,8 @@ import {
   idempotencyKeySchema,
   navigateBodySchema,
   navigateResultSchema,
+  proctorEventBatchBodySchema,
+  proctorEventBatchResultSchema,
   proctorEventBodySchema,
   proctorEventResultSchema,
   resumeBodySchema,
@@ -45,7 +47,7 @@ import { ExamRunnerService } from './exam-runner.service.js';
 /** Header carrying the browser's exam session (docs/exam-recovery-api.md). */
 const SESSION_HEADER = 'x-exam-session-id';
 
-function sessionOf(request: Request): string | null {
+export function sessionOf(request: Request): string | null {
   const raw = request.headers[SESSION_HEADER];
   if (raw === undefined) return null;
   const parsed = sessionIdSchema.safeParse(Array.isArray(raw) ? raw[0] : raw);
@@ -287,7 +289,7 @@ export function examRunnerController(api: ApiRouter, deps: AppDependencies): voi
       schema: {
         tags,
         security,
-        summary: 'Record a fullscreen / focus event (never terminates the exam)',
+        summary: 'Record a browser activity event (ends the exam only under a FORCE_SUBMIT policy)',
         params: attemptParamsSchema,
         body: proctorEventBodySchema,
         response: {
@@ -306,9 +308,39 @@ export function examRunnerController(api: ApiRouter, deps: AppDependencies): voi
         request.body,
         sessionOf(request),
       );
-      // 200 when this very event ended the exam (the policy forces a submission), else 201/202.
-      response.status(outcome.attemptStatus ? 200 : outcome.recorded ? 201 : 202);
+      // 200 when this very event ended the exam (the policy forces a submission) or was a retry
+      // of a stored one, 201 when stored, 202 when dropped.
+      response.status(
+        outcome.attemptStatus || outcome.duplicate ? 200 : outcome.recorded ? 201 : 202,
+      );
       return ok(outcome);
+    },
+  );
+
+  api.post(
+    '/:attemptId/proctor-events/batch',
+    {
+      preHandler: canTake,
+      schema: {
+        tags,
+        security,
+        summary:
+          'Record up to 50 proctoring events at once (retries and offline replays are stored once)',
+        params: attemptParamsSchema,
+        body: proctorEventBatchBodySchema,
+        response: { 200: dataResponseSchema(proctorEventBatchResultSchema), ...errors },
+      },
+    },
+    async (request, response) => {
+      response.setHeader('Cache-Control', 'private, no-store');
+      return ok(
+        await service.recordProctorEvents(
+          await authenticate(request),
+          request.params.attemptId,
+          request.body,
+          sessionOf(request),
+        ),
+      );
     },
   );
 

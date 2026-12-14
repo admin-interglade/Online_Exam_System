@@ -53,6 +53,9 @@ Extends [exam-runner-api.md](exam-runner-api.md) and [exam-recovery-api.md](exam
    reasonCode PROCTORING_VIOLATION_THRESHOLD, details {threshold, violationCount})` inside the same request (the event
    POST then answers 200 `{ data: { recorded: true, attemptStatus: "FORCED_SUBMITTED" } }`; otherwise 201 as today).
    `enabled: false` → no flagging or forcing (events are still stored).
+   Since migration 202612210001 the policy is evaluated by the proctoring rule engine, and a template may carry
+   configurable violation rules instead (weights, integrity score, thresholds, pause): see
+   docs/proctoring-rules-api.md.
 6. **Forced submission by a proctor/admin.** `POST /api/v1/proctor/exam-attempts/:attemptId/force-submit`. There is no
    PROCTOR role: allowed roles `ORGANIZATION_ADMIN` and `PORTAL_ADMIN` with a **new permission
    `attempts:force-submit`** (RBAC seed migration; same organization as the attempt, else 404). Strict body:

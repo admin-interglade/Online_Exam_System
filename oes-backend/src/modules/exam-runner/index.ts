@@ -46,6 +46,37 @@ export const examProctorModule: AppModule = {
   routes: examProctorController,
 };
 
+<<<<<<< Updated upstream
 export { createSnapshot, paperCacheKey, type PaperRef, type StoredSnapshot } from './exam-paper.js';
 export { composeAttemptPaper, type ComposedQuestion } from './exam-runner.composer.js';
 export { finalizeExamAttempt, processExpiredExamAttempts } from './exam-submission.js';
+=======
+export { examRunnerService, sessionOf } from './exam-runner.controller.js';
+export { type AttemptRow } from './exam-runner.repository.js';
+export {
+  DETECTION_EVENT_TYPES,
+  type DetectionEventType,
+  isViolation,
+  PROCTOR_EVENT_TYPES,
+  type RecordedEventType,
+  SERVER_EVENT_TYPES,
+  VIOLATION_TYPES,
+} from './exam-runner.rules.js';
+export { ExamRunnerService } from './exam-runner.service.js';
+export { finalizeExamAttempt, processExpiredExamAttempts, recordAudit } from './exam-submission.js';
+export {
+  attemptViolationCount,
+  lockRunningAttempt,
+  proctoringRetention,
+  type RecordableEvent,
+  recordAttemptEvents,
+  type RecordedEvents,
+} from './proctor-recording.js';
+export {
+  effectiveRules,
+  type RulesSource,
+  standingOf,
+  violationTypesOf,
+  weightOf,
+} from './rule-engine.js';
+>>>>>>> Stashed changes

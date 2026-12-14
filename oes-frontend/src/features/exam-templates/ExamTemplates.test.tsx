@@ -92,6 +92,7 @@ const template = (overrides: Partial<ExamTemplate> = {}): ExamTemplate => ({
   progression: { type: 'NONE', value: null },
   resumePolicy: null,
   proctoringPolicy: null,
+  violationRules: null,
   scoringConfig: null,
   sections: [
     {
@@ -649,6 +650,7 @@ describe('new exam template', () => {
         flagAfter: 3,
         action: 'FLAG_FOR_REVIEW',
       },
+      violationRules: null,
       scoringConfig: {
         scorePrecision: 2,
         percentagePrecision: 2,

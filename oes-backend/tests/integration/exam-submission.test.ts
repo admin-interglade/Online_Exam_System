@@ -1016,7 +1016,9 @@ describe.skipIf(!url)('exam submission (PostgreSQL)', () => {
     const severities: string[] = [];
     for (const type of ['FULLSCREEN_EXIT', 'TAB_SWITCH', 'CAMERA_DENIED', 'COPY_PASTE', 'TAB_SWITCH', 'TAB_SWITCH']) {
       const response = await proctorEvent(f, type);
-      expect(data<{ recorded: boolean; attemptStatus?: string }>(response, 201)).toEqual({ recorded: true });
+      const recorded = data<{ recorded: boolean; attemptStatus?: string }>(response, 201);
+      expect(recorded).toMatchObject({ recorded: true, duplicate: false });
+      expect(recorded.attemptStatus).toBeUndefined();
       const row = await sql<{ severity: string }>`
         select severity from proctoring_events where attempt_id = ${f.attemptId}
         order by created_at desc, id limit 1`.execute(database.db);
@@ -1051,7 +1053,14 @@ describe.skipIf(!url)('exam submission (PostgreSQL)', () => {
     data(await proctorEvent(f, 'WINDOW_BLUR'), 201);
     data(await proctorEvent(f, 'FULLSCREEN_EXIT'), 201);
     const last = data<{ recorded: boolean; attemptStatus?: string }>(await proctorEvent(f, 'COPY_PASTE'), 200);
-    expect(last).toEqual({ recorded: true, attemptStatus: 'FORCED_SUBMITTED' });
+    expect(last).toMatchObject({
+      recorded: true,
+      attemptStatus: 'FORCED_SUBMITTED',
+      violation: true,
+      violationCount: 3,
+      maxViolations: 3,
+      action: 'FORCE_SUBMIT',
+    });
     expect(await attemptRow(f.attemptId)).toMatchObject({
       status: 'FORCED_SUBMITTED',
       submission_type: 'PROCTOR_FORCED',

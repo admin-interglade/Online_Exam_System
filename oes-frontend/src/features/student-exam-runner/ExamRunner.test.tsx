@@ -7,6 +7,7 @@ import { queryClient } from '@/app/providers/app-services';
 import { AppProviders } from '@/app/providers/AppProviders';
 import { router } from '@/app/routes/router';
 import { ApiError } from '@/services/api/api-error';
+import { examMonitoringService } from '@/services/student-exam-runner/exam-monitoring-service';
 import { examRunnerService } from '@/services/student-exam-runner/exam-runner-service';
 import { store } from '@/store';
 import { sessionCleared, sessionEstablished } from '@/store/slices/auth-slice';
@@ -19,9 +20,34 @@ import {
 
 import { fullscreenApi } from './browser-fullscreen';
 import { STUDENT_EXAM_RUNNER_PATHS } from './paths';
+import { resetReloadChecks } from './proctor-monitor';
 import { MemoryRecoveryStore, setRecoveryStoreForTests } from './recovery-store';
-import { attempt, ATTEMPT_ID, question, section, SERVER_NOW } from './test-support';
+import {
+  attempt,
+  ATTEMPT_ID,
+  batchResult,
+  question,
+  section,
+  SERVER_NOW,
+  standing,
+} from './test-support';
 import { submitRetry } from './use-exam-controller';
+import type * as devicesModule from './webcam/devices';
+import { type CameraHandle, DeviceError, openCamera } from './webcam/devices';
+
+vi.mock('./webcam/devices', async (original) => ({
+  ...(await original<typeof devicesModule>()),
+  openCamera: vi.fn(),
+  openMicrophone: vi.fn(),
+}));
+
+const MONITORING = {
+  enabled: true,
+  snapshotIntervalSeconds: 45,
+  maxImageWidth: 640,
+  imageQuality: 0.7,
+  audio: { mode: 'OFF' as const, sustainSeconds: 8 },
+};
 
 vi.setConfig({ testTimeout: 30_000 });
 
@@ -81,6 +107,11 @@ let reviewSpy: MockInstance<typeof examRunnerService.setReview>;
 let navigateSpy: MockInstance<typeof examRunnerService.navigate>;
 let submitSpy: MockInstance<typeof examRunnerService.submit>;
 let proctorSpy: MockInstance<typeof examRunnerService.recordProctorEvent>;
+let batchSpy: MockInstance<typeof examRunnerService.recordProctorEvents>;
+/** Every event the page sent in batches, in order. */
+const sent = () => batchSpy.mock.calls.flatMap((call) => call[1]);
+let monitoringSpy: MockInstance<typeof examMonitoringService.fetchConfig>;
+let snapshotSpy: MockInstance<typeof examMonitoringService.uploadSnapshot>;
 let resumeSpy: MockInstance<typeof examRunnerService.resume>;
 let memoryStore: MemoryRecoveryStore;
 
@@ -116,6 +147,7 @@ beforeEach(() => {
       expiresAt: attempt().expiresAt,
       submittedAt: null,
       autoSubmitted: false,
+      paused: null,
       totals: { questions: 4, answered: 0, markedForReview: 0, notVisited: 4 },
     }),
   );
@@ -167,9 +199,31 @@ beforeEach(() => {
       }),
     );
   submitSpy = vi.spyOn(examRunnerService, 'submit').mockResolvedValue(SUBMITTED);
-  proctorSpy = vi
-    .spyOn(examRunnerService, 'recordProctorEvent')
-    .mockResolvedValue({ recorded: true, attemptStatus: null });
+  monitoringSpy = vi
+    .spyOn(examMonitoringService, 'fetchConfig')
+    .mockResolvedValue({ ...MONITORING, enabled: false });
+  snapshotSpy = vi.spyOn(examMonitoringService, 'uploadSnapshot').mockImplementation((_id, s) =>
+    Promise.resolve({
+      snapshotId: s.snapshotId,
+      recorded: true,
+      duplicate: false,
+      analysisStatus: 'ANALYZED',
+      detections: [],
+      violationCount: 0,
+      attemptStatus: null,
+    }),
+  );
+  proctorSpy = vi.spyOn(examRunnerService, 'recordProctorEvent').mockResolvedValue({
+    recorded: true,
+    attemptStatus: null,
+    duplicate: false,
+    standing: null,
+    actions: [],
+    paused: false,
+  });
+  batchSpy = vi
+    .spyOn(examRunnerService, 'recordProctorEvents')
+    .mockImplementation((_id, events) => Promise.resolve(batchResult(events)));
   summarySpy = vi.spyOn(examRunnerService, 'fetchSubmissionSummary').mockResolvedValue(SUMMARY);
   receiptSpy = vi.spyOn(examRunnerService, 'fetchSubmissionReceipt').mockResolvedValue(RECEIPT);
   submitRetry.delayMs = () => 0;
@@ -178,6 +232,8 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks();
   window.sessionStorage.clear();
+  window.localStorage.clear();
+  resetReloadChecks();
   store.dispatch(sessionCleared());
 });
 
@@ -544,10 +600,7 @@ describe('fullscreen', () => {
     });
     expect(await screen.findByRole('dialog', { name: 'You left fullscreen' })).toBeInTheDocument();
     await waitFor(() => {
-      expect(proctorSpy).toHaveBeenCalledWith(
-        ATTEMPT_ID,
-        expect.objectContaining({ eventType: 'FULLSCREEN_EXIT' }),
-      );
+      expect(sent()).toContainEqual(expect.objectContaining({ eventType: 'FULLSCREEN_EXIT' }));
     });
   });
 
@@ -810,7 +863,9 @@ describe('recovery: offline answers, resume and sessions', () => {
 
 describe('how an attempt ends', () => {
   it('shows the proctoring message, without any violation detail, when the server forced the submit', async () => {
-    proctorSpy.mockResolvedValue({ recorded: true, attemptStatus: 'FORCED_SUBMITTED' });
+    batchSpy.mockImplementation((_id, events) =>
+      Promise.resolve(batchResult(events, { attemptStatus: 'FORCED_SUBMITTED' })),
+    );
     receiptSpy.mockResolvedValue({
       ...RECEIPT,
       status: 'FORCED_SUBMITTED',
@@ -844,6 +899,7 @@ describe('how an attempt ends', () => {
       expiresAt: attempt().expiresAt,
       submittedAt: '2026-12-12T10:05:00.000Z',
       autoSubmitted: false,
+      paused: null,
       totals: { questions: 4, answered: 0, markedForReview: 0, notVisited: 4 },
     });
     receiptSpy.mockResolvedValue({
@@ -901,6 +957,353 @@ describe('how an attempt ends', () => {
       screen.getByRole('heading', { name: 'Exam submitted successfully' }),
     ).toBeInTheDocument();
     expect(screen.getByText('REC-2026-000009')).toBeInTheDocument();
+  });
+});
+
+describe('browser activity monitoring', () => {
+  const proctored = () =>
+    attempt({ proctoringEnabled: true, proctoringPolicy: standing({ maxViolations: 5 }) });
+  const sentTypes = () => sent().map((event) => event.eventType);
+  const press = (init: KeyboardEventInit, type: 'keydown' | 'keyup' = 'keydown') => {
+    const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, ...init });
+    act(() => {
+      document.body.dispatchEvent(event);
+    });
+    return event.defaultPrevented;
+  };
+
+  it('blocks a right-click, warns in words and shows the server’s count', async () => {
+    batchSpy.mockImplementation((_id, events) =>
+      Promise.resolve(batchResult(events, {}, { violationCount: 2, maxViolations: 5 })),
+    );
+    await open(proctored());
+    const click = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    act(() => {
+      document.body.dispatchEvent(click);
+    });
+    expect(click.defaultPrevented).toBe(true);
+    // An alert with an icon, a "Warning" label and text: never colour alone.
+    const title = await screen.findByText('Right-click is turned off during the exam.');
+    const warning = title.closest('[role="alert"]');
+    expect(warning).not.toBeNull();
+    expect(warning?.textContent).toMatch(/^Warning/);
+    expect(
+      await screen.findByText(
+        'Violation 2 of 5. At 5 violations your exam is submitted automatically.',
+      ),
+    ).toBeInTheDocument();
+    expect(sent()).toContainEqual(
+      expect.objectContaining({
+        eventType: 'RIGHT_CLICK',
+        eventId: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/) as unknown,
+        // Where the student was: the question on screen and its section.
+        questionId: expect.any(String) as unknown,
+        sectionId: expect.stringMatching(/^section-/) as unknown,
+      }),
+    );
+    // The browser details go with the batch; the user agent and IP are the server's to read.
+    expect(batchSpy.mock.calls[0]?.[2]).toMatchObject({ touch: expect.any(Boolean) as unknown });
+    // The warning can be dismissed.
+    await userEvent.setup().click(screen.getByRole('button', { name: /dismiss/i }));
+    expect(screen.queryByText('Right-click is turned off during the exam.')).toBeNull();
+  });
+
+  it('shows the final warning a proctoring rule triggered', async () => {
+    batchSpy.mockImplementation((_id, events) =>
+      Promise.resolve(
+        batchResult(events, {
+          actions: [
+            {
+              action: 'FINAL_WARNING',
+              message: 'Final warning: one more tab switch ends the exam.',
+            },
+          ],
+        }),
+      ),
+    );
+    await open(proctored());
+    act(() => {
+      document.body.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+      );
+    });
+    expect(
+      await screen.findByText('Final warning: one more tab switch ends the exam.'),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Final warning')).toBeInTheDocument();
+  });
+
+  it('pauses the exam when a rule pauses it, then continues when the server says so', async () => {
+    batchSpy.mockImplementation((_id, events) =>
+      Promise.resolve(
+        batchResult(events, {
+          actions: [{ action: 'PAUSE', message: 'Paused: a proctor will review your attempt.' }],
+          paused: true,
+        }),
+      ),
+    );
+    await open(proctored());
+    act(() => {
+      document.body.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+      );
+    });
+    const dialog = await screen.findByRole('alertdialog', { name: 'Your exam is paused' });
+    expect(
+      within(dialog).getByText('Paused: a proctor will review your attempt.'),
+    ).toBeInTheDocument();
+    // The status check finds the exam resumed: the overlay goes away by itself.
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog', { name: 'Your exam is paused' })).toBeNull();
+    });
+  });
+
+  it('opens an attempt that is already paused behind the pause notice', async () => {
+    let release: (value: Awaited<ReturnType<typeof examRunnerService.fetchStatus>>) => void = () =>
+      undefined;
+    vi.spyOn(examRunnerService, 'fetchStatus').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    await open(attempt({ paused: { since: SERVER_NOW, reason: null } }));
+    expect(
+      await screen.findByRole('alertdialog', { name: 'Your exam is paused' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/A proctor will review it before you can continue/),
+    ).toBeInTheDocument();
+    act(() => {
+      release({
+        attemptId: ATTEMPT_ID,
+        status: 'IN_PROGRESS',
+        serverTime: SERVER_NOW,
+        remainingTimeSeconds: 2700,
+        expiresAt: attempt().expiresAt,
+        submittedAt: null,
+        autoSubmitted: false,
+        paused: null,
+        totals: { questions: 4, answered: 0, markedForReview: 0, notVisited: 4 },
+      });
+    });
+    await waitFor(() => {
+      expect(screen.queryByRole('alertdialog', { name: 'Your exam is paused' })).toBeNull();
+    });
+  });
+
+  it('blocks the shortcuts it can and only reports a screenshot key', async () => {
+    await open(proctored());
+    expect(press({ key: 'p', code: 'KeyP', ctrlKey: true })).toBe(true);
+    expect(press({ key: 'F12', code: 'F12' })).toBe(true);
+    expect(press({ key: 'PrintScreen', code: 'PrintScreen' }, 'keyup')).toBe(false);
+    expect(press({ key: 'a', code: 'KeyA' })).toBe(false);
+    await waitFor(() => {
+      expect(sent().map((event) => event.metadata?.shortcut ?? event.eventType)).toEqual([
+        'PRINT',
+        'DEVTOOLS',
+        'PRINT_SCREEN',
+      ]);
+    });
+    expect(
+      await screen.findByText(
+        'A screenshot key was pressed. Screenshots are not allowed during the exam.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps an event while offline and sends it again with the same id', async () => {
+    batchSpy
+      .mockRejectedValueOnce(new ApiError('network'))
+      .mockImplementation((_id, events) => Promise.resolve(batchResult(events)));
+    await open(proctored());
+    act(() => {
+      document.body.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+      );
+    });
+    // Before the server answers, only the policy is described, with no made-up count.
+    expect(
+      await screen.findByText('At 5 violations your exam is submitted automatically.'),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(batchSpy).toHaveBeenCalledTimes(1);
+    });
+    // Kept on the device meanwhile, so a reload would not lose it.
+    expect(window.localStorage.getItem(`oes.proctor-outbox.v1.${ATTEMPT_ID}`)).toContain(
+      'RIGHT_CLICK',
+    );
+    act(() => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await waitFor(() => {
+      expect(batchSpy).toHaveBeenCalledTimes(2);
+    });
+    expect(batchSpy.mock.calls[1]?.[1][0]?.eventId).toBe(batchSpy.mock.calls[0]?.[1][0]?.eventId);
+    await waitFor(() => {
+      expect(window.localStorage.getItem(`oes.proctor-outbox.v1.${ATTEMPT_ID}`)).toBeNull();
+    });
+    expect(
+      await screen.findByText(
+        'Violation 1 of 5. At 5 violations your exam is submitted automatically.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('reports a reload of the exam page and a second display', async () => {
+    window.sessionStorage.setItem(`oes.exam.opened.${ATTEMPT_ID}`, '1');
+    Object.defineProperty(window.screen, 'isExtended', { value: true, configurable: true });
+    try {
+      await open(proctored());
+      await waitFor(() => {
+        expect(sentTypes()).toEqual(['PAGE_RELOAD', 'MULTIPLE_DISPLAYS']);
+      });
+      expect(sent()[1]?.metadata).toEqual({ extended: true });
+      expect(
+        await screen.findByText(
+          'A second display was detected. Use a single display for the exam.',
+        ),
+      ).toBeInTheDocument();
+    } finally {
+      Reflect.deleteProperty(window.screen, 'isExtended');
+    }
+  });
+
+  it('neither blocks nor reports anything when the exam is not monitored', async () => {
+    await open();
+    const click = new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+    act(() => {
+      document.body.dispatchEvent(click);
+    });
+    expect(click.defaultPrevented).toBe(false);
+    expect(press({ key: 'p', code: 'KeyP', ctrlKey: true })).toBe(false);
+    expect(batchSpy).not.toHaveBeenCalled();
+  });
+
+  it('sends the events an earlier page load left behind', async () => {
+    const left = {
+      eventType: 'TAB_SWITCH',
+      eventId: 'pe-left-behind-0001',
+      occurredAt: new Date().toISOString(),
+    };
+    window.localStorage.setItem(`oes.proctor-outbox.v1.${ATTEMPT_ID}`, JSON.stringify([left]));
+    await open(proctored());
+    await waitFor(() => {
+      expect(sent()).toContainEqual(expect.objectContaining({ eventId: left.eventId }));
+    });
+  });
+
+  it('batches review signals instead of sending each at once', async () => {
+    await open(proctored());
+    act(() => {
+      window.dispatchEvent(new Event('blur'));
+    });
+    // A blur is not warned: it waits for the batch window.
+    expect(batchSpy).not.toHaveBeenCalled();
+    await waitFor(
+      () => {
+        expect(sentTypes()).toEqual(['WINDOW_BLUR']);
+      },
+      { timeout: 5_000 },
+    );
+  }, 10_000);
+});
+
+describe('webcam monitoring', () => {
+  const camera = (): CameraHandle => ({
+    stream: { getTracks: () => [] } as unknown as MediaStream,
+    hasFaceDetector: false,
+    grab: () => Promise.resolve('AAAA'),
+    countFaces: () => Promise.resolve(null),
+    onEnded: () => undefined,
+    stop: () => undefined,
+  });
+
+  it('keeps the exam going when the camera is refused, says so and reports it', async () => {
+    monitoringSpy.mockResolvedValue(MONITORING);
+    vi.mocked(openCamera).mockRejectedValue(new DeviceError('DENIED'));
+    await open(attempt({ proctoringEnabled: true }));
+    expect(await screen.findByText('Camera blocked')).toBeInTheDocument();
+    expect(screen.getByText('Allow the camera to continue being monitored')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Turn camera on' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(sent()).toContainEqual(
+        expect.objectContaining({ eventType: 'CAMERA_DENIED', metadata: { reason: 'DENIED' } }),
+      );
+    });
+    // The questions stay usable.
+    expect(screen.getByRole('radio', { name: /Option A1/ })).toBeEnabled();
+  });
+
+  it('uploads snapshots in the background and warns about what the server saw', async () => {
+    monitoringSpy.mockResolvedValue(MONITORING);
+    vi.mocked(openCamera).mockResolvedValue(camera());
+    snapshotSpy.mockImplementation((_id, s) =>
+      Promise.resolve({
+        snapshotId: s.snapshotId,
+        recorded: true,
+        duplicate: false,
+        analysisStatus: 'ANALYZED',
+        detections: [{ type: 'MULTIPLE_FACES', confidence: 0.8 }],
+        violationCount: 1,
+        attemptStatus: null,
+      }),
+    );
+    await open(attempt({ proctoringEnabled: true }));
+    expect(
+      await screen.findByText('Camera on: snapshots are taken during the exam'),
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText(
+        'More than one face is visible. Only you should be in view of the camera.',
+        undefined,
+        { timeout: 6_000 },
+      ),
+    ).toBeInTheDocument();
+    expect(snapshotSpy).toHaveBeenCalledWith(
+      ATTEMPT_ID,
+      expect.objectContaining({ trigger: 'PERIODIC', contentType: 'image/jpeg', data: 'AAAA' }),
+    );
+    expect(screen.getByText(/Automated checks can be wrong/)).toBeInTheDocument();
+  });
+
+  it('takes a snapshot for a violation and links the event to it', async () => {
+    monitoringSpy.mockResolvedValue(MONITORING);
+    vi.mocked(openCamera).mockResolvedValue(camera());
+    await open(attempt({ proctoringEnabled: true }));
+    await screen.findByText('Camera on: snapshots are taken during the exam');
+    act(() => {
+      document.body.dispatchEvent(
+        new MouseEvent('contextmenu', { bubbles: true, cancelable: true }),
+      );
+    });
+    await waitFor(() => {
+      expect(sent()).toContainEqual(expect.objectContaining({ eventType: 'RIGHT_CLICK' }));
+    });
+    const ref = sent().find((event) => event.eventType === 'RIGHT_CLICK')?.snapshotRef;
+    expect(ref).toMatch(/^ws-/);
+    await waitFor(() => {
+      expect(snapshotSpy).toHaveBeenCalledWith(
+        ATTEMPT_ID,
+        expect.objectContaining({
+          snapshotId: ref,
+          trigger: 'VIOLATION',
+          triggerEvent: 'RIGHT_CLICK',
+        }),
+      );
+    });
+  });
+
+  it('does not open the camera when the exam is not monitored', async () => {
+    await open(attempt({ proctoringEnabled: true }));
+    await waitFor(() => {
+      expect(monitoringSpy).toHaveBeenCalled();
+    });
+    expect(screen.queryByRole('region', { name: 'Exam monitoring' })).toBeNull();
+    expect(openCamera).not.toHaveBeenCalled();
   });
 });
 

@@ -110,6 +110,81 @@ export const DEFAULT_PROCTORING_POLICY: ProctoringPolicy = {
   action: 'FLAG_FOR_REVIEW',
 };
 
+/**
+ * Configurable violation rules (docs/proctoring-rules-api.md): a weight per event type taken off
+ * the integrity score (100 at the start), which types count as violations, and thresholds that
+ * act once per attempt. Configured by Portal Admins; they replace the simple policy when set.
+ */
+export type ViolationRuleAction =
+  'WARN' | 'FINAL_WARNING' | 'FLAG_FOR_REVIEW' | 'PAUSE' | 'AUTO_SUBMIT';
+/** From the mildest to the harshest. */
+export const VIOLATION_RULE_ACTIONS: readonly ViolationRuleAction[] = [
+  'WARN',
+  'FINAL_WARNING',
+  'FLAG_FOR_REVIEW',
+  'PAUSE',
+  'AUTO_SUBMIT',
+];
+export type ViolationRuleMetric = 'EVENT_COUNT' | 'VIOLATION_COUNT' | 'SCORE_AT_OR_BELOW';
+export const VIOLATION_RULE_METRICS: readonly ViolationRuleMetric[] = [
+  'EVENT_COUNT',
+  'VIOLATION_COUNT',
+  'SCORE_AT_OR_BELOW',
+];
+/** The event types the runner records (browser events and webcam/audio detections). */
+export const RULE_EVENT_TYPES = [
+  'TAB_SWITCH',
+  'WINDOW_BLUR',
+  'FULLSCREEN_EXIT',
+  'COPY_PASTE',
+  'RIGHT_CLICK',
+  'KEYBOARD_SHORTCUT',
+  'WINDOW_RESIZE',
+  'PAGE_RELOAD',
+  'MULTIPLE_DISPLAYS',
+  'CAMERA_DENIED',
+  'CAMERA_LOST',
+  'NETWORK_LOST',
+  'NETWORK_DISCONNECTED',
+  'NETWORK_RECONNECTED',
+  'AUDIO_ACTIVITY',
+  'NO_FACE',
+  'MULTIPLE_FACES',
+  'FACE_TURNED_AWAY',
+  'FACE_MISMATCH',
+  'OTHER',
+] as const;
+export type RuleEventType = (typeof RULE_EVENT_TYPES)[number];
+export const MAX_RULE_COUNT = 200;
+export const MAX_RULE_THRESHOLDS = 20;
+export const MAX_RULE_MESSAGE = 200;
+
+export interface ViolationRuleEvent {
+  readonly eventType: RuleEventType;
+  /** Points taken off the integrity score per event, 0 to 100 (two decimals). */
+  readonly weight: number;
+  readonly countsAsViolation: boolean;
+}
+
+export interface ViolationThreshold {
+  /** Stable id: each threshold acts at most once per attempt. */
+  readonly id: string;
+  readonly metric: ViolationRuleMetric;
+  /** EVENT_COUNT only. */
+  readonly eventType?: RuleEventType;
+  /** A count (1 to 200) or, for SCORE_AT_OR_BELOW, a score (0 to 99.99). */
+  readonly value: number;
+  readonly action: ViolationRuleAction;
+  /** What the student is told; the default wording for the action when absent. */
+  readonly message?: string;
+}
+
+export interface ViolationRules {
+  readonly enabled: boolean;
+  readonly events: readonly ViolationRuleEvent[];
+  readonly thresholds: readonly ViolationThreshold[];
+}
+
 /** How ties in the ranking are broken (docs/exam-evaluation-api.md); empty = ties share a rank. */
 export type TieBreaker =
   'MORE_CORRECT' | 'FEWER_INCORRECT' | 'HIGHER_SECTION_SCORE' | 'EARLIER_SUBMISSION';
@@ -173,7 +248,10 @@ export interface TemplateConfiguration {
   readonly passing: { readonly overallPercentage: number | null };
   readonly progression: { readonly type: ProgressionType; readonly value: number | null };
   readonly resumePolicy: ResumePolicy;
-  readonly proctoringPolicy: ProctoringPolicy;
+  /** Null when the template uses violation rules instead. */
+  readonly proctoringPolicy: ProctoringPolicy | null;
+  /** Portal Admins only. Omitted: unchanged; null: none (the simple policy applies). */
+  readonly violationRules?: ViolationRules | null;
   readonly scoringConfig: ScoringConfig;
   readonly sections: readonly TemplateSectionInput[];
 }
@@ -246,6 +324,8 @@ export interface ExamTemplate {
   readonly resumePolicy: ResumePolicy | null;
   /** Null: the template sets none, the organization setting or the built-in policy applies. */
   readonly proctoringPolicy: ProctoringPolicy | null;
+  /** Null: no custom rules (the proctoring policy is evaluated). */
+  readonly violationRules: ViolationRules | null;
   /** Null: the template sets none, the built-in scoring applies. */
   readonly scoringConfig: ScoringConfig | null;
   readonly sections: readonly TemplateSection[];

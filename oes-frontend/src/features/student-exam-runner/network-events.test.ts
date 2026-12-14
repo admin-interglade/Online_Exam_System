@@ -18,6 +18,7 @@ describe('the network event log', () => {
       [
         {
           eventType: 'NETWORK_DISCONNECTED',
+          eventId: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/) as unknown,
           occurredAt: '2026-12-12T10:00:00.000Z',
           metadata: { connectionType: 'wifi' },
         },
@@ -25,6 +26,7 @@ describe('the network event log', () => {
       [
         {
           eventType: 'NETWORK_RECONNECTED',
+          eventId: expect.stringMatching(/^[A-Za-z0-9_-]{8,64}$/) as unknown,
           occurredAt: '2026-12-12T10:01:00.000Z',
           metadata: { pendingAnswers: 3 },
         },
@@ -40,9 +42,14 @@ describe('the network event log', () => {
     const post = vi.fn(() => Promise.reject(new Error('offline')));
     await log.flush(post);
     expect(log.size).toBe(2);
-    const ok = vi.fn(() => Promise.resolve(true));
+    const ok = vi.fn((_event: unknown) => Promise.resolve(true));
     await log.flush(ok);
     expect(ok).toHaveBeenCalledTimes(2);
+    // A retry sends the same event ids, so the server stores each event once.
+    const firstIds = (post.mock.calls as unknown as [{ eventId?: string }][]).map(
+      ([event]) => event.eventId,
+    );
+    expect(firstIds[0]).toBe((ok.mock.calls[0]?.[0] as { eventId?: string }).eventId);
     expect(log.size).toBe(0);
   });
 });

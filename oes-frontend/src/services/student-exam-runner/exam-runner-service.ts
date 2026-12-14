@@ -4,7 +4,9 @@ import { STUDENT_EXAM_RUNNER_ENDPOINTS as ENDPOINTS } from '@/services/endpoints
 import {
   type AttemptData,
   type AttemptStatusData,
+  type DeviceInfo,
   type NavigateResult,
+  type ProctorBatchResult,
   type ProctorEventInput,
   type ProctorEventResult,
   type ResumeResult,
@@ -21,6 +23,7 @@ import {
 import {
   parseAttempt,
   parseNavigate,
+  parseProctorBatch,
   parseProctorRecorded,
   parseResume,
   parseReview,
@@ -142,6 +145,21 @@ export const examRunnerService = {
       await http.post<unknown>(
         ENDPOINTS.proctorEvents(attemptId),
         event,
+        sessionOptions(attemptId),
+      ),
+    );
+  },
+
+  /** Up to 50 events at once; each is stored once however often the batch is resent. */
+  async recordProctorEvents(
+    attemptId: string,
+    events: readonly ProctorEventInput[],
+    device: DeviceInfo,
+  ): Promise<ProctorBatchResult> {
+    return parseProctorBatch(
+      await http.post<unknown>(
+        ENDPOINTS.proctorEventBatch(attemptId),
+        { events, device },
         sessionOptions(attemptId),
       ),
     );

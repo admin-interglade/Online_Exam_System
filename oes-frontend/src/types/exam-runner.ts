@@ -71,6 +71,10 @@ export interface AttemptData {
   fullscreenRequired: boolean;
   warningThresholdsSeconds: number[];
   proctoringEnabled: boolean;
+  /** The proctoring policy captured on the attempt and the server's count; null from an older backend. */
+  proctoringPolicy: ProctoringStanding | null;
+  /** Set while a proctoring rule holds the exam paused (the timer is frozen). */
+  paused: PausedState | null;
   totals: RunnerTotals;
   /** Resume bookkeeping (docs/exam-recovery-api.md); null from a backend that does not send it. */
   resumeCount: number | null;
@@ -100,7 +104,29 @@ export interface AttemptStatusData {
   expiresAt: string;
   submittedAt: string | null;
   autoSubmitted: boolean;
+  paused: PausedState | null;
   totals: RunnerTotals;
+}
+
+/** A proctoring rule paused the exam until a reviewer lets it continue (docs/proctoring-rules-api.md). */
+export interface PausedState {
+  since: string;
+  reason: string | null;
+}
+
+export const RULE_ACTIONS = [
+  'WARN',
+  'FINAL_WARNING',
+  'FLAG_FOR_REVIEW',
+  'PAUSE',
+  'AUTO_SUBMIT',
+] as const;
+export type RuleAction = (typeof RULE_ACTIONS)[number];
+
+/** What a proctoring rule did, as the student is told. */
+export interface RuleActionNotice {
+  action: RuleAction;
+  message: string;
 }
 
 export interface NavigateResult {
@@ -229,10 +255,29 @@ export interface SubmissionReceipt {
   generatedAt: string | null;
 }
 
+export const PROCTORING_ACTIONS = ['WARN', 'FLAG_FOR_REVIEW', 'FORCE_SUBMIT'] as const;
+export type ProctoringAction = (typeof PROCTORING_ACTIONS)[number];
+
+/** The attempt's proctoring policy and the server's violation count (never counted by the page). */
+export interface ProctoringStanding {
+  /** Whether the policy is switched on (off: events are only recorded). */
+  policyEnabled: boolean;
+  maxViolations: number;
+  flagAfter: number;
+  action: ProctoringAction;
+  violationCount: number;
+}
+
 /** What posting a proctor event returned; a forced submission shows up as `attemptStatus`. */
 export interface ProctorEventResult {
   recorded: boolean;
   attemptStatus: RunnerAttemptStatus | null;
+  /** The server already had this event id (a retry): nothing new was stored. */
+  duplicate: boolean;
+  /** Whether the event counts as a violation, with the policy and count; null from an older backend. */
+  standing: (ProctoringStanding & { violation: boolean }) | null;
+  actions: RuleActionNotice[];
+  paused: boolean;
 }
 
 export const PROCTOR_EVENT_TYPES = [
@@ -246,11 +291,69 @@ export const PROCTOR_EVENT_TYPES = [
   'NETWORK_DISCONNECTED',
   'NETWORK_RECONNECTED',
   'OTHER',
+  'RIGHT_CLICK',
+  'KEYBOARD_SHORTCUT',
+  'WINDOW_RESIZE',
+  'PAGE_RELOAD',
+  'MULTIPLE_DISPLAYS',
+  'AUDIO_ACTIVITY',
 ] as const;
 export type ProctorEventType = (typeof PROCTOR_EVENT_TYPES)[number];
 
+export const KEYBOARD_SHORTCUTS = [
+  'COPY',
+  'CUT',
+  'PASTE',
+  'PRINT',
+  'SAVE',
+  'VIEW_SOURCE',
+  'DEVTOOLS',
+  'PRINT_SCREEN',
+] as const;
+export type KeyboardShortcut = (typeof KEYBOARD_SHORTCUTS)[number];
+
 export interface ProctorEventInput {
   eventType: ProctorEventType;
+  /** Chosen once per event and reused on every retry, so the server stores it once. */
+  eventId?: string;
   occurredAt: string;
   metadata?: Record<string, string | number | boolean>;
+  /** The question on screen when it happened. */
+  questionId?: string;
+  /** The runner's section id (`section-2`). */
+  sectionId?: string;
+  /** The id of the webcam snapshot taken for this event. */
+  snapshotRef?: string;
+}
+
+/**
+ * Browser and device details sent with a batch of events (docs/proctoring-events-api.md). Only
+ * what the page can read; the server takes the user agent and the IP from the request.
+ */
+export interface DeviceInfo {
+  platform?: string;
+  language?: string;
+  timeZone?: string;
+  screen?: string;
+  viewport?: string;
+  pixelRatio?: number;
+  cores?: number;
+  memoryGb?: number;
+  touch?: boolean;
+  connection?: string;
+}
+
+export const PROCTOR_BATCH_STATUSES = ['STORED', 'DUPLICATE', 'DROPPED', 'REJECTED'] as const;
+export type ProctorBatchStatus = (typeof PROCTOR_BATCH_STATUSES)[number];
+
+/** What the server did with a batch of events: one result per event, then the standing. */
+export interface ProctorBatchResult {
+  results: { eventId: string; status: ProctorBatchStatus; violation: boolean }[];
+  attemptStatus: RunnerAttemptStatus;
+  /** The attempt had already ended: the events were stored for review only. */
+  late: boolean;
+  standing: ProctoringStanding;
+  /** What the proctoring rules did because of this batch (none from an older backend). */
+  actions: RuleActionNotice[];
+  paused: boolean;
 }

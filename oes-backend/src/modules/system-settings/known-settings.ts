@@ -210,6 +210,7 @@ export const EXAM_PROCTORING_POLICY_SETTING = {
 } as const;
 
 /**
+<<<<<<< Updated upstream
  * What happens when a student signs in or opens a running exam from a second device
  * (docs/exam-single-session-api.md). BLOCK_NEW refuses the newcomer; TERMINATE_PREVIOUS signs the
  * first device out and lets the newcomer in. Organization default (exams.concurrent-session-policy);
@@ -224,6 +225,80 @@ export const EXAM_CONCURRENT_SESSION_POLICY_SETTING = {
   key: 'exams.concurrent-session-policy',
   schema: concurrentSessionPolicySchema,
 } as const;
+=======
+ * Pre-exam identity verification (docs/exam-identity-verification-api.md): the organization's
+ * override (`exams.identity-verification`), every field optional and merged over the built-in
+ * defaults. `required` defaults to the exam's `proctoring_enabled`. The policies say what a
+ * reviewable outcome does to the start: ALLOW_WITH_REVIEW lets the student start and flags the
+ * attempt for a reviewer; BLOCK refuses the start until a reviewer clears it.
+ */
+export const IDENTITY_OUTCOME_POLICIES = ['ALLOW_WITH_REVIEW', 'BLOCK'] as const;
+export const ID_CARD_REQUIREMENTS = ['NOT_REQUIRED', 'OPTIONAL', 'REQUIRED'] as const;
+export const EXAM_IDENTITY_VERIFICATION_SETTING = {
+  key: 'exams.identity-verification',
+  schema: z.strictObject({
+    required: z.boolean().optional(),
+    idCard: z.enum(ID_CARD_REQUIREMENTS).optional(),
+    /** Minimum similarity (0 to 1) the face-match score must reach to count as a match. */
+    faceMatchThreshold: z.number().min(0.5).max(0.99).optional(),
+    onMismatch: z.enum(IDENTITY_OUTCOME_POLICIES).optional(),
+    onMissingProfilePhoto: z.enum(IDENTITY_OUTCOME_POLICIES).optional(),
+    onServiceUnavailable: z.enum(IDENTITY_OUTCOME_POLICIES).optional(),
+    /** Selfies (and, separately, ID card images) a student may submit per exam attempt. */
+    maxSubmissions: z.number().int().min(1).max(20).optional(),
+  }),
+} as const;
+export type IdentityVerificationOverride = z.infer<
+  typeof EXAM_IDENTITY_VERIFICATION_SETTING.schema
+>;
+
+/**
+ * Webcam and audio monitoring during an exam (docs/exam-monitoring-api.md): the organization's
+ * override (`exams.webcam-monitoring`), every field optional and merged over the built-in
+ * defaults. `enabled` defaults to the exam's `proctoring_enabled`. Audio monitoring is OFF unless
+ * set to OPTIONAL (the student may decline the microphone without any penalty).
+ */
+export const AUDIO_MONITORING_MODES = ['OFF', 'OPTIONAL'] as const;
+export const EXAM_WEBCAM_MONITORING_SETTING = {
+  key: 'exams.webcam-monitoring',
+  schema: z.strictObject({
+    enabled: z.boolean().optional(),
+    /** Seconds between periodic snapshots (violations add an immediate one). */
+    snapshotIntervalSeconds: z.number().int().min(15).max(600).optional(),
+    /** Widest snapshot the browser sends, in pixels (it scales down on slow networks). */
+    maxImageWidth: z.number().int().min(160).max(1280).optional(),
+    /** JPEG quality the browser starts from, 0.3 to 0.95. */
+    imageQuality: z.number().min(0.3).max(0.95).optional(),
+    /** Minimum seconds between face-match checks of a snapshot against the verified student. */
+    faceMatchIntervalSeconds: z.number().int().min(60).max(3600).optional(),
+    /** Similarity below which a snapshot is a potential face mismatch, 0.5 to 0.99. */
+    faceMatchThreshold: z.number().min(0.5).max(0.99).optional(),
+    audio: z.enum(AUDIO_MONITORING_MODES).optional(),
+    /** Seconds of continuous sound above the level that count as sustained talking or noise. */
+    audioSustainSeconds: z.number().int().min(3).max(60).optional(),
+    /** Snapshots stored per attempt at most (further ones are accepted and dropped). */
+    maxSnapshots: z.number().int().min(10).max(1000).optional(),
+  }),
+} as const;
+export type WebcamMonitoringOverride = z.infer<typeof EXAM_WEBCAM_MONITORING_SETTING.schema>;
+
+/**
+ * How long proctoring evidence is kept (docs/proctoring-events-api.md): the organization's
+ * override (`proctoring.retention`), merged over 90 days for both. Applied when a row is written
+ * (`retention_until`), so a change never shortens or extends evidence already stored.
+ */
+export const DEFAULT_PROCTORING_RETENTION = { eventDays: 90, snapshotDays: 90 } as const;
+export const PROCTORING_RETENTION_SETTING = {
+  key: 'proctoring.retention',
+  schema: z.strictObject({
+    /** Days the event log of an attempt is kept, 30 to 730. */
+    eventDays: z.number().int().min(30).max(730).optional(),
+    /** Days snapshot images are kept, 7 to 730. */
+    snapshotDays: z.number().int().min(7).max(730).optional(),
+  }),
+} as const;
+export type ProctoringRetentionOverride = z.infer<typeof PROCTORING_RETENTION_SETTING.schema>;
+>>>>>>> Stashed changes
 
 /**
  * How an attempt is scored (docs/exam-evaluation-api.md): the per-template scoring configuration.
@@ -426,9 +501,15 @@ export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodT
   [EXAM_SYSTEM_REQUIREMENTS_SETTING.key, EXAM_SYSTEM_REQUIREMENTS_SETTING.schema],
   [EXAM_RESUME_POLICY_SETTING.key, EXAM_RESUME_POLICY_SETTING.schema],
   [EXAM_PROCTORING_POLICY_SETTING.key, EXAM_PROCTORING_POLICY_SETTING.schema],
+<<<<<<< Updated upstream
   [RESULT_DOWNLOAD_SETTING.key, RESULT_DOWNLOAD_SETTING.schema],
   [EXAM_CONCURRENT_SESSION_POLICY_SETTING.key, EXAM_CONCURRENT_SESSION_POLICY_SETTING.schema],
   [IMPROVEMENT_PLAN_CONFIG_SETTING.key, IMPROVEMENT_PLAN_CONFIG_SETTING.schema],
   [CERTIFICATE_RULES_SETTING.key, CERTIFICATE_RULES_SETTING.schema],
   [LEADERBOARD_PRIVACY_SETTING.key, LEADERBOARD_PRIVACY_SETTING.schema],
+=======
+  [EXAM_IDENTITY_VERIFICATION_SETTING.key, EXAM_IDENTITY_VERIFICATION_SETTING.schema],
+  [EXAM_WEBCAM_MONITORING_SETTING.key, EXAM_WEBCAM_MONITORING_SETTING.schema],
+  [PROCTORING_RETENTION_SETTING.key, PROCTORING_RETENTION_SETTING.schema],
+>>>>>>> Stashed changes
 ]);

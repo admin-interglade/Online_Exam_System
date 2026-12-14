@@ -1,5 +1,7 @@
 import { type ProctorEventInput } from '@/types/exam-runner';
 
+import { newEventId } from './proctor-monitor';
+
 /**
  * Disconnect and reconnect events wait here until the server can be reached again, then go out
  * in the order they happened (with their real times, which the server clamps). One continuous
@@ -20,6 +22,7 @@ export class NetworkEventLog {
     this.open = true;
     this.queue.push({
       eventType: 'NETWORK_DISCONNECTED',
+      eventId: newEventId(),
       occurredAt: at.toISOString(),
       ...(connectionType ? { metadata: { connectionType } } : {}),
     });
@@ -30,6 +33,7 @@ export class NetworkEventLog {
     this.open = false;
     this.queue.push({
       eventType: 'NETWORK_RECONNECTED',
+      eventId: newEventId(),
       occurredAt: at.toISOString(),
       metadata: { pendingAnswers, ...(connectionType ? { connectionType } : {}) },
     });

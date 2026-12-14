@@ -13,7 +13,7 @@ import {
   StaticFeatureFlagProvider,
 } from '../../src/config/settings.js';
 import { createDatabase } from '../../src/database/client.js';
-import { createIntegrations } from '../../src/integrations/index.js';
+import { createIntegrations, type Integrations } from '../../src/integrations/index.js';
 import { DbSessionResolver } from '../../src/modules/auth/index.js';
 import { DbTenantSettingsProvider } from '../../src/modules/system-settings/index.js';
 import { AuditService, InMemoryAuditSink } from '../../src/observability/audit/audit-service.js';
@@ -90,10 +90,15 @@ export interface TestAppOptions {
   readonly databaseAudit?: boolean;
   /** Registers extra routes (e.g. a probe route) on the root router. */
   readonly routes?: (app: App) => void;
+<<<<<<< Updated upstream
   /** The cache (default: disabled, every read goes to PostgreSQL). */
   readonly cache?: CacheService;
   /** The queue runtime (default: the PostgreSQL broker on the test database). */
   readonly queue?: (db: TestDb) => QueueRuntime;
+=======
+  /** Replaces individual integration adapters (e.g. a face-match provider that mismatches). */
+  readonly integrations?: Partial<Integrations>;
+>>>>>>> Stashed changes
 }
 
 type TestDb = ReturnType<typeof createDatabase>['db'];
@@ -175,7 +180,7 @@ export async function buildTestApp(options: TestAppOptions = {}) {
     config,
     logger,
     db: database.db,
-    integrations: createIntegrations(config, logger),
+    integrations: { ...createIntegrations(config, logger), ...options.integrations },
     audit: new AuditService(
       options.databaseAudit ? new DatabaseAuditSink(database.db, auditSink) : auditSink,
     ),

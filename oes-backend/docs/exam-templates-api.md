@@ -192,3 +192,9 @@ version unchanged.
 Applying navigation,
 timing, negative marking, passing and progression rules during an exam; unpublish, archive and
 delete; a diff between versions.
+
+## Violation rules
+
+`violationRules` (nullable, optional) configures weighted events and thresholds for proctoring; Portal Admins only, never
+together with `proctoringPolicy`, copied to new versions and captured by attempts at start. See
+docs/proctoring-rules-api.md.

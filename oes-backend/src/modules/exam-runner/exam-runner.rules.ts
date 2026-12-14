@@ -19,7 +19,6 @@ export type QuestionType = (typeof SUPPORTED_TYPES)[number];
 export const WARNING_THRESHOLDS_SECONDS = [600, 300, 60] as const;
 
 export const MAX_PROCTOR_EVENTS = 200;
-export const PROCTOR_RETENTION_DAYS = 90;
 
 export const PROCTOR_EVENT_TYPES = [
   'FULLSCREEN_EXIT',
@@ -32,8 +31,96 @@ export const PROCTOR_EVENT_TYPES = [
   'NETWORK_DISCONNECTED',
   'NETWORK_RECONNECTED',
   'OTHER',
+  'RIGHT_CLICK',
+  'KEYBOARD_SHORTCUT',
+  'WINDOW_RESIZE',
+  'PAGE_RELOAD',
+  'MULTIPLE_DISPLAYS',
+  'AUDIO_ACTIVITY',
 ] as const;
 export type ProctorEventType = (typeof PROCTOR_EVENT_TYPES)[number];
+
+/**
+ * Written by the server from the analysis of a webcam snapshot (docs/exam-monitoring-api.md),
+ * never accepted from the browser: the evidence and the detection stay together.
+ */
+export const DETECTION_EVENT_TYPES = [
+  'NO_FACE',
+  'MULTIPLE_FACES',
+  'FACE_TURNED_AWAY',
+  'FACE_MISMATCH',
+] as const;
+export type DetectionEventType = (typeof DETECTION_EVENT_TYPES)[number];
+export type RecordedEventType = ProctorEventType | DetectionEventType;
+
+/** COPY_PASTE `metadata.action`. */
+export const CLIPBOARD_ACTIONS = ['copy', 'cut', 'paste'] as const;
+
+/**
+ * KEYBOARD_SHORTCUT `metadata.shortcut`: the shortcuts the browser recognizes. PRINT_SCREEN is
+ * reported after the fact (a browser cannot block a system screenshot); DEVTOOLS covers F12 and
+ * Ctrl/Cmd+Shift+I/J/C (Cmd+Option on a Mac); the others are the browser's copy, cut, paste,
+ * print, save and view-source commands.
+ */
+export const KEYBOARD_SHORTCUTS = [
+  'COPY',
+  'CUT',
+  'PASTE',
+  'PRINT',
+  'SAVE',
+  'VIEW_SOURCE',
+  'DEVTOOLS',
+  'PRINT_SCREEN',
+] as const;
+
+/**
+ * The metadata a new browser event type accepts (key -> allowed values or 'number'). Unknown keys
+ * are rejected for these types; the older types keep their free-form metadata.
+ */
+export const EVENT_METADATA_RULES: Partial<
+  Record<ProctorEventType, Record<string, readonly string[] | 'number' | 'boolean'>>
+> = {
+  COPY_PASTE: { action: CLIPBOARD_ACTIONS },
+  RIGHT_CLICK: {},
+  KEYBOARD_SHORTCUT: { shortcut: KEYBOARD_SHORTCUTS },
+  WINDOW_RESIZE: {
+    width: 'number',
+    height: 'number',
+    screenWidth: 'number',
+    screenHeight: 'number',
+  },
+  PAGE_RELOAD: { navigationType: ['reload', 'back_forward', 'navigate'] },
+  MULTIPLE_DISPLAYS: { extended: 'boolean' },
+  AUDIO_ACTIVITY: { durationSeconds: 'number', peakLevel: 'number' },
+};
+
+/** Why a metadata object does not fit its event type, or null when it does. */
+export function metadataProblem(
+  type: ProctorEventType,
+  metadata: Record<string, string | number | boolean> | undefined,
+): string | null {
+  const rules = EVENT_METADATA_RULES[type];
+  if (!rules || metadata === undefined) return null;
+  // COPY_PASTE predates the rules: only `action` is checked, other keys stay allowed.
+  const strict = type !== 'COPY_PASTE';
+  for (const [key, value] of Object.entries(metadata)) {
+    const rule = rules[key];
+    if (rule === undefined) {
+      if (strict) return `"${key}" is not allowed for ${type}`;
+      continue;
+    }
+    if (rule === 'number') {
+      if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > 100_000) {
+        return `"${key}" must be a number from 0 to 100000`;
+      }
+    } else if (rule === 'boolean') {
+      if (typeof value !== 'boolean') return `"${key}" must be true or false`;
+    } else if (typeof value !== 'string' || !rule.includes(value)) {
+      return `"${key}" must be one of ${rule.join(', ')}`;
+    }
+  }
+  return null;
+}
 
 /** Written by the server only (a client sending one is a validation error). */
 export const SERVER_EVENT_TYPES = ['EXAM_RESUMED', 'SESSION_STARTED', 'SESSION_ENDED'] as const;
@@ -41,7 +128,10 @@ export type ServerEventType = (typeof SERVER_EVENT_TYPES)[number];
 
 /**
  * The events that count as proctoring violations (docs/exam-submission-api.md, decision 5). A
- * focus blur, a network outage and the session events are not violations.
+ * focus blur, a network outage, a resize, a reload, a second display and the session events are
+ * not violations: they are recorded as signals for the reviewer (INFO or WARNING). A turned-away
+ * face, a potential face mismatch and audio activity are not violations either: an automated
+ * detection is never proof, so they are review signals (a mismatch is flagged CRITICAL).
  */
 export const VIOLATION_TYPES = [
   'FULLSCREEN_EXIT',
@@ -51,6 +141,8 @@ export const VIOLATION_TYPES = [
   'CAMERA_LOST',
   'NO_FACE',
   'MULTIPLE_FACES',
+  'RIGHT_CLICK',
+  'KEYBOARD_SHORTCUT',
 ] as const;
 export const isViolation = (type: string): boolean =>
   (VIOLATION_TYPES as readonly string[]).includes(type);
@@ -92,7 +184,7 @@ export function remainingSeconds(expiresAt: Date, now: Date): number {
  * `priorViolations` is the number of violations stored before this event.
  */
 export function proctorSeverity(
-  type: ProctorEventType,
+  type: RecordedEventType,
   priorViolations: number,
   policy: { enabled: boolean; flagAfter: number },
 ): 'INFO' | 'WARNING' | 'CRITICAL' {
@@ -100,10 +192,12 @@ export function proctorSeverity(
     type === 'WINDOW_BLUR' ||
     type === 'NETWORK_LOST' ||
     type === 'NETWORK_DISCONNECTED' ||
-    type === 'NETWORK_RECONNECTED'
+    type === 'NETWORK_RECONNECTED' ||
+    type === 'WINDOW_RESIZE'
   ) {
     return 'INFO';
   }
+  if (type === 'FACE_MISMATCH') return 'CRITICAL';
   if (isViolation(type) && policy.enabled && priorViolations + 1 >= policy.flagAfter) {
     return 'CRITICAL';
   }

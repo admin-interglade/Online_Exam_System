@@ -24,6 +24,16 @@ import {
   type TieBreaker,
 } from '@/types/exam-templates';
 
+import {
+  isRuleField,
+  ruleFieldLabel,
+  ruleFormField,
+  type RulesValues,
+  rulesValues,
+  toViolationRules,
+  validateRules,
+} from './rules-model';
+
 /*
  * The editor's form state. Inputs are kept as the text the administrator typed, so nothing is
  * rounded, clamped or rewritten behind their back; numbers are only produced by
@@ -45,7 +55,7 @@ export interface SectionValues {
   readonly minimumScore: string;
 }
 
-export interface TemplateValues {
+export interface TemplateValues extends RulesValues {
   readonly name: string;
   readonly categoryId: string | null;
   readonly examLevelId: string | null;
@@ -134,6 +144,7 @@ export function emptyTemplate(): TemplateValues {
     progressionValue: '',
     ...resumeValues(DEFAULT_RESUME_POLICY),
     ...proctoringValues(DEFAULT_PROCTORING_POLICY),
+    ...rulesValues(null),
     ...scoringValues(DEFAULT_SCORING_CONFIG),
     sections: [emptySection()],
   };
@@ -214,6 +225,7 @@ export function valuesFromTemplate(template: ExamTemplate): TemplateValues {
     progressionValue: numberText(template.progression.value),
     ...resumeValues(template.resumePolicy ?? DEFAULT_RESUME_POLICY),
     ...proctoringValues(template.proctoringPolicy ?? DEFAULT_PROCTORING_POLICY),
+    ...rulesValues(template.violationRules),
     ...scoringValues(template.scoringConfig ?? DEFAULT_SCORING_CONFIG),
     sections: template.sections.map((section) => ({
       key: nextKey(),
@@ -381,7 +393,8 @@ export function validateTemplate(
     }
   }
 
-  if (values.proctorEnabled) {
+  if (values.proctorMode === 'CUSTOM') Object.assign(errors, validateRules(values));
+  else if (values.proctorEnabled) {
     const max = parseWhole(values.maxViolations);
     const flag = parseWhole(values.flagAfter);
     if (blank(values.maxViolations)) errors.maxViolations = 'Enter the number of violations.';
@@ -486,7 +499,13 @@ function toSection(section: SectionValues): TemplateSectionInput {
  * The request body. Call only with values `validateTemplate` accepted. It holds exactly the
  * fields of the backend schema: no status, version or validation result is ever sent.
  */
-export function toConfiguration(values: TemplateValues): TemplateConfiguration {
+export function toConfiguration(
+  values: TemplateValues,
+  /** Whether the caller may change violation rules (Portal Admins); otherwise they are not sent. */
+  options: { rules?: boolean } = {},
+): TemplateConfiguration {
+  const custom = values.proctorMode === 'CUSTOM';
+  const rules = options.rules ?? true;
   return {
     name: values.name.trim(),
     categoryId: values.categoryId ?? '',
@@ -515,16 +534,19 @@ export function toConfiguration(values: TemplateValues): TemplateConfiguration {
       allowBrowserRestart: values.allowBrowserRestart,
       timerContinuesWhileOffline: true,
     },
-    proctoringPolicy: {
-      enabled: values.proctorEnabled,
-      maxViolations: values.proctorEnabled
-        ? parseWhole(values.maxViolations)
-        : DEFAULT_PROCTORING_POLICY.maxViolations,
-      flagAfter: values.proctorEnabled
-        ? parseWhole(values.flagAfter)
-        : DEFAULT_PROCTORING_POLICY.flagAfter,
-      action: values.proctorAction,
-    },
+    proctoringPolicy: custom
+      ? null
+      : {
+          enabled: values.proctorEnabled,
+          maxViolations: values.proctorEnabled
+            ? parseWhole(values.maxViolations)
+            : DEFAULT_PROCTORING_POLICY.maxViolations,
+          flagAfter: values.proctorEnabled
+            ? parseWhole(values.flagAfter)
+            : DEFAULT_PROCTORING_POLICY.flagAfter,
+          action: values.proctorAction,
+        },
+    ...(rules ? { violationRules: custom ? toViolationRules(values) : null } : {}),
     scoringConfig: {
       scorePrecision: parseWhole(values.scorePrecision),
       percentagePrecision: parseWhole(values.percentagePrecision),
@@ -547,12 +569,16 @@ export function sameValues(a: TemplateValues, b: TemplateValues): boolean {
     JSON.stringify({
       ...values,
       sections: values.sections.map((section) => ({ ...section, key: '' })),
+      ruleEvents: values.ruleEvents.map((event) => ({ ...event, key: '' })),
+      ruleThresholds: values.ruleThresholds.map((threshold) => ({ ...threshold, key: '' })),
     });
   return comparable(a) === comparable(b);
 }
 
 /** Maps a backend field path (request body) to the form's field path. */
 export function toFormField(field: string): string {
+  const rule = ruleFormField(field);
+  if (rule !== null) return rule;
   if (field.startsWith('negativeMarking')) return 'negativeMarks';
   if (field.startsWith('passing')) return 'passPercentage';
   if (field.startsWith('progression')) return 'progressionValue';
@@ -600,7 +626,8 @@ const SECTION_FIELDS = new Set([
 ]);
 
 /** True when the form has a control for this path, so the summary can link to it. */
-export function isFormField(path: string, sectionCount: number): boolean {
+export function isFormField(path: string, sectionCount: number, rules?: RulesValues): boolean {
+  if (rules && isRuleField(path, rules)) return true;
   const section = /^sections\.(\d+)\.(\w+)$/.exec(path);
   if (section) return Number(section[1]) < sectionCount && SECTION_FIELDS.has(section[2] ?? '');
   return KNOWN_FIELDS.has(path);
@@ -623,7 +650,11 @@ export interface ServerErrors {
  * messages for administrators (docs/exam-templates-api.md); schema-level wording such as
  * "is not a known category" is replaced with the screen's own copy.
  */
-export function serverErrors(error: unknown, sectionCount: number): ServerErrors {
+export function serverErrors(
+  error: unknown,
+  sectionCount: number,
+  rules?: RulesValues,
+): ServerErrors {
   const apiError: ApiError = normalizeApiError(error);
   const fields: Record<string, string> = {};
   const general: string[] = [];
@@ -632,7 +663,7 @@ export function serverErrors(error: unknown, sectionCount: number): ServerErrors
     const message = /^[a-z]/.test(issue)
       ? (OWN_COPY[path] ?? 'This value is not accepted.')
       : issue;
-    if (isFormField(path, sectionCount)) fields[path] ??= message;
+    if (isFormField(path, sectionCount, rules)) fields[path] ??= message;
     else if (issue !== '') general.push(issue);
   }
   return { fields, general };
@@ -669,6 +700,8 @@ const FIELD_LABEL: Readonly<Record<string, string>> = {
 
 /** A readable name for a field path, e.g. "Section 2: Question count". */
 export function fieldLabel(path: string): string {
+  const rule = ruleFieldLabel(path);
+  if (rule !== null) return rule;
   const section = /^sections\.(\d+)\.(\w+)$/.exec(path);
   if (section) {
     return `Section ${String(Number(section[1]) + 1)}: ${SECTION_FIELD_LABEL[section[2] ?? ''] ?? 'Value'}`;

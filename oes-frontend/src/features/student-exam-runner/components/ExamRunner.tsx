@@ -1,13 +1,17 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Alert } from '@/components/alerts/Alert';
 import { ConfirmDialog } from '@/components/modals/ConfirmDialog';
-import { type AttemptData } from '@/types/exam-runner';
+import { type AttemptData, type RuleAction } from '@/types/exam-runner';
 
 import { useFullscreen } from '../browser-fullscreen';
+import { consequenceMessage, warningMessage } from '../proctor-monitor';
 import { useExamController } from '../use-exam-controller';
 import { useProctoring } from '../use-proctoring';
+import { useWebcamMonitoring } from '../webcam/use-webcam-monitoring';
+import { WebcamPanel } from '../webcam/WebcamPanel';
 import { FullscreenGate } from './FullscreenGate';
+import { PausedOverlay } from './PausedOverlay';
 import { QuestionPalette } from './QuestionPalette';
 import { QuestionPanel } from './QuestionPanel';
 import { ResumeBlockedView } from './ResumeBlockedView';
@@ -19,6 +23,14 @@ import { SubmitFlow } from './SubmitFlow';
 import { SubmittedView } from './SubmittedView';
 
 import styles from '../ExamRunner.module.css';
+
+const RULE_NOTICE_TITLE: Readonly<Record<RuleAction, string>> = {
+  WARN: 'Proctoring warning',
+  FINAL_WARNING: 'Final warning',
+  FLAG_FOR_REVIEW: 'Flagged for review',
+  PAUSE: 'Exam paused',
+  AUTO_SUBMIT: 'Exam submitted',
+};
 
 interface ExamRunnerProps {
   initial: AttemptData;
@@ -36,13 +48,42 @@ export function ExamRunner({ initial, reload }: ExamRunnerProps) {
   const gated = data.fullscreenRequired && !finished;
   if (fullscreen.active && !wasFullscreen) setWasFullscreen(true);
 
-  useProctoring({
+  // Where the student is and how to take a snapshot, read when an event happens (the webcam hook
+  // needs the proctoring hook's report, so the capture goes through a ref).
+  const activeRef = useRef(active);
+  const captureRef = useRef<((eventType: string) => string | null) | null>(null);
+  useEffect(() => {
+    activeRef.current = active;
+  }, [active]);
+  const context = useCallback(() => {
+    const current = activeRef.current;
+    return current ? { questionId: current.questionId, sectionId: current.sectionId } : {};
+  }, []);
+  const capture = useCallback((eventType: string) => captureRef.current?.(eventType) ?? null, []);
+
+  const proctor = useProctoring({
+    attemptId: data.attemptId,
     enabled: data.proctoringEnabled || data.fullscreenRequired,
     running: finished === null,
-    post: (event) => exam.recordProctorEvent(event),
+    sending: !exam.replaced,
+    send: exam.recordProctorEvents,
+    context,
+    capture,
     fullscreenActive: fullscreen.active,
     fullscreenRequired: data.fullscreenRequired,
+    policy: data.proctoringPolicy,
   });
+  const webcam = useWebcamMonitoring({
+    attemptId: data.attemptId,
+    running: finished === null,
+    upload: exam.recordSnapshot,
+    report: proctor.report,
+  });
+  // A violation the page saw also takes a snapshot right away (the monitor spaces them out).
+  const { captureNow } = webcam;
+  useEffect(() => {
+    captureRef.current = captureNow;
+  }, [captureNow]);
 
   if (finished) {
     return (
@@ -51,7 +92,7 @@ export function ExamRunner({ initial, reload }: ExamRunnerProps) {
   }
   if (exam.blocked) return <ResumeBlockedView error={exam.blocked} />;
 
-  const covered = gated && !fullscreen.active;
+  const covered = (gated && !fullscreen.active) || exam.paused !== null;
   const locked = exam.timeUp || covered || exam.replaced;
   const pendingList = [...exam.pending.entries()];
   const unsaved = new Set(pendingList.map(([id]) => id));
@@ -117,11 +158,36 @@ export function ExamRunner({ initial, reload }: ExamRunnerProps) {
             Your exam is being submitted. Please wait.
           </Alert>
         ) : null}
+        {proctor.warning ? (
+          <Alert
+            key={proctor.warning.id}
+            status="warning"
+            title={warningMessage(proctor.warning.eventType, proctor.warning.detail)}
+            onDismiss={proctor.dismiss}
+          >
+            {consequenceMessage(
+              proctor.warning.violation,
+              proctor.warning.policy,
+              proctor.warning.count,
+            )}
+          </Alert>
+        ) : null}
+        {exam.ruleNotice ? (
+          <Alert
+            status={exam.ruleNotice.action === 'WARN' ? 'warning' : 'error'}
+            title={RULE_NOTICE_TITLE[exam.ruleNotice.action]}
+            onDismiss={exam.dismissRuleNotice}
+          >
+            <span role="alert">{exam.ruleNotice.message}</span>
+          </Alert>
+        ) : null}
         {exam.notice ? (
           <Alert status="error" onDismiss={exam.dismissNotice}>
             {exam.notice}
           </Alert>
         ) : null}
+
+        <WebcamPanel monitoring={webcam} />
 
         <SectionTabs
           sections={data.sections}
@@ -170,7 +236,9 @@ export function ExamRunner({ initial, reload }: ExamRunnerProps) {
 
       {exam.replaced ? <SessionReplacedOverlay onTakeOver={exam.takeOver} /> : null}
 
-      {covered && !exam.replaced ? (
+      {exam.paused && !exam.replaced ? <PausedOverlay paused={exam.paused} /> : null}
+
+      {covered && !exam.paused && !exam.replaced ? (
         <FullscreenGate
           supported={fullscreen.supported}
           refused={fullscreen.refused}

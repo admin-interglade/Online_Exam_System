@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 
 import { useExamRunnerActions } from '@/hooks/use-exam-runner';
+import { examMonitoringService } from '@/services/student-exam-runner/exam-monitoring-service';
 import { examRunnerService } from '@/services/student-exam-runner/exam-runner-service';
+import { type SnapshotResult, type SnapshotUpload } from '@/types/exam-monitoring';
 import {
   type AttemptData,
+  type DeviceInfo,
   type NavigateResult,
   type PaletteStatus,
+  type PausedState,
+  type ProctorBatchResult,
   type ProctorEventInput,
+  type RuleActionNotice,
   type RunnerAnswer,
   type RunnerAttemptStatus,
   type RunnerQuestion,
@@ -155,6 +161,7 @@ export function initialQuestionId(data: AttemptData): string {
 }
 
 const SYNC_INTERVAL_MS = 20_000;
+const PAUSED_SYNC_INTERVAL_MS = 10_000;
 const NUMERIC_DEBOUNCE_MS = 600;
 const AUTO_SUBMIT_RETRY_MS = 3_000;
 /** How a lost connection is retried during a submit (same idempotency key). Tests shorten it. */
@@ -196,6 +203,11 @@ export interface ExamController {
   /** Message about a refused or failed action; cleared by the next action. */
   notice: string | null;
   dismissNotice: () => void;
+  /** The last thing a proctoring rule did (a warning, a final warning, a flag). */
+  ruleNotice: RuleActionNotice | null;
+  dismissRuleNotice: () => void;
+  /** Set while a proctoring rule holds the exam paused: the clock is frozen, answers wait. */
+  paused: PausedState | null;
   pending: ReadonlyMap<string, PendingAnswer>;
   /** The answer to show for a question: the unsaved one while it is not saved yet. */
   answerOf: (question: RunnerQuestion) => RunnerAnswer | null;
@@ -220,7 +232,13 @@ export interface ExamController {
   submit: () => Promise<SubmitResult>;
   /** The page asked to leave while something is unsaved or the exam runs. */
   protectsLeaving: boolean;
-  recordProctorEvent: (event: ProctorEventInput) => Promise<unknown>;
+  /** Sends a batch of proctoring events; a forced submission it caused ends the exam on screen. */
+  recordProctorEvents: (
+    events: ProctorEventInput[],
+    device: DeviceInfo,
+  ) => Promise<ProctorBatchResult>;
+  /** Uploads a webcam snapshot; a forced submission it caused ends the exam on screen. */
+  recordSnapshot: (snapshot: SnapshotUpload) => Promise<SnapshotResult>;
 }
 
 interface ControllerInput {
@@ -296,6 +314,12 @@ export function useExamController({ initial, reload }: ControllerInput): ExamCon
   const browserOnlineRef = useRef(navigator.onLine);
   const reachableRef = useRef(true);
   const [warningDismissed, setWarningDismissed] = useState<number | null>(null);
+  const [ruleNotice, setRuleNotice] = useState<RuleActionNotice | null>(null);
+  const [paused, setPaused] = useState<PausedState | null>(initial.paused);
+  const pausedRef = useRef(paused);
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
 
   useEffect(() => {
     actionsRef.current = actions;
@@ -374,6 +398,35 @@ export function useExamController({ initial, reload }: ControllerInput): ExamCon
     [finish],
   );
 
+  const recordProctorEvents = useCallback(
+    async (events: ProctorEventInput[], device: DeviceInfo) => {
+      const result = await examRunnerService.recordProctorEvents(attemptId, events, device);
+      if (result.attemptStatus !== 'IN_PROGRESS' && !finishedRef.current) {
+        finish(finishedFromStatus(result.attemptStatus));
+      }
+      // The submission screen explains an automatic submission; anything else is shown here.
+      const shown = result.actions.filter((item) => item.action !== 'AUTO_SUBMIT').at(-1);
+      if (shown) setRuleNotice(shown);
+      if (result.paused && pausedRef.current === null) {
+        const pause = result.actions.find((item) => item.action === 'PAUSE');
+        setPaused({ since: new Date().toISOString(), reason: pause?.message ?? null });
+      }
+      return result;
+    },
+    [attemptId, finish],
+  );
+
+  const recordSnapshot = useCallback(
+    async (snapshot: SnapshotUpload) => {
+      const result = await examMonitoringService.uploadSnapshot(attemptId, snapshot);
+      if (result.attemptStatus !== null && !finishedRef.current) {
+        finish(finishedFromStatus(result.attemptStatus));
+      }
+      return result;
+    },
+    [attemptId, finish],
+  );
+
   /** Updates what the screen knows about the connection; reports an outage once. */
   const recompute = useCallback(
     (reload?: () => void) => {
@@ -406,6 +459,8 @@ export function useExamController({ initial, reload }: ControllerInput): ExamCon
         deadlineMs: parseDeadline(status.expiresAt),
       };
       setRemaining(remainingSeconds(clock.current.deadlineMs, Date.now(), clock.current.offsetMs));
+      // The server decides when a pause ends (a reviewer lets the exam continue).
+      setPaused(status.status === 'IN_PROGRESS' ? status.paused : null);
       if (status.status !== 'IN_PROGRESS') {
         finish(finishedFromStatus(status.status, status.submittedAt));
       }
@@ -601,8 +656,19 @@ export function useExamController({ initial, reload }: ControllerInput): ExamCon
   const timeUp = remaining === 0;
   const running = state.finished === null;
 
+  // While paused the server's clock is frozen: ask it often whether the exam may continue.
+  useEffect(() => {
+    if (paused === null) return;
+    const timer = setInterval(() => void sync(), PAUSED_SYNC_INTERVAL_MS);
+    return () => {
+      clearInterval(timer);
+    };
+  }, [paused, sync]);
+
   useEffect(() => {
     const timer = setInterval(() => {
+      // Paused: the time left stays where the server froze it.
+      if (pausedRef.current !== null) return;
       setRemaining(remainingSeconds(clock.current.deadlineMs, Date.now(), clock.current.offsetMs));
     }, 1000);
     return () => {
@@ -899,6 +965,11 @@ export function useExamController({ initial, reload }: ControllerInput): ExamCon
     dismissNotice: () => {
       setNotice(null);
     },
+    ruleNotice,
+    dismissRuleNotice: () => {
+      setRuleNotice(null);
+    },
+    paused,
     pending,
     answerOf,
     pendingMove,
@@ -920,6 +991,7 @@ export function useExamController({ initial, reload }: ControllerInput): ExamCon
     submitRetrying,
     submit,
     protectsLeaving,
-    recordProctorEvent: postProctorEvent,
+    recordProctorEvents,
+    recordSnapshot,
   };
 }

@@ -10,6 +10,7 @@ import { markEligibilityUsed } from '../level-eligibility/index.js';
 
 import { ExamRunnerRepository, type SubmissionRow } from './exam-runner.repository.js';
 import type { SubmissionType } from './exam-runner.tables.js';
+import { effectiveRules, violationTypesOf } from './rule-engine.js';
 
 /**
  * The single exam finalization flow (docs/exam-submission-api.md). A manual submit, an expiry
@@ -241,7 +242,10 @@ export async function finalizeExamAttempt(
       },
     },
   ];
-  const counts = await repository.proctorCounts(attempt.id);
+  const counts = await repository.proctorCounts(
+    attempt.id,
+    violationTypesOf(effectiveRules(attempt)),
+  );
   if (counts.critical > 0) {
     events.push({
       action: 'exam-attempts.proctor-flagged',

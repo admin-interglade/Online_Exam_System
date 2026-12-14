@@ -30,6 +30,7 @@ import { paymentManagementModule } from '@/features/payment-management/routes';
 import { paymentReconciliationModule } from '@/features/payment-reconciliation/routes';
 import { paymentsModule } from '@/features/payments/routes';
 import { practiceTestModule } from '@/features/practice-test/routes';
+import { proctoringReviewModule } from '@/features/proctoring-review/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
 import { questionImportModule } from '@/features/question-import/routes';
 import { registrationModule } from '@/features/registration/routes';
@@ -88,6 +89,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   studentResultsModule,
   examSchedulingModule,
   examEvaluationModule,
+  proctoringReviewModule,
   levelEligibilityModule,
   level3Module,
   level3ResultsModule,

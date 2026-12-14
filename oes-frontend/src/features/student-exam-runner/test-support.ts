@@ -1,4 +1,12 @@
-import { type AttemptData, type RunnerQuestion, type RunnerSection } from '@/types/exam-runner';
+import {
+  type AttemptData,
+  type ProctorBatchResult,
+  type ProctorEventInput,
+  type ProctorEventResult,
+  type ProctoringStanding,
+  type RunnerQuestion,
+  type RunnerSection,
+} from '@/types/exam-runner';
 
 /** Fixtures for the exam runner tests. Not used by the app. */
 
@@ -67,6 +75,8 @@ export function attempt(overrides: Partial<AttemptData> = {}): AttemptData {
     fullscreenRequired: false,
     warningThresholdsSeconds: [600, 300, 60],
     proctoringEnabled: false,
+    proctoringPolicy: null,
+    paused: null,
     totals: { questions: 4, answered: 0, markedForReview: 0, notVisited: 4 },
     resumeCount: 0,
     maxResumes: 5,
@@ -77,13 +87,76 @@ export function attempt(overrides: Partial<AttemptData> = {}): AttemptData {
   };
 }
 
+/** A proctoring policy as the server captured it on the attempt. */
+export function standing(overrides: Partial<ProctoringStanding> = {}): ProctoringStanding {
+  return {
+    policyEnabled: true,
+    maxViolations: 5,
+    flagAfter: 3,
+    action: 'FORCE_SUBMIT',
+    violationCount: 0,
+    ...overrides,
+  };
+}
+
+/** What the server answers to a recorded event (`violationCount` includes it). */
+export function proctorResult(
+  overrides: Partial<ProctorEventResult> = {},
+  standingOverrides: Partial<ProctoringStanding> & { violation?: boolean } = {},
+): ProctorEventResult {
+  const { violation = true, ...rest } = standingOverrides;
+  return {
+    recorded: true,
+    attemptStatus: null,
+    duplicate: false,
+    standing: { ...standing({ violationCount: 1, ...rest }), violation },
+    actions: [],
+    paused: false,
+    ...overrides,
+  };
+}
+
+/**
+ * What the server answers to a batch: every event STORED (a violation when the page would count
+ * it), with the standing after the batch.
+ */
+export function batchResult(
+  events: readonly ProctorEventInput[],
+  overrides: Partial<Omit<ProctorBatchResult, 'standing'>> = {},
+  standingOverrides: Partial<ProctoringStanding> = {},
+): ProctorBatchResult {
+  const violations = new Set([
+    'TAB_SWITCH',
+    'FULLSCREEN_EXIT',
+    'COPY_PASTE',
+    'RIGHT_CLICK',
+    'KEYBOARD_SHORTCUT',
+    'CAMERA_DENIED',
+    'CAMERA_LOST',
+  ]);
+  return {
+    results: events.map((event) => ({
+      eventId: event.eventId ?? '',
+      status: 'STORED' as const,
+      violation: violations.has(event.eventType),
+    })),
+    attemptStatus: 'IN_PROGRESS',
+    actions: [],
+    paused: false,
+    late: false,
+    standing: standing({ violationCount: 1, ...standingOverrides }),
+    ...overrides,
+  };
+}
+
 /** The server's JSON for an attempt (what the parsers read). */
 export function attemptJson(data: AttemptData = attempt()) {
   return {
     data: {
       ...data,
-      proctoring: { enabled: data.proctoringEnabled },
+      proctoring: { enabled: data.proctoringEnabled, ...data.proctoringPolicy },
       proctoringEnabled: undefined,
+      proctoringPolicy: undefined,
     },
   };
 }

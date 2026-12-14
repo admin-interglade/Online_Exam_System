@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { attemptJson } from '@/features/student-exam-runner/test-support';
+import { attempt, attemptJson, standing } from '@/features/student-exam-runner/test-support';
 import { ApiError } from '@/services/api/api-error';
 
 import {
   parseAttempt,
   parseNavigate,
+  parseProctorBatch,
   parseProctorRecorded,
   parseResume,
   parseSaveAnswer,
@@ -343,13 +344,117 @@ describe('submission responses', () => {
     expect(parseProctorRecorded({ data: { recorded: true } })).toEqual({
       recorded: true,
       attemptStatus: null,
+      duplicate: false,
+      standing: null,
+      actions: [],
+      paused: false,
     });
     expect(
       parseProctorRecorded({ data: { recorded: true, attemptStatus: 'FORCED_SUBMITTED' } }),
-    ).toEqual({ recorded: true, attemptStatus: 'FORCED_SUBMITTED' });
+    ).toMatchObject({ recorded: true, attemptStatus: 'FORCED_SUBMITTED' });
     expect(() => parseProctorRecorded({ data: { recorded: true, attemptStatus: 'X' } })).toThrow(
       ApiError,
     );
+  });
+
+  it('reads what the server did with each event of a batch, and the standing', () => {
+    const answer = {
+      results: [
+        { eventId: 'pe-1', status: 'STORED', reason: null, severity: 'WARNING', violation: true },
+        { eventId: 'pe-2', status: 'DUPLICATE', reason: null, severity: null, violation: false },
+      ],
+      attemptStatus: 'IN_PROGRESS',
+      late: false,
+      violationCount: 3,
+      maxViolations: 5,
+      flagAfter: 3,
+      policyEnabled: true,
+      action: 'FLAG_FOR_REVIEW',
+    };
+    expect(parseProctorBatch({ data: answer })).toEqual({
+      results: [
+        { eventId: 'pe-1', status: 'STORED', violation: true },
+        { eventId: 'pe-2', status: 'DUPLICATE', violation: false },
+      ],
+      attemptStatus: 'IN_PROGRESS',
+      late: false,
+      standing: {
+        violationCount: 3,
+        maxViolations: 5,
+        flagAfter: 3,
+        policyEnabled: true,
+        action: 'FLAG_FOR_REVIEW',
+      },
+      actions: [],
+      paused: false,
+    });
+    // What the violation rules did (docs/proctoring-rules-api.md).
+    expect(
+      parseProctorBatch({
+        data: {
+          ...answer,
+          actions: [{ action: 'PAUSE', message: 'Paused for review.' }],
+          paused: true,
+        },
+      }),
+    ).toMatchObject({
+      actions: [{ action: 'PAUSE', message: 'Paused for review.' }],
+      paused: true,
+    });
+    expect(() =>
+      parseProctorBatch({ data: { ...answer, actions: [{ action: 'EXPLODE', message: 'x' }] } }),
+    ).toThrow(ApiError);
+    expect(() =>
+      parseProctorBatch({
+        data: { ...answer, results: [{ eventId: 'pe-1', status: 'LOST', violation: true }] },
+      }),
+    ).toThrow(ApiError);
+  });
+
+  it('reads the server’s violation count and policy with a proctor event', () => {
+    const answer = {
+      recorded: true,
+      duplicate: true,
+      violation: true,
+      violationCount: 2,
+      maxViolations: 5,
+      flagAfter: 3,
+      policyEnabled: true,
+      action: 'FORCE_SUBMIT',
+      severity: 'WARNING',
+    };
+    expect(parseProctorRecorded({ data: answer })).toEqual({
+      recorded: true,
+      attemptStatus: null,
+      duplicate: true,
+      standing: {
+        violation: true,
+        violationCount: 2,
+        maxViolations: 5,
+        flagAfter: 3,
+        policyEnabled: true,
+        action: 'FORCE_SUBMIT',
+      },
+      actions: [],
+      paused: false,
+    });
+    expect(() => parseProctorRecorded({ data: { ...answer, action: 'BAN' } })).toThrow(ApiError);
+    // 0: the attempt's violation rules set no violation limit.
+    expect(
+      parseProctorRecorded({ data: { ...answer, maxViolations: 0, flagAfter: 0 } }),
+    ).toMatchObject({ standing: { maxViolations: 0, flagAfter: 0 } });
+    expect(() => parseProctorRecorded({ data: { ...answer, violationCount: -1 } })).toThrow(
+      ApiError,
+    );
+  });
+
+  it('reads the attempt’s proctoring policy, or none from an older backend', () => {
+    const json = attemptJson(attempt({ proctoringEnabled: true }));
+    expect(parseAttempt(json).proctoringPolicy).toBeNull();
+    const withPolicy = attemptJson(
+      attempt({ proctoringEnabled: true, proctoringPolicy: standing({ violationCount: 2 }) }),
+    );
+    expect(parseAttempt(withPolicy).proctoringPolicy).toEqual(standing({ violationCount: 2 }));
   });
 
   it('reads the recorded submission of a finished attempt, or none', () => {

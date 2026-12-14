@@ -199,6 +199,84 @@ to the Figma designs, using new tokens in `tokens.css` and no new backend routes
 Backend: the `student-dashboard` module no longer declares the `exam_attempts` table in its own
 `student-dashboard.tables.ts` (build fix).
 
+**Pre-exam identity verification (proctoring epic, sub-ticket 1), 2026-12-12.** Backend module
+`exam-identity`: `GET /api/v1/student/exams/:examId/identity-verification` plus
+`POST …/selfie` and `POST …/id-card` (student; base64 images, idempotent per `submissionId`).
+The selfie is compared with the registered profile photo through the new `faceMatch`
+integration port (**mock only: it does not inspect images**), the threshold and the
+mismatch / missing-photo / service-unavailable policies come from the setting
+`exams.identity-verification` (default: required when the exam is proctored, never blocking,
+flagged for review). `POST /start` now refuses (403 `EXAM_NOT_ELIGIBLE`, field
+`IDENTITY_VERIFICATION` / `ID_CARD`) until the gate passes and links the evidence to the new
+attempt. Migration `202612170001` (`exam_identity_verifications`, `exam_identity_evidence`);
+contract in `oes-backend/docs/exam-identity-verification-api.md`. Frontend: an "Identity
+verification" card on the exam start page (`features/student-exam-start/identity/`: camera
+capture with review and retake, server status, optional ID card), and Start Exam also waits for
+the server's identity gate. Reviewer endpoints and screens are not built yet.
+
+**Browser activity monitoring (proctoring epic, sub-ticket 2), 2026-12-12.** `POST
+/student/exam-attempts/:id/proctor-events` gains the types `RIGHT_CLICK`, `KEYBOARD_SHORTCUT`,
+`WINDOW_RESIZE`, `PAGE_RELOAD` and `MULTIPLE_DISPLAYS` (metadata checked per type), an optional
+client `eventId` (stored once per attempt, so retries are safe) and the raw client time
+(`client_occurred_at`; `created_at` is the receipt time). Right-click and keyboard shortcuts now
+count as violations; resize, reload and a second display are review signals only. The response
+and the attempt payload carry the server's violation count and the captured policy. Migration
+`202612180001`; contract in `oes-backend/docs/exam-runner-api.md`. Frontend:
+`features/student-exam-runner/proctor-monitor.ts` (shortcut rules, reload and display
+detection, a retrying event buffer) used by `use-proctoring.ts`, plus a warning alert in the
+runner showing the server's "Violation X of Y". There is no review or retrieval endpoint yet: it
+belongs to the admin review console.
+
+**Webcam snapshots and face/audio detection (proctoring epic, sub-ticket 3), 2026-12-12.** New
+backend module `exam-monitoring`: `GET /student/exam-attempts/:id/monitoring` (the effective
+config), `POST /student/exam-attempts/:id/snapshots` (idempotent on the client `snapshotId`,
+capped per attempt), and the reviewer routes `GET /proctor/exam-attempts/:id/evidence` and
+`.../snapshots/:snapshotId/image` (`proctoring:read`, tenant-checked, audited). The setting
+`exams.webcam-monitoring` tunes interval, image size and quality, face-match cadence and
+threshold, optional audio and the snapshot cap. The server analyses each snapshot through the
+`faceAnalysis` and `faceMatch` integration ports. Both are mock adapters only, so real
+detection needs a provider. `NO_FACE` and `MULTIPLE_FACES` are recorded as violations;
+`FACE_TURNED_AWAY`, `FACE_MISMATCH` and `AUDIO_ACTIVITY` are review signals with a confidence.
+An hourly `proctoring-retention` job purges expired images and events. Migration
+`202612190001`; contract in `oes-backend/docs/exam-monitoring-api.md`. Frontend:
+`features/student-exam-runner/webcam/` (camera and microphone access, a capture scheduler that
+adapts to bandwidth, a bounded upload queue with retries, an on-device face count where the
+browser supports it, and `WebcamPanel` in the runner).
+
+**Proctoring event log (proctoring epic, sub-ticket 4), 2026-12-12.** `POST
+/student/exam-attempts/:id/proctor-events/batch` takes up to 50 events in one transaction. Each
+event comes back STORED, DUPLICATE, DROPPED or REJECTED. Events buffered offline are accepted for
+24 hours after the attempt ended, for review only. Each event now records the student, question
+and section, the browser's snapshot id (`snapshotRef`), its source, IP, user agent, correlation id
+and device details. Severity stays server-assigned. A trigger makes `proctoring_events`
+append-only: only the retention job may delete, in a transaction that sets
+`oes.proctoring_purge`. The new setting `proctoring.retention` (`eventDays`, `snapshotDays`,
+default 90) replaces the old constant. Reviewers get `GET /proctor/exam-attempts/:id/events`
+(filters, cursor paging) and `.../events/:eventId`, both audited. Migration `202612200001`;
+contract and capacity notes in `oes-backend/docs/proctoring-events-api.md`; load-test script
+`oes-backend/scripts/load/proctor-events-load.mjs` (not yet run against staging). Frontend:
+`features/student-exam-runner/proctor-outbox.ts` (a per-attempt outbox in localStorage, shared by
+tabs, sent in batches and replayed after reload or reconnection), used by `use-proctoring.ts`,
+plus `deviceInfo()`; `captureNow` returns the snapshot id that a violation event links to.
+Network disconnect/reconnect events still use the single-event route.
+
+**Proctoring violation rules (proctoring epic, sub-ticket 5), 2026-12-14.** A template version
+can carry `violationRules` (instead of the simple `proctoringPolicy`): event weights, an initial
+integrity score of 100, and thresholds on event count, violation count or score that trigger
+WARN, FINAL_WARNING, FLAG_FOR_REVIEW, PAUSE or AUTO_SUBMIT. Only Portal Admins may set or change
+them (FORBIDDEN otherwise); rules are frozen onto the attempt at start, so later template
+versions never affect it. `rule-engine.ts` (exam-runner) evaluates each stored event in the
+recording transaction; every firing is written to the append-only
+`proctoring_rule_evaluations` table, unique per (attempt, threshold), so replayed, duplicate or
+concurrent events never fire an action twice. A paused attempt refuses answers and submit with
+`ATTEMPT_PAUSED`, its clock is frozen, and an Org/Portal Admin resumes it from
+`POST /proctor/exam-attempts/:id/resume-paused` (time is given back). Reviewers get the review
+queue (`GET /proctor/exam-attempts`) and `GET .../:id/integrity` (audited). Migration
+`202612210001`; contract in `oes-backend/docs/proctoring-rules-api.md`. Frontend:
+`ViolationRulesCard` in the template editor (preset: 3 tab switches give a final warning, 5
+auto-submit), the runner's rule notices and `PausedOverlay`, and the new `proctoring-review`
+feature (`/app/proctoring/review`).
+
 ## Repository layout
 
 ```

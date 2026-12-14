@@ -135,10 +135,27 @@ export interface ExamAttemptsTable {
   forced_at: Date | null;
   /** The rules captured at start (migration 202612160001, docs/level-eligibility-api.md). */
   rules_snapshot: ColumnType<Record<string, unknown> | null, string | null | undefined, string | null>;
+<<<<<<< Updated upstream
   /** The immutable paper the attempt uses (migration 202612170001); null for older attempts. */
   paper_snapshot_id: Generated<string | null>;
   concurrent_session_policy: Generated<string | null>;
   device_fingerprint: Generated<string | null>;
+=======
+  /** Violation rules (migration 202612210001, docs/proctoring-rules-api.md): captured at start. */
+  violation_rules: ColumnType<
+    Record<string, unknown> | null,
+    string | null | undefined,
+    string | null
+  >;
+  /** 100 down to 0 (numeric: a string when read). */
+  integrity_score: ColumnType<string, number | undefined, number>;
+  proctoring_review_status: Generated<'NONE' | 'FLAGGED'>;
+  flagged_at: Date | null;
+  /** Set while the attempt is paused by a rule; the deadline moves by the paused time on resume. */
+  paused_at: Date | null;
+  pause_reason: string | null;
+  pause_count: Generated<number>;
+>>>>>>> Stashed changes
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 }

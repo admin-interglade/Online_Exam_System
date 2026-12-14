@@ -15,10 +15,17 @@ import {
   type FailedAnswer,
   type NavigateResult,
   type PaletteStatus,
+  type PausedState,
+  PROCTOR_BATCH_STATUSES,
+  type ProctorBatchResult,
   type ProctorEventResult,
+  PROCTORING_ACTIONS,
+  type ProctoringStanding,
   type ReceiptResultStatus,
   type ResumeResult,
   type ReviewResult,
+  RULE_ACTIONS,
+  type RuleActionNotice,
   type RunnerAnswer,
   type RunnerAttemptStatus,
   type RunnerQuestion,
@@ -171,6 +178,11 @@ export function parseAttempt(payload: unknown): AttemptData {
       fullscreenRequired: bool(raw.fullscreenRequired),
       warningThresholdsSeconds: list(raw.warningThresholdsSeconds ?? []).map(count),
       proctoringEnabled: proctoring === null ? false : bool(proctoring.enabled),
+      proctoringPolicy:
+        proctoring === null || proctoring.violationCount === undefined
+          ? null
+          : readStanding(proctoring),
+      paused: readPaused(raw.paused),
       totals: readTotals(raw.totals),
       resumeCount: optionalCount(raw.resumeCount),
       maxResumes: optionalCount(raw.maxResumes),
@@ -192,6 +204,7 @@ export function parseStatus(payload: unknown): AttemptStatusData {
       expiresAt: text(raw.expiresAt),
       submittedAt: nullableText(raw.submittedAt),
       autoSubmitted: raw.autoSubmitted === undefined ? false : bool(raw.autoSubmitted),
+      paused: readPaused(raw.paused),
       totals: readTotals(raw.totals),
     };
   });
@@ -368,7 +381,57 @@ export function parseSubmissionReceipt(payload: unknown): SubmissionReceipt {
   });
 }
 
-/** The proctor-event response: whether it was stored, and the attempt's status if it ended. */
+/** 0 for `maxViolations` or `flagAfter`: the attempt's rules have no such limit. */
+function readStanding(raw: Record<string, unknown>): ProctoringStanding {
+  return {
+    policyEnabled: bool(raw.policyEnabled),
+    maxViolations: count(raw.maxViolations),
+    flagAfter: count(raw.flagAfter),
+    action: oneOf(raw.action, PROCTORING_ACTIONS),
+    violationCount: count(raw.violationCount),
+  };
+}
+
+/** Absent from an older backend: not paused. */
+function readPaused(value: unknown): PausedState | null {
+  if (value === undefined || value === null) return null;
+  const raw = record(value);
+  return { since: text(raw.since), reason: nullableText(raw.reason) };
+}
+
+function readActions(value: unknown): RuleActionNotice[] {
+  if (value === undefined || value === null) return [];
+  return list(value).map((item) => {
+    const raw = record(item);
+    return { action: oneOf(raw.action, RULE_ACTIONS), message: text(raw.message) };
+  });
+}
+
+/**
+ * The proctor-event response: whether it was stored (or already was), the attempt's status if it
+ * ended, and the server's violation count with the policy (absent from an older backend).
+ */
+export function parseProctorBatch(payload: unknown): ProctorBatchResult {
+  return parseEnvelope(payload, 'proctor event batch', (data) => {
+    const raw = record(data);
+    return {
+      results: list(raw.results).map((item) => {
+        const result = record(item);
+        return {
+          eventId: text(result.eventId),
+          status: oneOf(result.status, PROCTOR_BATCH_STATUSES),
+          violation: bool(result.violation),
+        };
+      }),
+      attemptStatus: oneOf(raw.attemptStatus, ATTEMPT_STATUSES),
+      late: bool(raw.late),
+      standing: readStanding(raw),
+      actions: readActions(raw.actions),
+      paused: raw.paused === undefined ? false : bool(raw.paused),
+    };
+  });
+}
+
 export function parseProctorRecorded(payload: unknown): ProctorEventResult {
   return parseEnvelope(payload, 'proctor event', (data) => {
     const raw = record(data);
@@ -378,6 +441,13 @@ export function parseProctorRecorded(payload: unknown): ProctorEventResult {
         raw.attemptStatus === undefined || raw.attemptStatus === null
           ? null
           : oneOf(raw.attemptStatus, ATTEMPT_STATUSES),
+      duplicate: raw.duplicate === undefined ? false : bool(raw.duplicate),
+      standing:
+        raw.violationCount === undefined
+          ? null
+          : { ...readStanding(raw), violation: bool(raw.violation) },
+      actions: readActions(raw.actions),
+      paused: raw.paused === undefined ? false : bool(raw.paused),
     };
   });
 }

@@ -6,6 +6,7 @@ import {
   proctoringPolicySchema,
   resumePolicySchema,
   scoringConfigSchema,
+  violationRulesSchema,
 } from '../system-settings/index.js';
 
 import {
@@ -94,6 +95,12 @@ const configurationShape = {
    */
   proctoringPolicy: proctoringPolicySchema.nullable().optional(),
   /**
+   * Configurable violation rules (docs/proctoring-rules-api.md): event weights, thresholds and
+   * actions. Portal Admins only. When set they replace the simple `proctoringPolicy` (the two are
+   * never sent together). Omitted on update: unchanged; null clears them.
+   */
+  violationRules: violationRulesSchema.nullable().optional(),
+  /**
    * How attempts are scored (precision, negative scores, tie-breakers, next level, section
    * overrides). Omitted on create: defaults. Omitted on update: unchanged; null clears it.
    */
@@ -103,8 +110,27 @@ const configurationShape = {
 };
 
 /** `strictObject` rejects unknown fields. A new template always starts as a DRAFT version 1. */
+const oneProctoringSource = (
+  body: { proctoringPolicy?: unknown; violationRules?: unknown },
+  context: z.RefinementCtx,
+) => {
+  if (
+    body.proctoringPolicy !== undefined &&
+    body.proctoringPolicy !== null &&
+    body.violationRules !== undefined &&
+    body.violationRules !== null
+  ) {
+    context.addIssue({
+      code: 'custom',
+      path: ['violationRules'],
+      message: 'Use either the simple proctoring policy or violation rules, not both.',
+    });
+  }
+};
+
 export const createTemplateBodySchema = z
   .strictObject(configurationShape)
+  .superRefine(oneProctoringSource)
   .meta({ id: 'CreateExamTemplate' });
 export type TemplateConfigurationBody = z.infer<typeof createTemplateBodySchema>;
 
@@ -113,6 +139,7 @@ const expectedUpdatedAt = z.iso.datetime({ offset: true });
 /** Replaces the whole configuration of the DRAFT version. A stale `expectedUpdatedAt` is a 409. */
 export const updateTemplateBodySchema = z
   .strictObject({ ...configurationShape, expectedUpdatedAt })
+  .superRefine(oneProctoringSource)
   .meta({ id: 'UpdateExamTemplate' });
 export type UpdateTemplateBody = z.infer<typeof updateTemplateBodySchema>;
 
@@ -212,6 +239,8 @@ export const templateSchema = z
     resumePolicy: resumePolicySchema.nullable(),
     /** Null: the organization setting `exams.proctoring-policy` (or the built-in default) applies. */
     proctoringPolicy: proctoringPolicySchema.nullable(),
+    /** Null: no custom rules; the proctoring policy above (or its default) is evaluated. */
+    violationRules: violationRulesSchema.nullable(),
     /** Null: the default scoring configuration applies. */
     scoringConfig: scoringConfigSchema.nullable(),
     sections: z.array(

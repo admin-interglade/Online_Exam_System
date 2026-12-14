@@ -8,7 +8,17 @@ import { uniqueViolationConstraint } from '../../database/errors.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { AuditInput, Auditor } from '../../observability/audit/audit-service.js';
+<<<<<<< Updated upstream
 import { consumeSnapshot, takePaperForAttempt } from '../exam-runner/exam-paper.js';
+=======
+import {
+  type GateResult,
+  identityGateForStart,
+  linkIdentityVerification,
+  loadIdentityConfig,
+} from '../exam-identity/index.js';
+import { composeAttemptQuestions } from '../exam-runner/exam-runner.composer.js';
+>>>>>>> Stashed changes
 import { finalizeExamAttempt, recordAudit } from '../exam-runner/exam-submission.js';
 import { resolveConcurrentSessionPolicy } from '../exams/index.js';
 import { LevelEligibilityService, targetExamState } from '../level-eligibility/index.js';
@@ -544,26 +554,37 @@ export class ExamAttemptsService {
   /** The resume and proctoring policies in force for the exam, as they are captured at start. */
   private async policiesOf(repository: ExamAttemptsRepository, student: Student, exam: Exam) {
     const scope = { organizationId: student.organization_id, schoolId: student.school_id };
-    const [templateResume, organizationResume, templateProctoring, organizationProctoring] =
-      await Promise.all([
-        exam.template_version_id ? repository.templateResumePolicy(exam.template_version_id) : null,
-        this.deps.settings.get(
-          scope,
-          EXAM_RESUME_POLICY_SETTING.key,
-          EXAM_RESUME_POLICY_SETTING.schema,
-        ),
-        exam.template_version_id
-          ? repository.templateProctoringPolicy(exam.template_version_id)
-          : null,
-        this.deps.settings.get(
-          scope,
-          EXAM_PROCTORING_POLICY_SETTING.key,
-          EXAM_PROCTORING_POLICY_SETTING.schema,
-        ),
-      ]);
+    const [
+      templateResume,
+      organizationResume,
+      templateProctoring,
+      organizationProctoring,
+      violationRules,
+    ] = await Promise.all([
+      exam.template_version_id ? repository.templateResumePolicy(exam.template_version_id) : null,
+      this.deps.settings.get(
+        scope,
+        EXAM_RESUME_POLICY_SETTING.key,
+        EXAM_RESUME_POLICY_SETTING.schema,
+      ),
+      exam.template_version_id
+        ? repository.templateProctoringPolicy(exam.template_version_id)
+        : null,
+      this.deps.settings.get(
+        scope,
+        EXAM_PROCTORING_POLICY_SETTING.key,
+        EXAM_PROCTORING_POLICY_SETTING.schema,
+      ),
+      exam.template_version_id ? repository.templateViolationRules(exam.template_version_id) : null,
+    ]);
     return {
       resumePolicy: templateResume ?? organizationResume ?? DEFAULT_RESUME_POLICY,
       proctoringPolicy: templateProctoring ?? organizationProctoring ?? DEFAULT_PROCTORING_POLICY,
+<<<<<<< Updated upstream
+=======
+      // The template's own rules win over the simple policy (docs/proctoring-rules-api.md).
+      violationRules,
+>>>>>>> Stashed changes
     };
   }
 
@@ -799,11 +820,26 @@ export class ExamAttemptsService {
     });
 
     // The policies in force are captured on the attempt: later edits never change a running exam.
+<<<<<<< Updated upstream
     const { resumePolicy, proctoringPolicy } = await this.policiesOf(reader, student, exam);
     const concurrentSessionPolicy = await resolveConcurrentSessionPolicy(this.deps.settings, {
       organizationId: student.organization_id,
       schoolId: student.school_id,
     });
+=======
+    const { resumePolicy, proctoringPolicy, violationRules } = await this.policiesOf(
+      reader,
+      student,
+      exam,
+    );
+    // Pre-exam identity verification (docs/exam-identity-verification-api.md): decided under the
+    // same lock as the attempt, so a selfie submitted meanwhile cannot slip past it.
+    const identityConfig = await loadIdentityConfig(
+      this.deps.settings,
+      { organizationId: student.organization_id, schoolId: student.school_id },
+      exam.proctoring_enabled,
+    );
+>>>>>>> Stashed changes
     const closed: AuditInput[] = [];
 
     let outcome;
@@ -832,6 +868,14 @@ export class ExamAttemptsService {
           // Unreachable when the checks passed; refuse rather than invent a deadline.
           return { kind: 'refused' as const, checks: facts.checks };
         }
+        const identity = await identityGateForStart(
+          trx,
+          identityConfig,
+          student.user_id,
+          exam.id,
+          now,
+        );
+        if (!identity.canStart) return { kind: 'identity' as const, identity };
         const expiresAt = computeExpiresAt({
           now,
           durationMinutes: exam.duration_minutes,
@@ -865,6 +909,7 @@ export class ExamAttemptsService {
           concurrentSessionPolicy,
           resumePolicy,
           proctoringPolicy,
+          violationRules,
           rulesSnapshot: buildRulesSnapshot({
             template: exam.template_version_id
               ? ((await repository.templateForSnapshot(exam.template_version_id)) ?? null)
@@ -877,8 +922,14 @@ export class ExamAttemptsService {
           }),
           paperSnapshotId: paper.snapshot.snapshotId,
         });
+<<<<<<< Updated upstream
         await repository.insertAttemptQuestions(inserted.id, paper.snapshot.questions);
         if (paper.consume) await consumeSnapshot(trx, paper.snapshot.snapshotId, inserted.id);
+=======
+        await repository.insertAttemptQuestions(inserted.id, composed);
+        // The selfie and ID card evidence now belong to this attempt.
+        await linkIdentityVerification(trx, student.user_id, exam.id, inserted.id);
+>>>>>>> Stashed changes
         return {
           kind: 'started' as const,
           attempt: { ...inserted, attemptNumber: facts.summary.nextNumber },
@@ -907,6 +958,7 @@ export class ExamAttemptsService {
       });
       throw new AppError('EXAM_NOT_ELIGIBLE', { details: failedDetails(outcome.checks) });
     }
+    if (outcome.kind === 'identity') throw await this.identityRefused(exam.id, outcome.identity);
     if (outcome.kind === 'resumed') {
       return { attempt: toDto(outcome.running, true), created: false };
     }
@@ -917,5 +969,21 @@ export class ExamAttemptsService {
       metadata: { examId: exam.id, attemptNumber: outcome.attempt.attemptNumber },
     });
     return { attempt: toDto(outcome.attempt, false), created: true };
+  }
+
+  /** The start refused by the identity checks: audited, then a 403 that names each blocker. */
+  private async identityRefused(examId: string, identity: GateResult): Promise<AppError> {
+    await this.deps.audit.record({
+      action: 'exam-attempts.start.refused',
+      outcome: 'denied',
+      resource: { type: 'exam', id: examId },
+      metadata: { failedChecks: identity.blockers.map((blocker) => blocker.code) },
+    });
+    return new AppError('EXAM_NOT_ELIGIBLE', {
+      details: identity.blockers.map((blocker) => ({
+        field: blocker.code === 'ID_CARD_REQUIRED' ? 'ID_CARD' : 'IDENTITY_VERIFICATION',
+        issue: blocker.message,
+      })),
+    });
   }
 }

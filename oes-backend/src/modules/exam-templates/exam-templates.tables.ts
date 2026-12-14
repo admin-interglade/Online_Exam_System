@@ -1,6 +1,11 @@
 import type { ColumnType, Generated, Insertable, Selectable } from 'kysely';
 
-import type { ProctoringPolicy, ResumePolicy, ScoringConfig } from '../system-settings/index.js';
+import type {
+  ProctoringPolicy,
+  ResumePolicy,
+  ScoringConfig,
+  ViolationRules,
+} from '../system-settings/index.js';
 
 import type {
   NavigationMode,
@@ -51,6 +56,8 @@ export interface ExamTemplateVersionsTable {
   resume_policy: ColumnType<ResumePolicy | null, string | null | undefined, string | null>;
   /** Proctoring policy of attempts of this version (JSON text in, parsed object out); null = default. */
   proctoring_policy: ColumnType<ProctoringPolicy | null, string | null | undefined, string | null>;
+  /** Violation rules of this version (JSON text in, parsed object out); null = the simple policy. */
+  violation_rules: ColumnType<ViolationRules | null, string | null | undefined, string | null>;
   /** Scoring configuration of this version (JSON text in, parsed object out); null = defaults. */
   scoring_config: ColumnType<ScoringConfig | null, string | null | undefined, string | null>;
   published_at: Date | null;

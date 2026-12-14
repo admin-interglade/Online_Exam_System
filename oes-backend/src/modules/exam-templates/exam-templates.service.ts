@@ -126,15 +126,47 @@ function versionValues(body: TemplateConfigurationBody) {
       body.resumePolicy === undefined || body.resumePolicy === null
         ? body.resumePolicy
         : JSON.stringify(body.resumePolicy),
+    // Custom violation rules replace the simple policy (docs/proctoring-rules-api.md).
     proctoring_policy:
-      body.proctoringPolicy === undefined || body.proctoringPolicy === null
-        ? body.proctoringPolicy
-        : JSON.stringify(body.proctoringPolicy),
+      body.violationRules !== undefined && body.violationRules !== null
+        ? null
+        : body.proctoringPolicy === undefined || body.proctoringPolicy === null
+          ? body.proctoringPolicy
+          : JSON.stringify(body.proctoringPolicy),
+    violation_rules:
+      body.violationRules === undefined || body.violationRules === null
+        ? body.violationRules
+        : JSON.stringify(body.violationRules),
     scoring_config:
       body.scoringConfig === undefined || body.scoringConfig === null
         ? body.scoringConfig
         : JSON.stringify(body.scoringConfig),
   };
+}
+
+/** JSON with sorted keys (jsonb does not keep the order the rules were sent in). */
+function canonical(value: unknown): string {
+  return JSON.stringify(value, (_key, inner: unknown) =>
+    inner !== null && typeof inner === 'object' && !Array.isArray(inner)
+      ? Object.fromEntries(
+          Object.entries(inner as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b)),
+        )
+      : inner,
+  );
+}
+
+/**
+ * Violation rules are configured by Portal Admins only (docs/proctoring-rules-api.md). Anyone else
+ * who manages templates may save the configuration with the rules left as they are.
+ */
+function assertMayConfigureRules(principal: Principal, current: unknown, next: unknown): void {
+  if (next === undefined || principal.roles.includes('PORTAL_ADMIN')) return;
+  if (canonical(current ?? null) === canonical(next ?? null)) return;
+  throw new AppError('FORBIDDEN', {
+    details: [
+      { field: 'violationRules', issue: 'Only a Portal Admin can change violation rules.' },
+    ],
+  });
 }
 
 /** What the caller may do next. Decided here so screens never guess the lifecycle. */
@@ -213,6 +245,7 @@ function toDto(
     progression: config.progression,
     resumePolicy: version.resume_policy,
     proctoringPolicy: version.proctoring_policy,
+    violationRules: version.violation_rules,
     scoringConfig: version.scoring_config,
     sections: sections.map((row) => ({
       id: row.id,
@@ -382,6 +415,7 @@ export class ExamTemplatesService {
     const created = await withTransaction(this.deps.db, async (trx) => {
       const repository = new ExamTemplatesRepository(trx);
       await this.assertSavable(repository, organizationId, body);
+      assertMayConfigureRules(principal, null, body.violationRules);
       const templateId = await repository.insertTemplate(organizationId, principal.userId);
       const versionId = await repository.insertVersion({
         ...versionValues(body),
@@ -436,6 +470,7 @@ export class ExamTemplatesService {
       const repository = new ExamTemplatesRepository(trx);
       const { version } = await this.lockDraft(repository, organizationId, id, expectedUpdatedAt);
       await this.assertSavable(repository, organizationId, configuration);
+      assertMayConfigureRules(principal, version.violation_rules, configuration.violationRules);
       await repository.updateVersion(version.id, {
         ...versionValues(configuration),
         validation: null,
@@ -458,6 +493,9 @@ export class ExamTemplatesService {
         ...(configuration.proctoringPolicy === undefined
           ? {}
           : { proctoringPolicy: JSON.stringify(configuration.proctoringPolicy) }),
+        ...(configuration.violationRules === undefined
+          ? {}
+          : { violationRules: JSON.stringify(configuration.violationRules) }),
         ...(configuration.scoringConfig === undefined
           ? {}
           : { scoringConfig: JSON.stringify(configuration.scoringConfig) }),
@@ -634,9 +672,12 @@ export class ExamTemplatesService {
           overall_pass_percentage: source.overall_pass_percentage,
           progression_type: source.progression_type,
           progression_value: source.progression_value,
-          resume_policy: source.resume_policy === null ? null : JSON.stringify(source.resume_policy),
+          resume_policy:
+            source.resume_policy === null ? null : JSON.stringify(source.resume_policy),
           proctoring_policy:
             source.proctoring_policy === null ? null : JSON.stringify(source.proctoring_policy),
+          violation_rules:
+            source.violation_rules === null ? null : JSON.stringify(source.violation_rules),
           scoring_config:
             source.scoring_config === null ? null : JSON.stringify(source.scoring_config),
           validation: null,

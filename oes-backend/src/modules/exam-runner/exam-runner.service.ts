@@ -16,11 +16,9 @@ import {
 import { readRulesSnapshot } from '../exam-attempts/rules-snapshot.js';
 import { recordConcurrentSessionEvent } from '../exams/index.js';
 import {
-  DEFAULT_PROCTORING_POLICY,
   DEFAULT_RESUME_POLICY,
   EXAM_SYSTEM_REQUIREMENTS_SETTING,
   type ProctoringPolicy,
-  proctoringPolicySchema,
   type ResumePolicy,
   resumePolicySchema,
 } from '../system-settings/index.js';
@@ -35,13 +33,10 @@ import {
   type AnswerInput,
   answerView,
   decideVersion,
-  isViolation,
   MAX_PROCTOR_EVENTS,
   normalizeAnswer,
   optionLabel,
   paletteStatus,
-  PROCTOR_RETENTION_DAYS,
-  proctorSeverity,
   type QuestionType,
   remainingSeconds,
   sectionIdOf,
@@ -57,10 +52,14 @@ import type {
   AnswerResultDto,
   AttemptQuestionsDto,
   AttemptStatusDto,
+  DeviceInfo,
   ForceSubmitBody,
   ForceSubmitResultDto,
   NavigateResultDto,
+  ProctorEventBatchBody,
+  ProctorEventBatchResultDto,
   ProctorEventBody,
+  ProctorEventResultDto,
   ResumeBody,
   ResumeResultDto,
   ReviewResultDto,
@@ -80,6 +79,36 @@ import {
   recordAudit,
   type SubmissionView,
 } from './exam-submission.js';
+import {
+  acceptsLateEvents,
+  clampToAttempt,
+  type IncomingEvent,
+  planBatch,
+  retentionUntil,
+  sectionPositionOf,
+} from './proctor-ingestion.js';
+import { proctoringRetention, recordAttemptEvents } from './proctor-recording.js';
+import { countsAsViolation, effectiveRules, standingOf, violationTypesOf } from './rule-engine.js';
+
+/** The pause block of the runner payloads. */
+const pausedOf = (attempt: AttemptRow) =>
+  attempt.paused_at === null
+    ? null
+    : { since: attempt.paused_at.toISOString(), reason: attempt.pause_reason };
+
+/** A browser event with where the student was when it happened. */
+type IncomingContextEvent = IncomingEvent & {
+  readonly questionId?: string | undefined;
+  readonly sectionId?: string | undefined;
+  readonly snapshotRef?: string | undefined;
+};
+
+const ATTEMPT_STATUS_VALUES = [
+  'IN_PROGRESS',
+  'SUBMITTED',
+  'AUTO_SUBMITTED',
+  'FORCED_SUBMITTED',
+] as const;
 
 export interface ExamRunnerDeps {
   readonly db: Kysely<Database>;
@@ -261,7 +290,7 @@ export class ExamRunnerService {
     attemptId: string,
     sessionId: string | null,
     work: (repository: ExamRunnerRepository, attempt: AttemptRow, now: Date) => Promise<T>,
-    options: { enforceSession?: boolean; submittedCode?: ErrorCode } = {},
+    options: { enforceSession?: boolean; submittedCode?: ErrorCode; allowPaused?: boolean } = {},
   ): Promise<T> {
     const now = this.now();
     const outcome = await withTransaction(this.deps.db, async (trx) => {
@@ -275,6 +304,10 @@ export class ExamRunnerService {
       }
       if (state === 'SUBMITTED') return { kind: 'submitted' as const };
       if (state === 'INACTIVE') return { kind: 'inactive' as const };
+      // A paused attempt takes no answers until a reviewer resumes it (reopening the page may).
+      if (attempt.paused_at !== null && options.allowPaused !== true) {
+        return { kind: 'paused' as const };
+      }
       if (options.enforceSession !== false) {
         await this.enforceSession(repository, attempt, sessionId, now);
       }
@@ -290,6 +323,8 @@ export class ExamRunnerService {
         throw new AppError(options.submittedCode ?? 'EXAM_ALREADY_SUBMITTED');
       case 'inactive':
         throw new AppError('ATTEMPT_NOT_ACTIVE');
+      case 'paused':
+        throw new AppError('ATTEMPT_PAUSED');
       case 'ok':
         return outcome.value;
     }
@@ -333,6 +368,14 @@ export class ExamRunnerService {
       ),
     ]);
     const finished = active ? undefined : await repository.submissionOf(attempt.id);
+<<<<<<< Updated upstream
+=======
+    const proctorPolicy = ExamRunnerService.proctoringPolicyOf(attempt);
+    const violationCount = active
+      ? (await repository.proctorCounts(attempt.id, violationTypesOf(effectiveRules(attempt))))
+          .violations
+      : 0;
+>>>>>>> Stashed changes
     const requirements = mergeRequirements(
       defaultRequirements(attempt.proctoring_enabled),
       override,
@@ -426,7 +469,15 @@ export class ExamRunnerService {
       currentSectionId: active ? sectionIdOf(currentSection) : null,
       fullscreenRequired: requirements.fullscreen === 'REQUIRED',
       warningThresholdsSeconds: [...WARNING_THRESHOLDS_SECONDS],
-      proctoring: { enabled: attempt.proctoring_enabled },
+      proctoring: {
+        enabled: attempt.proctoring_enabled,
+        policyEnabled: proctorPolicy.enabled,
+        maxViolations: proctorPolicy.maxViolations,
+        flagAfter: proctorPolicy.flagAfter,
+        action: proctorPolicy.action,
+        violationCount,
+      },
+      paused: active ? pausedOf(attempt) : null,
       resumeCount: attempt.resume_count,
       maxResumes: maxResumesOf(attempt),
       sessionId: attempt.active_session_id,
@@ -496,6 +547,7 @@ export class ExamRunnerService {
       expiresAt: attempt.expires_at.toISOString(),
       submittedAt: attempt.submitted_at?.toISOString() ?? null,
       autoSubmitted: attempt.status === 'AUTO_SUBMITTED',
+      paused: active ? pausedOf(attempt) : null,
       resumeCount: attempt.resume_count,
       maxResumes: maxResumesOf(attempt),
       totals: totalsOf(rows),
@@ -765,6 +817,7 @@ export class ExamRunnerService {
 
   // --- POST /proctor-events ------------------------------------------------------------------------
 
+<<<<<<< Updated upstream
   /** The proctoring policy captured when the attempt started (the default for an older attempt). */
   static proctoringPolicyOf(attempt: {
     proctoring_policy: Record<string, unknown> | null;
@@ -773,58 +826,138 @@ export class ExamRunnerService {
     return parsed.success && attempt.proctoring_policy !== null
       ? parsed.data
       : DEFAULT_PROCTORING_POLICY;
+=======
+  /**
+   * The student's own attempt, checked to be running in this browser session (the same checks
+   * as every runner call); for modules that add to a running attempt (webcam monitoring).
+   */
+  async runningAttempt(
+    principal: Principal,
+    attemptId: string,
+    sessionId: string | null,
+  ): Promise<AttemptRow> {
+    const attempt = await this.read(principal, attemptId, sessionId);
+    if (stateOf(attempt.status, attempt.expires_at, this.now()) !== 'ACTIVE') {
+      throw new AppError('ATTEMPT_NOT_ACTIVE');
+    }
+    return attempt;
+  }
+
+  /**
+   * The captured rules in the simple policy's terms, for the student's warnings (the policy
+   * itself, or what the template's violation rules amount to; `maxViolations` 0 = no limit).
+   */
+  static proctoringPolicyOf(attempt: {
+    proctoring_policy: Record<string, unknown> | null;
+    violation_rules: Record<string, unknown> | null;
+  }): ProctoringPolicy {
+    return standingOf(effectiveRules(attempt));
+>>>>>>> Stashed changes
   }
 
   /**
    * `recorded: false` when the event was dropped: the per-attempt cap was reached, or it repeats
    * the state of a continuing outage (a second disconnect, a reconnect without a disconnect).
-   * `attemptStatus: FORCED_SUBMITTED` when this event reached the policy's maximum and the
-   * policy says FORCE_SUBMIT: the same finalization flow ends the exam, in the same transaction.
+   * `duplicate: true` when the browser retried an event (same `eventId`) the attempt already has:
+   * nothing is written again. `attemptStatus: FORCED_SUBMITTED` when this event reached the
+   * policy's maximum and the policy says FORCE_SUBMIT: the same finalization flow ends the exam,
+   * in the same transaction. Every answer carries the server's violation count and the policy, so
+   * the page can warn the student without counting by itself.
    */
   async recordProctorEvent(
     principal: Principal,
     attemptId: string,
     body: ProctorEventBody,
     sessionId: string | null,
-  ): Promise<{ recorded: boolean; attemptStatus?: 'FORCED_SUBMITTED' }> {
+  ): Promise<ProctorEventResultDto> {
     const attempt = await this.read(principal, attemptId, sessionId);
+    const { eventType, eventId, occurredAt, metadata, questionId, sectionId, snapshotRef } = body;
+    const batch = await this.ingest(principal, attempt, {
+      events: [{ eventType, eventId, occurredAt, metadata, questionId, sectionId, snapshotRef }],
+      device: body.device ?? null,
+      sessionId,
+      // A single report keeps its original contract: refused once the attempt has ended.
+      allowLate: false,
+    });
+    const only = batch.results[0];
+    const recorded = only?.status === 'STORED' || only?.status === 'DUPLICATE';
+    const dto: ProctorEventResultDto = {
+      recorded,
+      duplicate: only?.status === 'DUPLICATE',
+      violation: only?.violation ?? false,
+      violationCount: batch.violationCount,
+      maxViolations: batch.maxViolations,
+      flagAfter: batch.flagAfter,
+      policyEnabled: batch.policyEnabled,
+      action: batch.action,
+      severity: only?.severity ?? null,
+      actions: batch.actions,
+      paused: batch.paused,
+    };
+    return batch.attemptStatus === 'FORCED_SUBMITTED' && only?.status === 'STORED'
+      ? { ...dto, attemptStatus: 'FORCED_SUBMITTED' }
+      : dto;
+  }
+
+  /**
+   * A batch of browser events (docs/proctoring-events-api.md): each one is STORED, a DUPLICATE of
+   * one already stored (retries and offline replays are safe), DROPPED (cap, repeated network
+   * state, after the attempt ended) or REJECTED (metadata that does not fit its type). The whole
+   * batch is one transaction under the attempt's lock, so the violation count and the policy
+   * (FORCE_SUBMIT) see every event once. Events buffered offline may still arrive for 24 hours
+   * after the attempt ended: they are stored for review only.
+   */
+  async recordProctorEvents(
+    principal: Principal,
+    attemptId: string,
+    body: ProctorEventBatchBody,
+    sessionId: string | null,
+  ): Promise<ProctorEventBatchResultDto> {
+    const attempt = await this.read(principal, attemptId, sessionId);
+    return this.ingest(principal, attempt, {
+      events: body.events,
+      device: body.device ?? null,
+      sessionId,
+      allowLate: true,
+    });
+  }
+
+  private async ingest(
+    principal: Principal,
+    attempt: AttemptRow,
+    input: {
+      events: readonly IncomingContextEvent[];
+      device: DeviceInfo | null;
+      sessionId: string | null;
+      allowLate: boolean;
+    },
+  ): Promise<ProctorEventBatchResultDto> {
     const now = this.now();
-    if (stateOf(attempt.status, attempt.expires_at, now) !== 'ACTIVE') {
-      throw new AppError('ATTEMPT_NOT_ACTIVE');
-    }
-    const policy = ExamRunnerService.proctoringPolicyOf(attempt);
+    const endOf = (row: AttemptRow): Date | null => {
+      if (stateOf(row.status, row.expires_at, now) === 'ACTIVE') return null;
+      return (FINISHED_STATUSES as readonly string[]).includes(row.status)
+        ? (row.submitted_at ?? row.expires_at)
+        : new Date(0);
+    };
+    const usable = (ended: Date | null) =>
+      ended === null || (input.allowLate && acceptsLateEvents(ended, now));
+    if (!usable(endOf(attempt))) throw new AppError('ATTEMPT_NOT_ACTIVE');
+
+    const effective = effectiveRules(attempt);
+    const policy = standingOf(effective);
+    const retention = await proctoringRetention(this.deps.settings, {
+      organizationId: attempt.organization_id,
+      schoolId: attempt.school_id,
+    });
     const outcome = await withTransaction(this.deps.db, async (trx) => {
       const repository = new ExamRunnerRepository(trx);
-      // The attempt lock serializes concurrent events, so the outage dedup cannot race.
+      // The attempt lock serializes concurrent batches, so the dedup checks cannot race.
       const locked = await repository.findOwned(attempt.id, principal.userId, true);
-      if (locked?.status !== 'IN_PROGRESS') throw new AppError('ATTEMPT_NOT_ACTIVE');
-      const counts = await repository.proctorCounts(attempt.id);
-      if (counts.total >= MAX_PROCTOR_EVENTS) return { recorded: false as const };
-      if (body.eventType === 'NETWORK_DISCONNECTED' || body.eventType === 'NETWORK_RECONNECTED') {
-        const latest = await repository.latestNetworkEvent(attempt.id);
-        if (body.eventType === 'NETWORK_DISCONNECTED' && latest === 'NETWORK_DISCONNECTED') {
-          return { recorded: false as const };
-        }
-        if (body.eventType === 'NETWORK_RECONNECTED' && latest !== 'NETWORK_DISCONNECTED') {
-          return { recorded: false as const };
-        }
-      }
-      const claimed = new Date(body.occurredAt);
-      const occurredAt = new Date(
-        Math.min(Math.max(claimed.getTime(), attempt.started_at.getTime()), now.getTime()),
-      );
-      await repository.insertProctorEvent({
-        organizationId: attempt.organization_id,
-        attemptId: attempt.id,
-        type: body.eventType,
-        severity: proctorSeverity(body.eventType, counts.violations, policy),
-        occurredAt,
-        details: body.metadata ?? {},
-        retentionUntil: new Date(now.getTime() + PROCTOR_RETENTION_DAYS * 86_400_000),
-        sessionId,
-      });
-      await repository.touch(attempt.id, now);
+      if (!locked) throw new AppError('ATTEMPT_NOT_FOUND');
+      const ended = endOf(locked);
+      if (!usable(ended)) throw new AppError('ATTEMPT_NOT_ACTIVE');
 
+<<<<<<< Updated upstream
       // The server counts the violations itself; the browser's count is never used.
       const violations = counts.violations + (isViolation(body.eventType) ? 1 : 0);
       if (
@@ -850,15 +983,137 @@ export class ExamRunnerService {
         return { recorded: true as const, forced };
       }
       return { recorded: true as const };
+=======
+      const ids = input.events.flatMap((event) => (event.eventId ? [event.eventId] : []));
+      const questionIds = [
+        ...new Set(input.events.flatMap((event) => (event.questionId ? [event.questionId] : []))),
+      ];
+      const counts = await repository.proctorCounts(attempt.id, violationTypesOf(effective));
+      const known = await repository.knownClientEvents(attempt.id, ids);
+      const latestNetwork = await repository.latestNetworkEvent(attempt.id);
+      const questions = await repository.attemptQuestionSections(attempt.id, questionIds);
+      const sections = await repository.sectionCount(attempt.id);
+
+      const plan = planBatch(input.events, {
+        known,
+        latestNetwork,
+        stored: counts.total,
+        cap: MAX_PROCTOR_EVENTS,
+        endedAt: ended,
+      });
+      const latest = ended === null ? now : new Date(Math.min(ended.getTime(), now.getTime()));
+      const accepted = input.events.filter((_, index) => plan[index]?.action === 'STORE');
+      const recorded =
+        accepted.length === 0
+          ? {
+              stored: [],
+              violationCount: counts.violations,
+              forced: null,
+              actions: [],
+              paused: locked.paused_at !== null,
+              audit: [],
+            }
+          : await recordAttemptEvents(trx, {
+              attempt: locked,
+              events: accepted.map((event) => {
+                const claimed = new Date(event.occurredAt);
+                const questionSection = event.questionId
+                  ? questions.get(event.questionId)
+                  : undefined;
+                const named = sectionPositionOf(event.sectionId);
+                return {
+                  type: event.eventType,
+                  occurredAt: clampToAttempt(claimed, attempt.started_at, latest),
+                  details: event.metadata ?? {},
+                  clientEventId: event.eventId ?? null,
+                  clientOccurredAt: claimed,
+                  questionId: questionSection === undefined ? null : (event.questionId ?? null),
+                  sectionPosition:
+                    questionSection ?? (named !== null && named <= sections ? named : null),
+                  clientSnapshotRef: event.snapshotRef ?? null,
+                };
+              }),
+              sessionId: input.sessionId,
+              now,
+              timeZone: this.deps.timeZone,
+              retentionDays: retention.eventDays,
+              device: input.device,
+              late: ended !== null,
+            });
+
+      let next = 0;
+      const results = input.events.map((event, index) => {
+        const decision = plan[index] ?? { action: 'DROP' as const, reason: 'EVENT_LIMIT' as const };
+        const violation = countsAsViolation(effective, event.eventType);
+        const eventId = event.eventId ?? '';
+        switch (decision.action) {
+          case 'STORE': {
+            const stored = recorded.stored[next];
+            next += 1;
+            return stored
+              ? {
+                  eventId,
+                  status: 'STORED' as const,
+                  reason: null,
+                  severity: stored.severity,
+                  violation,
+                }
+              : {
+                  eventId,
+                  status: 'DROPPED' as const,
+                  reason: 'EVENT_LIMIT' as const,
+                  severity: null,
+                  violation,
+                };
+          }
+          case 'DUPLICATE':
+            return {
+              eventId,
+              status: 'DUPLICATE' as const,
+              reason: null,
+              severity: decision.severity,
+              violation,
+            };
+          case 'DROP':
+            return {
+              eventId,
+              status: 'DROPPED' as const,
+              reason: decision.reason,
+              severity: null,
+              violation,
+            };
+          case 'REJECT':
+            return {
+              eventId,
+              status: 'REJECTED' as const,
+              reason: decision.reason,
+              severity: null,
+              violation,
+            };
+        }
+      });
+      return { results, recorded, status: locked.status, late: ended !== null };
+>>>>>>> Stashed changes
     });
-    if (!outcome.recorded) return { recorded: false };
-    if ('forced' in outcome && outcome.forced) {
-      if (outcome.forced.created) await recordAudit(this.deps.audit, outcome.forced.audit);
-      return outcome.forced.attemptStatus === 'FORCED_SUBMITTED'
-        ? { recorded: true, attemptStatus: 'FORCED_SUBMITTED' }
-        : { recorded: true };
-    }
-    return { recorded: true };
+
+    const forced = outcome.recorded.forced;
+    await recordAudit(this.deps.audit, outcome.recorded.audit);
+    if (forced?.created) await recordAudit(this.deps.audit, forced.audit);
+    const status = forced?.attemptStatus ?? outcome.status;
+    return {
+      results: outcome.results,
+      attemptStatus: (ATTEMPT_STATUS_VALUES as readonly string[]).includes(status)
+        ? (status as (typeof ATTEMPT_STATUS_VALUES)[number])
+        : 'SUBMITTED',
+      late: outcome.late,
+      violationCount: outcome.recorded.violationCount,
+      maxViolations: policy.maxViolations,
+      flagAfter: policy.flagAfter,
+      policyEnabled: policy.enabled,
+      action: policy.action,
+      actions: [...outcome.recorded.actions],
+      paused: outcome.recorded.paused,
+    };
   }
 
   // --- POST /resume ---------------------------------------------------------------------------------
@@ -909,12 +1164,16 @@ export class ExamRunnerService {
             policy,
             expiresAt: attempt.expires_at,
           });
+          const retention = await proctoringRetention(this.deps.settings, {
+            organizationId: attempt.organization_id,
+            schoolId: attempt.school_id,
+          });
           const rootEvent = {
             organizationId: attempt.organization_id,
             attemptId: attempt.id,
             severity: 'INFO' as const,
             occurredAt: now,
-            retentionUntil: new Date(now.getTime() + PROCTOR_RETENTION_DAYS * 86_400_000),
+            retentionUntil: retentionUntil(now, retention.eventDays),
             sessionId: body.sessionId,
           };
           const open = async () => {
@@ -959,6 +1218,7 @@ export class ExamRunnerService {
           const fresh =
             active !== undefined &&
             now.getTime() - active.last_heartbeat_at.getTime() < SESSION_STALE_MS;
+<<<<<<< Updated upstream
           // A running session opened under another sign-in is a second device, not a second tab
           // (docs/exam-single-session-api.md): the concurrent-session policy decides, not the tab rules.
           const secondDevice =
@@ -970,6 +1230,8 @@ export class ExamRunnerService {
           if (secondDevice && !terminate) {
             throw new AppError('ACTIVE_EXAM_SESSION');
           }
+=======
+>>>>>>> Stashed changes
           if (!policy.enabled) throw new AppError('RESUME_NOT_ALLOWED');
           if (fresh && !terminate && !policy.allowNewTabResume) {
             throw new AppError('SESSION_ACTIVE_ELSEWHERE');
@@ -1033,7 +1295,7 @@ export class ExamRunnerService {
           });
           return respond('RESUMED', count, await repository.lastSavedAt(attempt.id));
         },
-        { enforceSession: false, submittedCode: 'ATTEMPT_NOT_ACTIVE' },
+        { enforceSession: false, submittedCode: 'ATTEMPT_NOT_ACTIVE', allowPaused: true },
       );
 
       const outcome = result;
@@ -1202,6 +1464,7 @@ export class ExamRunnerService {
         throw new AppError('ATTEMPT_NOT_ACTIVE');
       }
       if (state === 'ACTIVE') await this.enforceSession(repository, attempt, sessionId, now);
+      if (state === 'ACTIVE' && attempt.paused_at !== null) throw new AppError('ATTEMPT_PAUSED');
       const finalized = await finalizeExamAttempt(trx, {
         attemptId: attempt.id,
         // The server clock decides: after the deadline this becomes TIMEOUT whatever was asked.
@@ -1339,12 +1602,15 @@ export class ExamRunnerService {
       let threshold = 0;
       if (attempt.status === 'IN_PROGRESS') {
         const policy = ExamRunnerService.proctoringPolicyOf(attempt);
-        violations = (await repository.proctorCounts(attempt.id)).violations;
+        const types = violationTypesOf(effectiveRules(attempt));
+        violations = (await repository.proctorCounts(attempt.id, types)).violations;
         threshold = policy.maxViolations;
-        if (
-          body.reasonCode === 'PROCTORING_VIOLATION_THRESHOLD' &&
-          (!policy.enabled || violations < policy.maxViolations)
-        ) {
+        // Reached: the violation limit (when the rules have one), or a rule flagged the attempt.
+        const reached =
+          policy.enabled &&
+          ((policy.maxViolations > 0 && violations >= policy.maxViolations) ||
+            attempt.proctoring_review_status === 'FLAGGED');
+        if (body.reasonCode === 'PROCTORING_VIOLATION_THRESHOLD' && !reached) {
           throw new AppError('THRESHOLD_NOT_REACHED', {
             details: [
               {

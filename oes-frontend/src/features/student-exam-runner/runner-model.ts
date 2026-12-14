@@ -207,6 +207,15 @@ export function mapRunnerError(error: unknown): RunnerError {
           : 'This exam has already been submitted.',
     };
   }
+  if (code === 'ATTEMPT_PAUSED') {
+    // Kept and sent again: the answer is saved once a reviewer lets the exam continue.
+    return {
+      kind: 'transient',
+      code,
+      message:
+        'Your exam is paused. Your answer is kept and will be saved when the exam continues.',
+    };
+  }
   if (code === 'STALE_ANSWER_VERSION') {
     return {
       kind: 'stale',
