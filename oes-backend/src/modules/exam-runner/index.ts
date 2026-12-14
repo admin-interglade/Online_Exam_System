@@ -46,11 +46,8 @@ export const examProctorModule: AppModule = {
   routes: examProctorController,
 };
 
-<<<<<<< Updated upstream
 export { createSnapshot, paperCacheKey, type PaperRef, type StoredSnapshot } from './exam-paper.js';
 export { composeAttemptPaper, type ComposedQuestion } from './exam-runner.composer.js';
-export { finalizeExamAttempt, processExpiredExamAttempts } from './exam-submission.js';
-=======
 export { examRunnerService, sessionOf } from './exam-runner.controller.js';
 export { type AttemptRow } from './exam-runner.repository.js';
 export {
@@ -79,4 +76,3 @@ export {
   violationTypesOf,
   weightOf,
 } from './rule-engine.js';
->>>>>>> Stashed changes

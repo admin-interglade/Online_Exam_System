@@ -210,7 +210,6 @@ export const EXAM_PROCTORING_POLICY_SETTING = {
 } as const;
 
 /**
-<<<<<<< Updated upstream
  * What happens when a student signs in or opens a running exam from a second device
  * (docs/exam-single-session-api.md). BLOCK_NEW refuses the newcomer; TERMINATE_PREVIOUS signs the
  * first device out and lets the newcomer in. Organization default (exams.concurrent-session-policy);
@@ -225,7 +224,8 @@ export const EXAM_CONCURRENT_SESSION_POLICY_SETTING = {
   key: 'exams.concurrent-session-policy',
   schema: concurrentSessionPolicySchema,
 } as const;
-=======
+
+/**
  * Pre-exam identity verification (docs/exam-identity-verification-api.md): the organization's
  * override (`exams.identity-verification`), every field optional and merged over the built-in
  * defaults. `required` defaults to the exam's `proctoring_enabled`. The policies say what a
@@ -298,7 +298,6 @@ export const PROCTORING_RETENTION_SETTING = {
   }),
 } as const;
 export type ProctoringRetentionOverride = z.infer<typeof PROCTORING_RETENTION_SETTING.schema>;
->>>>>>> Stashed changes
 
 /**
  * How an attempt is scored (docs/exam-evaluation-api.md): the per-template scoring configuration.
@@ -501,15 +500,12 @@ export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodT
   [EXAM_SYSTEM_REQUIREMENTS_SETTING.key, EXAM_SYSTEM_REQUIREMENTS_SETTING.schema],
   [EXAM_RESUME_POLICY_SETTING.key, EXAM_RESUME_POLICY_SETTING.schema],
   [EXAM_PROCTORING_POLICY_SETTING.key, EXAM_PROCTORING_POLICY_SETTING.schema],
-<<<<<<< Updated upstream
   [RESULT_DOWNLOAD_SETTING.key, RESULT_DOWNLOAD_SETTING.schema],
   [EXAM_CONCURRENT_SESSION_POLICY_SETTING.key, EXAM_CONCURRENT_SESSION_POLICY_SETTING.schema],
   [IMPROVEMENT_PLAN_CONFIG_SETTING.key, IMPROVEMENT_PLAN_CONFIG_SETTING.schema],
   [CERTIFICATE_RULES_SETTING.key, CERTIFICATE_RULES_SETTING.schema],
   [LEADERBOARD_PRIVACY_SETTING.key, LEADERBOARD_PRIVACY_SETTING.schema],
-=======
   [EXAM_IDENTITY_VERIFICATION_SETTING.key, EXAM_IDENTITY_VERIFICATION_SETTING.schema],
   [EXAM_WEBCAM_MONITORING_SETTING.key, EXAM_WEBCAM_MONITORING_SETTING.schema],
   [PROCTORING_RETENTION_SETTING.key, PROCTORING_RETENTION_SETTING.schema],
->>>>>>> Stashed changes
 ]);

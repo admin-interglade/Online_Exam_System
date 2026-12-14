@@ -146,13 +146,6 @@ export const proctorEventBodySchema = z
      */
     eventId: clientIdSchema.optional(),
     occurredAt: z.iso.datetime(),
-<<<<<<< Updated upstream
-    metadata: z
-      .record(z.string().max(50), z.union([z.string().max(100), z.number(), z.boolean()]))
-      .refine((value) => Object.keys(value).length <= 10, 'At most 10 values')
-      .refine((value) => JSON.stringify(value).length <= 1024, 'At most 1 KB')
-      .optional(),
-=======
     metadata: eventMetadataSchema.optional(),
     ...eventContextFields,
     device: deviceInfoSchema.optional(),
@@ -160,7 +153,6 @@ export const proctorEventBodySchema = z
   .superRefine((body, context) => {
     const problem = metadataProblem(body.eventType, body.metadata);
     if (problem) context.addIssue({ code: 'custom', path: ['metadata'], message: problem });
->>>>>>> Stashed changes
   })
   .meta({ id: 'ExamProctorEventRequest' });
 export type ProctorEventBody = z.infer<typeof proctorEventBodySchema>;

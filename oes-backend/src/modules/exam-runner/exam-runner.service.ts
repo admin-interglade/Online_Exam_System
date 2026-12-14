@@ -368,14 +368,11 @@ export class ExamRunnerService {
       ),
     ]);
     const finished = active ? undefined : await repository.submissionOf(attempt.id);
-<<<<<<< Updated upstream
-=======
     const proctorPolicy = ExamRunnerService.proctoringPolicyOf(attempt);
     const violationCount = active
       ? (await repository.proctorCounts(attempt.id, violationTypesOf(effectiveRules(attempt))))
           .violations
       : 0;
->>>>>>> Stashed changes
     const requirements = mergeRequirements(
       defaultRequirements(attempt.proctoring_enabled),
       override,
@@ -817,16 +814,6 @@ export class ExamRunnerService {
 
   // --- POST /proctor-events ------------------------------------------------------------------------
 
-<<<<<<< Updated upstream
-  /** The proctoring policy captured when the attempt started (the default for an older attempt). */
-  static proctoringPolicyOf(attempt: {
-    proctoring_policy: Record<string, unknown> | null;
-  }): ProctoringPolicy {
-    const parsed = proctoringPolicySchema.safeParse(attempt.proctoring_policy ?? {});
-    return parsed.success && attempt.proctoring_policy !== null
-      ? parsed.data
-      : DEFAULT_PROCTORING_POLICY;
-=======
   /**
    * The student's own attempt, checked to be running in this browser session (the same checks
    * as every runner call); for modules that add to a running attempt (webcam monitoring).
@@ -852,7 +839,6 @@ export class ExamRunnerService {
     violation_rules: Record<string, unknown> | null;
   }): ProctoringPolicy {
     return standingOf(effectiveRules(attempt));
->>>>>>> Stashed changes
   }
 
   /**
@@ -957,33 +943,6 @@ export class ExamRunnerService {
       const ended = endOf(locked);
       if (!usable(ended)) throw new AppError('ATTEMPT_NOT_ACTIVE');
 
-<<<<<<< Updated upstream
-      // The server counts the violations itself; the browser's count is never used.
-      const violations = counts.violations + (isViolation(body.eventType) ? 1 : 0);
-      if (
-        policy.enabled &&
-        policy.action === 'FORCE_SUBMIT' &&
-        isViolation(body.eventType) &&
-        violations >= policy.maxViolations
-      ) {
-        const forced = await finalizeExamAttempt(trx, {
-          attemptId: attempt.id,
-          submissionType: 'PROCTOR_FORCED',
-          actor: { type: 'SYSTEM', id: null },
-          now,
-          timeZone: this.deps.timeZone,
-          reasonCode: 'PROCTORING_VIOLATION_THRESHOLD',
-          reason: 'Configured proctoring violation threshold exceeded',
-          details: {
-            threshold: policy.maxViolations,
-            violationCount: violations,
-            action: policy.action,
-          },
-        });
-        return { recorded: true as const, forced };
-      }
-      return { recorded: true as const };
-=======
       const ids = input.events.flatMap((event) => (event.eventId ? [event.eventId] : []));
       const questionIds = [
         ...new Set(input.events.flatMap((event) => (event.questionId ? [event.questionId] : []))),
@@ -1093,7 +1052,6 @@ export class ExamRunnerService {
         }
       });
       return { results, recorded, status: locked.status, late: ended !== null };
->>>>>>> Stashed changes
     });
 
     const forced = outcome.recorded.forced;
@@ -1218,7 +1176,6 @@ export class ExamRunnerService {
           const fresh =
             active !== undefined &&
             now.getTime() - active.last_heartbeat_at.getTime() < SESSION_STALE_MS;
-<<<<<<< Updated upstream
           // A running session opened under another sign-in is a second device, not a second tab
           // (docs/exam-single-session-api.md): the concurrent-session policy decides, not the tab rules.
           const secondDevice =
@@ -1230,8 +1187,6 @@ export class ExamRunnerService {
           if (secondDevice && !terminate) {
             throw new AppError('ACTIVE_EXAM_SESSION');
           }
-=======
->>>>>>> Stashed changes
           if (!policy.enabled) throw new AppError('RESUME_NOT_ALLOWED');
           if (fresh && !terminate && !policy.allowNewTabResume) {
             throw new AppError('SESSION_ACTIVE_ELSEWHERE');
