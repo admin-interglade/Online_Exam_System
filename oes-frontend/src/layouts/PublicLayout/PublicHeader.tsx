@@ -1,5 +1,5 @@
 import { Link, NavLink, useNavigate } from 'react-router';
-import { ArrowRight, Menu, Sigma } from 'lucide-react';
+import { ArrowRight, Menu } from 'lucide-react';
 
 import { FREE_QUIZ_ENTRY, ROUTES } from '@/app/routes/paths';
 import { IconButton } from '@/components/buttons/IconButton';
@@ -22,7 +22,7 @@ export function PublicHeader() {
   return (
     <header className={styles.header}>
       <div className={styles.inner}>
-        <BrandMark to={ROUTES.HOME} icon={Sigma} />
+        <BrandMark to={ROUTES.HOME} />
         <nav aria-label="Primary" className={styles.links}>
           {PUBLIC_HEADER_LINKS.map((link) =>
             link.highlight === false ? (
