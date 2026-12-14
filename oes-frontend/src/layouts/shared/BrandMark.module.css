@@ -15,20 +15,11 @@
 }
 
 .logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: block;
   flex-shrink: 0;
-  width: var(--size-control-sm);
-  height: var(--size-control-sm);
-  border-radius: var(--radius-md);
-  background-color: var(--color-primary);
-  color: var(--color-on-primary);
-}
-
-.logo svg {
-  width: var(--size-icon-md);
-  height: var(--size-icon-md);
+  width: var(--size-control-md);
+  height: var(--size-control-md);
+  object-fit: contain;
 }
 
 .name {
