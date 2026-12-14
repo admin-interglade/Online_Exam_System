@@ -117,6 +117,8 @@ export const ERROR_CODES = {
   INVALID_ANSWER: 'INVALID_ANSWER',
   SECTION_ACCESS_DENIED: 'SECTION_ACCESS_DENIED',
   EXAM_NOT_READY: 'EXAM_NOT_READY',
+  // My Exams (docs/my-exams-api.md)
+  EXAM_NOT_UPCOMING: 'EXAM_NOT_UPCOMING',
   // Exam answer recovery (docs/exam-recovery-api.md)
   STALE_ANSWER_VERSION: 'STALE_ANSWER_VERSION',
   MAX_RESUMES_EXCEEDED: 'MAX_RESUMES_EXCEEDED',
@@ -312,6 +314,7 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   INVALID_ANSWER: 400,
   SECTION_ACCESS_DENIED: 403,
   EXAM_NOT_READY: 409,
+  EXAM_NOT_UPCOMING: 409,
   STALE_ANSWER_VERSION: 409,
   MAX_RESUMES_EXCEEDED: 403,
   RESUME_NOT_ALLOWED: 403,
@@ -509,6 +512,7 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   INVALID_ANSWER: 'This answer is not valid for the question.',
   SECTION_ACCESS_DENIED: 'You cannot open this section right now.',
   EXAM_NOT_READY: 'This exam is not ready yet. Please contact the organizer.',
+  EXAM_NOT_UPCOMING: 'A calendar event is available only for an upcoming exam.',
   STALE_ANSWER_VERSION: 'A newer answer already exists on the server.',
   MAX_RESUMES_EXCEEDED: 'The maximum number of exam resumes has been reached.',
   RESUME_NOT_ALLOWED: 'This exam cannot be resumed from here.',

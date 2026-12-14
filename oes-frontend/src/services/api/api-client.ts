@@ -34,6 +34,25 @@ export async function apiRequest<TResponse>(config: AxiosRequestConfig): Promise
   }
 }
 
+/**
+ * Like `apiRequest`, plus the response headers (lower-case names), for file downloads whose
+ * name comes from `Content-Disposition`. Always throws ApiError on failure.
+ */
+export async function apiRequestWithHeaders(
+  config: AxiosRequestConfig,
+): Promise<{ data: unknown; headers: Readonly<Record<string, string>> }> {
+  try {
+    const response = await apiClient.request<unknown>(config);
+    const headers: Record<string, string> = {};
+    for (const [name, value] of Object.entries(response.headers as Record<string, unknown>)) {
+      if (typeof value === 'string') headers[name.toLowerCase()] = value;
+    }
+    return { data: response.data, headers };
+  } catch (error: unknown) {
+    throw normalizeApiError(error);
+  }
+}
+
 type RequestOptions = Omit<AxiosRequestConfig, 'url' | 'method' | 'data'>;
 
 export const http = {

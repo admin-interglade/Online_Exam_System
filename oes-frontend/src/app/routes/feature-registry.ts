@@ -23,6 +23,7 @@ import { level3Module } from '@/features/level-3/routes';
 import { levelEligibilityModule } from '@/features/level-eligibility/routes';
 import { level3ResultsModule } from '@/features/level3-results/routes';
 import { messageNotificationsModule } from '@/features/message-notifications/routes';
+import { myExamsModule } from '@/features/my-exams/routes';
 import { notificationChannelsModule } from '@/features/notification-channels/routes';
 import { notificationPreferencesModule } from '@/features/notification-preferences/routes';
 import { notificationsModule } from '@/features/notifications/routes';
@@ -128,6 +129,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   improvementPlanModule,
   reattemptModule,
   examHistoryModule,
+  myExamsModule,
   reattemptRulesModule,
 ];
 

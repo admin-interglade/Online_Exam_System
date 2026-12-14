@@ -1,0 +1,41 @@
+/** Raw responses of the My Exams API as documented (oes-backend docs/my-exams-api.md). */
+
+export const RAW_UPCOMING = {
+  examId: 'exam-1',
+  examName: 'Abacus Championship',
+  level: 'LEVEL_1',
+  levelName: 'Level 1',
+  examDate: '2026-11-15',
+  startTime: '10:00:00',
+  endTime: '11:00:00',
+  timezone: 'Asia/Kolkata',
+  startAt: '2026-11-15T04:30:00.000Z',
+  endAt: '2026-11-15T05:30:00.000Z',
+  durationMinutes: 45,
+  slotLabel: null,
+  status: 'UPCOMING',
+  registrationStatus: 'REGISTERED',
+  eligibilityStatus: 'ELIGIBLE',
+  canStart: false,
+  action: null,
+  attemptId: null,
+  message: 'This exam has not started yet.',
+};
+
+export const RAW_PAST = {
+  examId: 'exam-0',
+  attemptId: 'attempt-1',
+  attemptNumber: 1,
+  examName: 'Abacus Championship',
+  level: 'LEVEL_1',
+  levelName: 'Level 1',
+  examDate: '2026-09-20',
+  submittedAt: '2026-09-20T05:00:00.000Z',
+  score: 82,
+  totalMarks: 100,
+  percentage: 82,
+  resultStatus: 'PUBLISHED',
+  qualificationStatus: 'QUALIFIED',
+  hasResult: true,
+  hasScorecard: true,
+};

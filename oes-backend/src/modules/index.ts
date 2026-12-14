@@ -47,6 +47,7 @@ import {
   whatsappTemplatesModule,
 } from './message-notifications/index.js';
 import type { AppModule } from './module.types.js';
+import { myExamsModule } from './my-exams/index.js';
 import { organizationDashboardModule } from './organization-dashboard/index.js';
 import { organizationRevenueModule } from './organization-revenue/index.js';
 import {
@@ -143,6 +144,7 @@ export const appModules: readonly AppModule[] = [
   examEventsModule,
   studentExamEventsModule,
   examAttemptsModule,
+  myExamsModule,
   examIdentityModule,
   examRunnerModule,
   examPaperCacheModule,

@@ -142,7 +142,14 @@ export function registerSecurity(app: Express, config: AppConfig): void {
         // Non-reversible device hash for the single-exam-session policy (exam-single-session-api.md).
         'X-Device-Fingerprint',
       ],
-      exposedHeaders: ['X-Request-Id', 'X-Correlation-ID', 'Retry-After', 'Idempotent-Replay'],
+      exposedHeaders: [
+        'X-Request-Id',
+        'X-Correlation-ID',
+        'Retry-After',
+        'Idempotent-Replay',
+        // The server-chosen name of a downloaded file (e.g. the My Exams calendar event).
+        'Content-Disposition',
+      ],
       maxAge: 600,
     }),
   );

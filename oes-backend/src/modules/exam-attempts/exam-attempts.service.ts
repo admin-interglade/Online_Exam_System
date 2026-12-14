@@ -891,7 +891,10 @@ export class ExamAttemptsService {
         action: 'exam-attempts.start.refused',
         outcome: 'denied',
         resource: { type: 'exam', id: exam.id },
-        metadata: { failedChecks: failedCodes(outcome.checks) },
+        metadata: {
+          failedChecks: failedCodes(outcome.checks),
+          ...(body.clientRequestId ? { clientRequestId: body.clientRequestId } : {}),
+        },
       });
       throw new AppError('EXAM_NOT_ELIGIBLE', { details: failedDetails(outcome.checks) });
     }
@@ -903,7 +906,11 @@ export class ExamAttemptsService {
       action: 'exam-attempts.started',
       outcome: 'success',
       resource: { type: 'exam-attempt', id: outcome.attempt.id },
-      metadata: { examId: exam.id, attemptNumber: outcome.attempt.attemptNumber },
+      metadata: {
+        examId: exam.id,
+        attemptNumber: outcome.attempt.attemptNumber,
+        ...(body.clientRequestId ? { clientRequestId: body.clientRequestId } : {}),
+      },
     });
     if (outcome.reusedQuestionIds.length > 0) {
       await this.deps.audit.record({

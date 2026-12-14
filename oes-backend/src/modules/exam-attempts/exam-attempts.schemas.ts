@@ -30,6 +30,11 @@ export const startBodySchema = z
       .string()
       .regex(/^[A-Za-z0-9_-]{8,64}$/, { error: 'systemCheckId is not a valid check session id' })
       .optional(),
+    /**
+     * The browser's id of this click (My Exams), recorded in the audit trail to correlate
+     * retries. Never needed for safety: a repeated start returns the running attempt.
+     */
+    clientRequestId: z.uuid().optional(),
   })
   .meta({ id: 'StartExamRequest' });
 export type StartBody = z.infer<typeof startBodySchema>;
