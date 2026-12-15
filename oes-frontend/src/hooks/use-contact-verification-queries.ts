@@ -61,3 +61,13 @@ export function useVerifyOtp() {
     onSettled: refresh,
   });
 }
+
+export function useVerifyMobileWidget() {
+  const refresh = useRefreshStatus();
+  return useMutation({
+    mutationFn: (accessToken: string) => contactVerificationService.verifyMobileWidget(accessToken),
+    retry: false,
+    meta: INLINE_ERRORS_META,
+    onSettled: refresh,
+  });
+}

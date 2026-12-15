@@ -8,6 +8,8 @@ interface ImportMetaEnv {
   readonly VITE_PUBLIC_SAMPLE_DATA?: string;
   readonly VITE_CAPTCHA_PROVIDER?: string;
   readonly VITE_CAPTCHA_SITE_KEY?: string;
+  readonly VITE_MSG91_WIDGET_ID?: string;
+  readonly VITE_MSG91_TOKEN_AUTH?: string;
   readonly VITE_PASSWORD_RECOVERY_METHODS?: string;
   readonly VITE_CLIENT_LOG_LEVEL?: string;
   readonly VITE_TELEMETRY_ENABLED?: string;

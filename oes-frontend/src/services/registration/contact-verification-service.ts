@@ -9,6 +9,7 @@ import {
 
 import {
   parseChannel,
+  parseMobileWidgetTarget,
   parseVerificationStatus,
   parseVerifyResult,
 } from './contact-verification-parsers';
@@ -53,6 +54,25 @@ export const contactVerificationService = {
     const payload = await http.post<unknown>(
       REGISTRATION_ENDPOINTS.verifyOtp,
       { verificationId, otp },
+      { skipAuthHandling: true },
+    );
+    return parseVerifyResult(payload);
+  },
+
+  /** The student's registered mobile (digits with country code) for the MSG91 widget. */
+  async fetchMobileWidgetTarget(signal?: AbortSignal): Promise<string> {
+    const payload = await http.get<unknown>(REGISTRATION_ENDPOINTS.mobileWidgetTarget, {
+      signal,
+      skipAuthHandling: true,
+    });
+    return parseMobileWidgetTarget(payload);
+  },
+
+  /** The server checks the token with MSG91 and that the verified number is the student's. */
+  async verifyMobileWidget(accessToken: string): Promise<VerifyOtpResult> {
+    const payload = await http.post<unknown>(
+      REGISTRATION_ENDPOINTS.verifyMobileWidget,
+      { accessToken },
       { skipAuthHandling: true },
     );
     return parseVerifyResult(payload);

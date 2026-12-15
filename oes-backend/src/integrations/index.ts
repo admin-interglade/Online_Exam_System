@@ -6,6 +6,7 @@ import { instrumentProvider } from '../observability/provider-instrumentation.js
 
 import { type CaptchaVerifier, createCaptchaVerifier } from './captcha/captcha-verifier.js';
 import { type EmailProvider, MockEmailProvider } from './email/email-provider.js';
+import { SmtpEmailProvider } from './email/smtp-email-provider.js';
 import { ProviderError } from './errors.js';
 import {
   type FaceAnalysisProvider,
@@ -13,6 +14,10 @@ import {
 } from './face-match/face-analysis-provider.js';
 import { type FaceMatchProvider, MockFaceMatchProvider } from './face-match/face-match-provider.js';
 import { type IdentityProvider, MockIdentityProvider } from './identity/identity-provider.js';
+import {
+  type MobileWidgetVerifier,
+  Msg91WidgetVerifier,
+} from './msg91/msg91-widget-verifier.js';
 import { MockPaymentGateway, type PaymentGateway } from './payments/payment-gateway.js';
 import { RazorpayPaymentGateway } from './payments/razorpay-gateway.js';
 import { MockSmsProvider, type SmsProvider } from './sms/sms-provider.js';
@@ -40,6 +45,8 @@ export interface Integrations {
   readonly faceMatch: FaceMatchProvider;
   /** Webcam monitoring: faces in an exam snapshot (count, turned away). */
   readonly faceAnalysis: FaceAnalysisProvider;
+  /** MSG91 OTP widget token check (mobile verification); `null` = not configured. */
+  readonly mobileWidget: MobileWidgetVerifier | null;
 }
 
 export function createIntegrations(config: AppConfig, logger: Logger): Integrations {
@@ -51,7 +58,7 @@ export function createIntegrations(config: AppConfig, logger: Logger): Integrati
     'using mock integration adapters; no external messages or payments are sent',
   );
   return {
-    email: instrumentProvider('email', new MockEmailProvider(log)),
+    email: instrumentProvider('email', createEmailProvider(config, log)),
     sms: instrumentProvider('sms', new MockSmsProvider(log)),
     whatsapp: instrumentProvider('whatsapp', new MockWhatsAppProvider(log)),
     storage: instrumentProvider('storage', new InMemoryObjectStorage()),
@@ -68,7 +75,23 @@ export function createIntegrations(config: AppConfig, logger: Logger): Integrati
     // No face-matching vendor is approved yet: the mock does not inspect images.
     faceMatch: instrumentProvider('face-match', new MockFaceMatchProvider()),
     faceAnalysis: instrumentProvider('face-analysis', new MockFaceAnalysisProvider()),
+    mobileWidget: config.integrations.msg91
+      ? new Msg91WidgetVerifier({
+          authKey: config.integrations.msg91.authKey,
+          timeoutMs: config.integrations.http.timeoutMs,
+          logger: log,
+        })
+      : null,
   };
+}
+
+/** `mock` records email in memory; `smtp` really sends it (Nodemailer). */
+function createEmailProvider(config: AppConfig, logger: Logger): EmailProvider {
+  if (config.email.provider === 'mock') return new MockEmailProvider(logger);
+  const smtp = config.email.smtp;
+  if (!smtp) throw new ProviderError('smtp', 'not_configured');
+  logger.info({ provider: 'smtp', host: smtp.host }, 'using the live SMTP email provider');
+  return new SmtpEmailProvider({ ...smtp, timeoutMs: config.integrations.http.timeoutMs, logger });
 }
 
 /**

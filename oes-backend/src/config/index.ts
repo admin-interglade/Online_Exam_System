@@ -126,6 +126,8 @@ export interface AppConfig {
   readonly integrations: {
     readonly mode: RawEnv['INTEGRATIONS_MODE'];
     readonly http: { readonly timeoutMs: number; readonly maxRetries: number };
+    /** MSG91 OTP widget token check; `null` = not configured. */
+    readonly msg91: { readonly authKey: string } | null;
   };
   readonly featureFlags: readonly string[];
   readonly publicSite: {
@@ -230,6 +232,16 @@ export interface AppConfig {
     };
     /** HMAC secret of the delivery webhook; `null` = the webhook is not configured. */
     readonly webhookSecret: string | null;
+    readonly provider: RawEnv['EMAIL_PROVIDER'];
+    /** Set when `provider` is `smtp`. */
+    readonly smtp: {
+      readonly host: string;
+      readonly port: number;
+      readonly secure: boolean;
+      readonly user: string;
+      readonly password: string;
+      readonly from: string;
+    } | null;
   };
   readonly messaging: {
     /** Sends per SMS or WhatsApp message before it is FAILED. */
@@ -503,6 +515,7 @@ export function loadConfig(
     integrations: {
       mode: env.INTEGRATIONS_MODE,
       http: { timeoutMs: env.OUTBOUND_HTTP_TIMEOUT_MS, maxRetries: env.OUTBOUND_HTTP_MAX_RETRIES },
+      msg91: env.MSG91_AUTH_KEY ? { authKey: env.MSG91_AUTH_KEY } : null,
     },
     featureFlags: env.FEATURE_FLAGS,
     publicSite: {
@@ -619,6 +632,22 @@ export function loadConfig(
         retryBaseSeconds: env.EMAIL_NOTIFICATIONS_RETRY_BASE_SECONDS,
       },
       webhookSecret: env.EMAIL_WEBHOOK_SECRET ?? null,
+      provider: env.EMAIL_PROVIDER,
+      smtp:
+        env.EMAIL_PROVIDER === 'smtp' &&
+        env.SMTP_HOST &&
+        env.SMTP_USER &&
+        env.SMTP_PASSWORD &&
+        env.EMAIL_FROM
+          ? {
+              host: env.SMTP_HOST,
+              port: env.SMTP_PORT,
+              secure: env.SMTP_SECURE,
+              user: env.SMTP_USER,
+              password: env.SMTP_PASSWORD,
+              from: env.EMAIL_FROM,
+            }
+          : null,
     },
     messaging: {
       maxAttempts: env.MESSAGING_MAX_ATTEMPTS,

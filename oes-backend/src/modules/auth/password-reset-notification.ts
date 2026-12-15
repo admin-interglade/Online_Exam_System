@@ -1,3 +1,8 @@
+import {
+  emailButton,
+  emailNote,
+  emailParagraph,
+} from '../../integrations/email/email-layout.js';
 import type { Integrations } from '../../integrations/index.js';
 
 export type PasswordResetNotification =
@@ -37,6 +42,18 @@ export async function sendPasswordResetNotification(
         notification.link,
         'If you did not ask to reset your password, ignore this email. Your password stays the same.',
       ].join('\n\n'),
+      html: [
+        emailParagraph(
+          'We received a request to reset the password for your account. Click the button below to choose a new password.',
+        ),
+        emailButton(notification.link, 'Reset password'),
+        emailParagraph(
+          `This link works once and expires in ${plural(notification.ttlMinutes, 'minute')}.`,
+        ),
+        emailNote(
+          'If you did not ask to reset your password, ignore this email. Your password stays the same.',
+        ),
+      ].join('\n'),
       template: 'password-reset-link',
       idempotencyKey: notification.idempotencyKey,
     });

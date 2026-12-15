@@ -10,7 +10,8 @@ import type { AppConfig } from '../../config/index.js';
 import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
-import type { Integrations } from '../../integrations/index.js';
+import { type Integrations,isProviderError } from '../../integrations/index.js';
+import { sameMobile } from '../../integrations/msg91/msg91-widget-verifier.js';
 import type { Auditor } from '../../observability/audit/audit-service.js';
 import { getCorrelationId } from '../../observability/request-context.js';
 
@@ -32,7 +33,8 @@ import { describeChannel } from './otp-state.js';
 export interface ContactVerificationDeps {
   readonly db: Kysely<Database>;
   readonly audit: Auditor;
-  readonly integrations: Pick<Integrations, 'email' | 'sms'>;
+  readonly integrations: Pick<Integrations, 'email' | 'sms'> &
+    Partial<Pick<Integrations, 'mobileWidget'>>;
   readonly tenantSettings: TenantSettingsProvider;
   readonly config: Pick<AppConfig, 'auth' | 'security'>;
   readonly logger: Logger;
@@ -241,6 +243,79 @@ export class ContactVerificationService {
       complete,
       nextStep: complete ? 'PAY_REGISTRATION_FEE' : 'VERIFY_CONTACT',
     };
+  }
+
+  /**
+   * Mobile verification through the MSG91 OTP widget. The widget sends and checks the SMS code
+   * with MSG91; this checks the widget's access token with MSG91 and accepts it only when the
+   * number MSG91 verified is the number on this student's account. A number sent by the
+   * browser is never trusted.
+   */
+  async verifyMobileWithWidget(userId: string, accessToken: string): Promise<VerifyOtpResultDto> {
+    const verifier = this.deps.integrations.mobileWidget;
+    if (!verifier) throw new AppError('SERVICE_UNAVAILABLE');
+    const student = await this.loadStudent(userId);
+    const policy = await this.policyFor(student);
+    if (!policy.requiredChannels.includes('mobile')) {
+      throw AppError.validation([
+        { field: 'body.accessToken', issue: 'This contact method does not need verification.' },
+      ]);
+    }
+
+    if (!this.isVerified(student, 'mobile')) {
+      let verifiedDigits: string;
+      try {
+        ({ mobileDigits: verifiedDigits } = await verifier.verifyAccessToken(accessToken));
+      } catch (error: unknown) {
+        if (isProviderError(error) && error.kind === 'unauthorized') {
+          await this.widgetAudit(student, 'TOKEN_REJECTED');
+          throw new AppError('OTP_INVALID');
+        }
+        throw error;
+      }
+      if (!sameMobile(verifiedDigits, student.mobile)) {
+        await this.widgetAudit(student, 'MOBILE_MISMATCH');
+        throw AppError.validation([
+          {
+            field: 'body.accessToken',
+            issue: 'The verified number is not the mobile number on your account.',
+          },
+        ]);
+      }
+      await this.repository().markContactVerified(userId, 'mobile');
+      await this.widgetAudit(student, 'SUCCESS');
+    }
+
+    const { complete } = await this.checkStudentContactVerification(userId);
+    return {
+      type: 'mobile',
+      status: 'VERIFIED',
+      complete,
+      nextStep: complete ? 'PAY_REGISTRATION_FEE' : 'VERIFY_CONTACT',
+    };
+  }
+
+  /**
+   * The number the MSG91 widget should send the code to: the student's own registered mobile,
+   * so the student does not retype it. Only while the mobile still needs verification.
+   */
+  async mobileWidgetTarget(userId: string): Promise<{ identifier: string }> {
+    if (!this.deps.integrations.mobileWidget) throw new AppError('SERVICE_UNAVAILABLE');
+    const student = await this.loadStudent(userId);
+    if (this.isVerified(student, 'mobile')) throw new AppError('OTP_ALREADY_USED');
+    const digits = student.mobile.replace(/\D/g, '');
+    return { identifier: digits.length === 10 ? `91${digits}` : digits };
+  }
+
+  private widgetAudit(student: Student, result: 'SUCCESS' | 'TOKEN_REJECTED' | 'MOBILE_MISMATCH') {
+    return this.deps.audit.record({
+      action: 'auth.otp.verified',
+      outcome: result === 'SUCCESS' ? 'success' : 'failure',
+      actor: { type: 'user', id: student.id },
+      tenant: { organizationId: student.organization_id, schoolId: student.school_id },
+      resource: { type: 'user', id: student.id },
+      metadata: { type: 'mobile', via: 'msg91-widget', result },
+    });
   }
 
   /**

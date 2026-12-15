@@ -109,3 +109,12 @@ export function parseVerifyResult(payload: unknown): VerifyOtpResult {
   }
   return { type, complete: data.complete, nextStep };
 }
+
+/** `{ data: { identifier } }`: digits with country code, e.g. `919876543210`. */
+export function parseMobileWidgetTarget(payload: unknown): string {
+  const { identifier } = unwrap(payload, 'mobile widget target');
+  if (typeof identifier !== 'string' || !/^\d{10,15}$/.test(identifier)) {
+    throw invalid('mobile widget target');
+  }
+  return identifier;
+}

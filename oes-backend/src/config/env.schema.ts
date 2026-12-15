@@ -278,6 +278,10 @@ export const envSchema = z
 
     // Integrations. Only `mock` exists until live providers are approved.
     INTEGRATIONS_MODE: z.enum(['mock']).default('mock'),
+    // MSG91 OTP widget (mobile verification). The AuthKey is a secret: it stays on the server and
+    // checks the widget's access token. Unset = the widget endpoint answers 503 and students use
+    // the built-in SMS OTP. The widget ID and token for the browser live in the frontend's env.
+    MSG91_AUTH_KEY: z.string().min(10).max(200).optional(),
     OUTBOUND_HTTP_TIMEOUT_MS: int(10_000, 100, 120_000),
     OUTBOUND_HTTP_MAX_RETRIES: int(2, 0, 5),
 
@@ -425,6 +429,16 @@ export const envSchema = z
     EMAIL_NOTIFICATIONS_MAX_ATTEMPTS: int(5, 1, 20),
     EMAIL_NOTIFICATIONS_RETRY_BASE_SECONDS: int(60, 1, 3_600),
     EMAIL_WEBHOOK_SECRET: z.string().min(32, 'must be at least 32 characters').optional(),
+    // Who sends email: `mock` records it in memory (nothing leaves the process); `smtp` sends it
+    // through SMTP_HOST with Nodemailer. SMTP_SECURE=true is TLS from the start (port 465);
+    // false upgrades with STARTTLS (port 587). EMAIL_FROM is the sender recipients see.
+    EMAIL_PROVIDER: z.enum(['mock', 'smtp']).default('mock'),
+    SMTP_HOST: z.string().min(1).max(255).optional(),
+    SMTP_PORT: int(587, 1, 65_535),
+    SMTP_SECURE: flag(false),
+    SMTP_USER: z.string().min(1).max(255).optional(),
+    SMTP_PASSWORD: z.string().min(1).max(255).optional(),
+    EMAIL_FROM: z.string().min(3).max(255).optional(),
 
     // SMS and WhatsApp notifications (docs/messaging-api.md). A queued message is tried
     // MESSAGING_MAX_ATTEMPTS times with a delay that doubles from MESSAGING_RETRY_BASE_SECONDS.
@@ -618,6 +632,12 @@ export const envSchema = z
         'RAZORPAY_WEBHOOK_SECRET',
       ] as const) {
         if (!env[name]) fail(name, 'is required when PAYMENTS_PROVIDER is razorpay');
+      }
+    }
+
+    if (env.EMAIL_PROVIDER === 'smtp') {
+      for (const name of ['SMTP_HOST', 'SMTP_USER', 'SMTP_PASSWORD', 'EMAIL_FROM'] as const) {
+        if (!env[name]) fail(name, 'is required when EMAIL_PROVIDER is smtp');
       }
     }
 

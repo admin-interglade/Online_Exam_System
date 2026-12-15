@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Link, useLocation } from 'react-router';
 import { useQueryClient } from '@tanstack/react-query';
 
+import { env } from '@/app/configuration/env';
 import { ROUTES } from '@/app/routes/paths';
 import { Alert } from '@/components/alerts/Alert';
 import { ErrorState } from '@/components/feedback/ErrorState';
@@ -12,6 +13,7 @@ import { type VerificationStatus } from '@/types/contact-verification';
 
 import { type VerifyPageState } from '../paths';
 import { ContactChannelPanel } from '../verification/ContactChannelPanel';
+import { Msg91MobilePanel } from '../verification/Msg91MobilePanel';
 import { CONTACT_LABELS, VERIFICATION_MESSAGES } from '../verification/verification-model';
 
 import styles from '../Registration.module.css';
@@ -107,15 +109,19 @@ export function VerifyContactPage() {
           )}
         </Alert>
       )}
-      {status.channels.map((channel) => (
-        <ContactChannelPanel
-          key={channel.type}
-          channel={channel}
-          policy={status.policy}
-          receivedAt={statusQuery.dataUpdatedAt}
-          onStale={refresh}
-        />
-      ))}
+      {status.channels.map((channel) =>
+        channel.type === 'mobile' && env.msg91Widget ? (
+          <Msg91MobilePanel key={channel.type} channel={channel} widget={env.msg91Widget} />
+        ) : (
+          <ContactChannelPanel
+            key={channel.type}
+            channel={channel}
+            policy={status.policy}
+            receivedAt={statusQuery.dataUpdatedAt}
+            onStale={refresh}
+          />
+        ),
+      )}
       <NextStep status={status} />
     </div>
   );

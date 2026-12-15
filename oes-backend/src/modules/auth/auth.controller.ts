@@ -26,10 +26,12 @@ import {
 } from './auth.schemas.js';
 import {
   channelStateSchema,
+  mobileWidgetTargetSchema,
   resendOtpBodySchema,
   sendOtpBodySchema,
   sendOtpResultSchema,
   verificationStatusSchema,
+  verifyMobileWidgetBodySchema,
   verifyOtpBodySchema,
   verifyOtpResultSchema,
 } from './contact-verification.schemas.js';
@@ -265,6 +267,52 @@ export function authController(api: ApiRouter, deps: AppDependencies): void {
           readRegistrationFlow(request).userId,
           request.body.verificationId,
           request.body.otp,
+        ),
+      ),
+  );
+
+  api.get(
+    '/mobile-widget-target',
+    {
+      preHandler: sendOtpLimit,
+      schema: {
+        tags,
+        security: flowSecurity,
+        summary: 'The registered mobile number the MSG91 OTP widget sends the code to',
+        response: {
+          200: dataResponseSchema(mobileWidgetTargetSchema),
+          ...otpErrorResponses,
+          503: errorResponseSchema,
+        },
+      },
+    },
+    async (request) =>
+      ok(await verification.mobileWidgetTarget(readRegistrationFlow(request).userId)),
+  );
+
+  // MSG91 OTP widget: the browser verifies the SMS code with MSG91 and sends the widget's access
+  // token here; the server checks it with MSG91 and that the verified number is the student's.
+  api.post(
+    '/verify-mobile-widget',
+    {
+      preHandler: verifyOtpLimit,
+      schema: {
+        tags,
+        security: flowSecurity,
+        summary: 'Mark the mobile number verified with an MSG91 OTP widget access token',
+        body: verifyMobileWidgetBodySchema,
+        response: {
+          200: dataResponseSchema(verifyOtpResultSchema),
+          ...otpErrorResponses,
+          503: errorResponseSchema,
+        },
+      },
+    },
+    async (request) =>
+      ok(
+        await verification.verifyMobileWithWidget(
+          readRegistrationFlow(request).userId,
+          request.body.accessToken,
         ),
       ),
   );

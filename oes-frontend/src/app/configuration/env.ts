@@ -40,6 +40,19 @@ function readCaptcha(): CaptchaConfig | null {
   return provider && siteKey ? { provider, siteKey } : null;
 }
 
+export interface Msg91WidgetConfig {
+  /** Public widget ID and token from the MSG91 OTP widget settings. The AuthKey stays on the backend. */
+  widgetId: string;
+  tokenAuth: string;
+}
+
+/** Both values are needed; otherwise the built-in SMS code is used for the mobile number. */
+function readMsg91Widget(): Msg91WidgetConfig | null {
+  const widgetId = import.meta.env.VITE_MSG91_WIDGET_ID?.trim();
+  const tokenAuth = import.meta.env.VITE_MSG91_TOKEN_AUTH?.trim();
+  return widgetId && tokenAuth ? { widgetId, tokenAuth } : null;
+}
+
 const RECOVERY_METHODS: readonly PasswordRecoveryMethod[] = ['email', 'mobile'];
 
 /**
@@ -78,6 +91,8 @@ export const env = {
    * which case forms that need a CAPTCHA are not offered at all.
    */
   captcha: readCaptcha(),
+  /** MSG91 OTP widget for mobile verification; `null` = the built-in SMS code is used. */
+  msg91Widget: readMsg91Widget(),
   /** Password recovery methods offered to users (R3). */
   passwordRecoveryMethods: readRecoveryMethods(),
   isDevelopment: IS_DEVELOPMENT_BUILD,

@@ -1,3 +1,8 @@
+import {
+  emailCode,
+  emailNote,
+  emailParagraph,
+} from '../../integrations/email/email-layout.js';
 import type { Integrations } from '../../integrations/index.js';
 
 import type { ContactType } from './auth.tables.js';
@@ -34,6 +39,12 @@ export async function sendOtpNotification(
         `It is valid for ${validity} and can be used once.`,
         'If you did not register, you can ignore this email.',
       ].join('\n\n'),
+      html: [
+        emailParagraph('Use this code to verify your email address:'),
+        emailCode(notification.code),
+        emailParagraph(`The code is valid for ${validity} and can be used once. Never share it with anyone.`),
+        emailNote('If you did not register, you can ignore this email.'),
+      ].join('\n'),
       template: 'contact-verification-otp',
       idempotencyKey: notification.idempotencyKey,
     });

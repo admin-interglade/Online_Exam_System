@@ -17,4 +17,8 @@ export const REGISTRATION_ENDPOINTS = {
   resendOtp: '/auth/resend-otp',
   /** POST { verificationId, otp }: verifies a code. */
   verifyOtp: '/auth/verify-otp',
+  /** GET: the registered mobile number the MSG91 widget sends the code to. */
+  mobileWidgetTarget: '/auth/mobile-widget-target',
+  /** POST { accessToken }: marks the mobile verified with an MSG91 OTP widget token. */
+  verifyMobileWidget: '/auth/verify-mobile-widget',
 } as const;

@@ -23,6 +23,22 @@ export const verifyOtpBodySchema = z
   })
   .meta({ id: 'VerifyOtpRequest' });
 
+/** MSG91 OTP widget: the JWT the widget returns after the student enters the SMS code. */
+export const verifyMobileWidgetBodySchema = z
+  .strictObject({ accessToken: z.string().trim().min(20).max(4096) })
+  .meta({ id: 'VerifyMobileWidgetRequest' });
+
+/**
+ * The registered mobile number, for the MSG91 widget to send the code to. Returned only to the
+ * student holding the registration-flow cookie, who entered this number when registering.
+ */
+export const mobileWidgetTargetSchema = z
+  .object({
+    /** Digits with country code, e.g. `919876543210`. */
+    identifier: z.string(),
+  })
+  .meta({ id: 'MobileWidgetTarget' });
+
 export const NEXT_STEPS = ['VERIFY_CONTACT', 'PAY_REGISTRATION_FEE'] as const;
 
 export const channelStateSchema = z

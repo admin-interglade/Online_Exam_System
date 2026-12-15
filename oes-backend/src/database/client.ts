@@ -56,6 +56,8 @@ export function createDatabase(
     statement_timeout: database.statementTimeoutMs,
     idle_in_transaction_session_timeout: database.statementTimeoutMs * 2,
     application_name: `${config.app.name}:${config.env}`,
+    // TCP keepalive so idle sockets survive NAT/firewall timeouts and dead peers are noticed.
+    keepAlive: true,
   });
 
   if (metrics) instrumentPool(pool, { metrics, slowQueryMs: database.slowQueryMs });
@@ -63,6 +65,15 @@ export function createDatabase(
   // Errors on idle clients (e.g. the server restarted) must not crash the process.
   pool.on('error', (error) => {
     log.error({ err: error }, 'idle database client error');
+  });
+
+  // The pool only listens for errors while a client is idle. A client that is checked out (held
+  // by a job or transaction between queries) would otherwise emit an unhandled 'error' and crash
+  // the process. The work using it still fails on its next query and is retried by its caller.
+  pool.on('connect', (client) => {
+    client.on('error', (error) => {
+      log.warn({ err: error }, 'database client connection lost');
+    });
   });
 
   const db = new Kysely<Database>({
