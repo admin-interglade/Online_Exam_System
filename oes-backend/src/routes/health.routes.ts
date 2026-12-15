@@ -5,6 +5,7 @@ import { z } from 'zod';
 import type { AppDependencies } from '../app.js';
 import { AppError } from '../common/errors/app-error.js';
 import type { ApiRouter } from '../common/http/api-router.js';
+import type { ReadinessReport } from '../observability/health.js';
 
 const liveSchema = z.object({ status: z.literal('ok') });
 const dependencyStatus = z.enum(['healthy', 'unhealthy', 'disabled']);
@@ -25,6 +26,24 @@ const redisSchema = z.object({
   status: z.enum(['healthy', 'unhealthy', 'disabled']),
   latencyMs: z.number().nullable(),
 });
+
+/** The body of `/health/ready`: status, each check's pass or fail, and the three dependencies. */
+export function readinessBody(report: ReadinessReport) {
+  const dependency = (name: string) => {
+    const check = report.checks.find((item) => item.name === name);
+    if (!check) return 'disabled' as const;
+    return check.status === 'ok' ? ('healthy' as const) : ('unhealthy' as const);
+  };
+  return {
+    status: report.status,
+    checks: [...report.checks],
+    dependencies: {
+      database: dependency('database'),
+      redis: dependency('redis'),
+      queue: dependency('queue'),
+    },
+  };
+}
 
 export const INTERNAL_HEALTH_TOKEN_HEADER = 'x-internal-health-token';
 
@@ -84,20 +103,7 @@ export function healthRoutes(api: ApiRouter, deps: AppDependencies): void {
     async (_request, response) => {
       const report = await deps.health.readiness();
       response.status(report.status === 'unavailable' ? 503 : 200);
-      const dependency = (name: string) => {
-        const check = report.checks.find((item) => item.name === name);
-        if (!check) return 'disabled' as const;
-        return check.status === 'ok' ? ('healthy' as const) : ('unhealthy' as const);
-      };
-      return {
-        status: report.status,
-        checks: [...report.checks],
-        dependencies: {
-          database: dependency('database'),
-          redis: dependency('redis'),
-          queue: dependency('queue'),
-        },
-      };
+      return readinessBody(report);
     },
   );
 }

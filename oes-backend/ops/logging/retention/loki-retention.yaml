@@ -1,0 +1,19 @@
+# Grafana Loki retention for the OES logs (docs/log-retention.md). Merge into the Loki config.
+# Application logs: 120 days in total (30 days hot is a query-performance matter on object storage);
+# security logs: 12 months; everything else follows the default.
+limits_config:
+  retention_period: 2880h        # 120 days default (application logs)
+  retention_stream:
+    - selector: '{service="oes-api", channel="security"}'
+      priority: 2
+      period: 8760h              # 12 months
+    - selector: '{service=~"oes-.*", level="debug"}'
+      priority: 1
+      period: 168h               # DEBUG is a temporary diagnosis level: 7 days
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  retention_delete_delay: 2h
+  retention_delete_worker_count: 150
+  delete_request_store: s3
+# The audit trail is not stored in Loki: audit_events (append-only) and its immutable archive are the record.

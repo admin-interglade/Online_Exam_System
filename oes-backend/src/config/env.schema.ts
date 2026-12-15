@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
 import { CAPTCHA_PROVIDERS } from '../integrations/captcha/captcha-verifier.js';
+import {
+  RETENTION_DEFAULT_DAYS,
+  RETENTION_MIN_DAYS,
+  RETENTION_TABLES,
+} from '../modules/log-retention/log-retention.policy.js';
 import { isQueueName, isQueuePriority, QUEUE_NAMES } from '../queue/queue.constants.js';
 
 /**
@@ -76,6 +81,31 @@ const queueOverrides = z
     }
   })
   .pipe(z.partialRecord(z.enum(QUEUE_NAMES), queueOverrideSchema));
+
+/** Per-table retention days (RETENTION_OVERRIDES); a table must be on the allow-list and not below its floor. */
+const retentionOverrides = z
+  .string()
+  .default('{}')
+  .transform((value, ctx) => {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      ctx.addIssue({ code: 'custom', message: 'must be a JSON object' });
+      return z.NEVER;
+    }
+  })
+  .pipe(z.partialRecord(z.enum(RETENTION_TABLES), z.int().max(3_650)))
+  .superRefine((overrides, ctx) => {
+    for (const table of RETENTION_TABLES) {
+      const days = overrides[table];
+      if (days !== undefined && days < RETENTION_MIN_DAYS[table]) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${table} must be kept at least ${String(RETENTION_MIN_DAYS[table])} days (default ${String(RETENTION_DEFAULT_DAYS[table])})`,
+        });
+      }
+    }
+  });
 
 /**
  * Express `trust proxy`: `false`, a hop count, or a comma-separated list of proxy IPs/CIDRs.
@@ -206,6 +236,25 @@ export const envSchema = z
     // Readiness checks: hostnames whose TLS certificate is checked (comma list) and an optional CDN URL.
     OPS_TLS_HOSTS: csvList,
     OPS_CDN_URL: z.url().optional(),
+    // Admin support lookup (docs/admin-support-api.md). The base URLs of the monitoring tools; a link
+    // is returned to the support screen only when its base URL is set (https only). Rate limit: lookups
+    // per minute per admin account.
+    GRAFANA_BASE_URL: z.url().optional(),
+    LOGS_BASE_URL: z.url().optional(),
+    TRACE_BASE_URL: z.url().optional(),
+    SENTRY_BASE_URL: z.url().optional(),
+    SUPPORT_RATE_LIMIT_PER_MINUTE: int(60, 1, 10_000),
+    // Health probes of a process that does not expose the API port (docs/deployment.md): 0 = off. The
+    // port answers only GET /health/live and GET /health/ready.
+    WORKER_HEALTH_PORT: int(0, 0, 65_535),
+    // Retention of housekeeping tables (docs/log-retention.md). Off by default, and a dry run (count
+    // only, delete nothing) until RETENTION_DRY_RUN=false. RETENTION_OVERRIDES: {"login_events":400}.
+    RETENTION_ENABLED: flag(false),
+    RETENTION_DRY_RUN: flag(true),
+    RETENTION_INTERVAL_HOURS: int(6, 1, 168),
+    RETENTION_BATCH_SIZE: int(1_000, 100, 10_000),
+    RETENTION_RUN_BUDGET_SECONDS: int(20, 1, 300),
+    RETENTION_OVERRIDES: retentionOverrides,
     // Error tracking (docs/error-tracking-api.md). Sentry or a compatible server; unset DSN = off.
     // The SDK itself starts in src/telemetry.ts from these variables, before the app loads.
     SENTRY_DSN: z.url().optional(),

@@ -20,6 +20,7 @@ import { createLogger } from './observability/logger.js';
 import { NoopMetricsRecorder, setMetrics } from './observability/metrics.js';
 import { PrometheusMetricsRecorder } from './observability/prometheus-metrics.js';
 import { registerRuntimeCollectors } from './observability/runtime-collectors.js';
+import { startWorkerHealthServer } from './observability/worker-health-server.js';
 import { createQueueRuntime, planBackgroundWork } from './queue/index.js';
 import { tracing } from './telemetry.js';
 
@@ -156,6 +157,16 @@ async function main(): Promise<void> {
   });
 
   await app.listen({ host: config.server.host, port: config.server.port });
+  // Probes on their own port, for a deployment whose orchestrator cannot reach the API port.
+  if (config.workerHealthPort > 0) {
+    const probes = await startWorkerHealthServer({
+      port: config.workerHealthPort,
+      host: config.server.host,
+      health,
+      logger,
+    });
+    app.onClose(() => probes.close());
+  }
   for (const worker of work.pollers) worker.start();
   for (const consumer of work.consumers) consumer.start();
   // Pinned to info so it prints even when LOG_LEVEL hides other info logs.

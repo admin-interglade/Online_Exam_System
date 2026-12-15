@@ -1,4 +1,5 @@
 import { adminDashboardModule } from './admin-dashboard/index.js';
+import { adminSupportModule } from './admin-support/index.js';
 import { adminUserManagementModule } from './admin-user-management/index.js';
 import { authModule } from './auth/index.js';
 import { broadcastsModule, examRemindersModule } from './broadcasts/index.js';
@@ -42,8 +43,8 @@ import {
   level3ResultsPublicModule,
   level3ResultsStudentModule,
 } from './level3-results/index.js';
+import { logRetentionModule } from './log-retention/index.js';
 import { clientLogsModule, logLevelModule } from './logging/index.js';
-import { operationsModule, operationsWebhookModule } from './operations/index.js';
 import {
   messageNotificationsModule,
   messagingWebhookModule,
@@ -54,6 +55,7 @@ import {
 } from './message-notifications/index.js';
 import type { AppModule } from './module.types.js';
 import { myExamsModule } from './my-exams/index.js';
+import { operationsModule, operationsWebhookModule } from './operations/index.js';
 import { organizationDashboardModule } from './organization-dashboard/index.js';
 import { organizationRevenueModule } from './organization-revenue/index.js';
 import {
@@ -182,6 +184,8 @@ export const appModules: readonly AppModule[] = [
   logLevelModule,
   operationsModule,
   operationsWebhookModule,
+  adminSupportModule,
+  logRetentionModule,
   clientLogsModule,
   clientTelemetryModule,
   emailTemplatesModule,

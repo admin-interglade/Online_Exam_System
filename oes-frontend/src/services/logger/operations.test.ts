@@ -54,3 +54,26 @@ describe('describeRequest', () => {
     });
   });
 });
+
+describe('support lookups', () => {
+  const STUDENT = '0a1b2c3d-1111-2222-3333-444455556666';
+
+  it('names the admin support calls and keeps ids out of the route', () => {
+    const attempts = describeRequest('GET', `/admin/support/students/${STUDENT}/attempts`);
+    expect(attempts).toMatchObject({
+      operation: 'support.student_attempts',
+      route: '/admin/support/students/:id/attempts',
+      logSuccess: false,
+    });
+    const timeline = describeRequest(
+      'GET',
+      `/admin/support/attempts/${STUDENT}/timeline?page=2&eventType=LOGIN_FAILED`,
+    );
+    expect(timeline).toMatchObject({
+      operation: 'support.attempt_timeline',
+      route: '/admin/support/attempts/:id/timeline',
+      logSuccess: false,
+    });
+    expect(timeline.scope).toBeNull();
+  });
+});

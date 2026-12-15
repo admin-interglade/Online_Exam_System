@@ -117,6 +117,35 @@ describe('health endpoints', () => {
   });
 });
 
+describe('readiness dependencies', () => {
+  it('stays 200 (degraded) when only a non-critical dependency fails, naming it', async () => {
+    const { app } = await start({
+      healthChecks: [
+        { name: 'database', critical: true, check: () => Promise.resolve() },
+        {
+          name: 'redis',
+          critical: false,
+          check: () => Promise.reject(new Error('redis://secret')),
+        },
+      ],
+    });
+    const response = await app.inject({ method: 'GET', url: '/health/ready' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      status: 'degraded',
+      dependencies: { database: 'healthy', redis: 'unhealthy' },
+    });
+    expect(response.body).not.toContain('secret');
+  });
+
+  it('returns 503 while the instance drains, and liveness stays 200', async () => {
+    const { app } = await start();
+    app.deps.health.markShuttingDown();
+    expect((await app.inject({ method: 'GET', url: '/health/ready' })).statusCode).toBe(503);
+    expect((await app.inject({ method: 'GET', url: '/health/live' })).statusCode).toBe(200);
+  });
+});
+
 describe('correlation IDs', () => {
   it('echoes a safe incoming request ID and replaces an unsafe one', async () => {
     const { app } = await start();

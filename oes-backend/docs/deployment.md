@@ -22,6 +22,14 @@ explicit proxy trust, https-only CORS origins, JSON logs, a generated cookie sec
   `CAPTCHA_SECRET_KEY`, later provider keys). Never in the repository or GitHub.
 - Runtime business settings (fees, OTP policy…): `system_settings` through the API, no deploy.
 
+## Probes for processes without the API port
+
+`WORKER_HEALTH_PORT` (0 = off) starts a small server that answers only `GET /health/live` and `GET /health/ready`
+(same body and 200/503 as the API's readiness, from the same dependency registry). Use it as the container's
+health check when a deployment runs workers without exposing the API port, for example `WORKER_HEALTH_PORT=9090`
+and an ECS/Kubernetes probe on `/health/ready`. Keep it on a private network: it needs no authentication but
+reveals dependency status.
+
 ## Pipeline
 
 1. **Backend CI** (`.github/workflows/backend-ci.yml`) on every PR and on `main`.

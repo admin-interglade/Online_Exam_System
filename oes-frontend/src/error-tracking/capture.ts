@@ -206,6 +206,14 @@ export function classifyApiFailure(
   return null;
 }
 
+/**
+ * Operations whose calls describe one student's activity (admin support lookups). Their failures
+ * are reported as a bare error: no request, response or cause, only the safe context.
+ */
+function isSensitiveOperation(operation: string | undefined): boolean {
+  return operation !== undefined && operation.startsWith('support.');
+}
+
 export function reportApiError(error: ApiError, meta: ApiFailureMeta = {}): string | null {
   try {
     const level = classifyApiFailure(error.kind, error.status, meta.critical ?? false);
@@ -216,7 +224,10 @@ export function reportApiError(error: ApiError, meta: ApiFailureMeta = {}): stri
       noteDropped('duplicate');
       return null;
     }
-    return captureError(error, {
+    const subject = isSensitiveOperation(meta.operation)
+      ? Object.assign(new Error(`API ${error.kind} failure`), { name: 'ApiError' })
+      : error;
+    return captureError(subject, {
       operation: meta.operation,
       component: 'api',
       level,

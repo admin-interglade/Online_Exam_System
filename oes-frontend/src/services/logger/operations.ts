@@ -52,6 +52,18 @@ interface Rule {
 }
 
 const RULES: readonly Rule[] = [
+  // Admin support lookups describe one student's activity: named so their payloads are never
+  // reported with the failure (see error-tracking/capture.ts), and never a milestone log line.
+  {
+    method: 'GET',
+    pattern: /^\/admin\/support\/students\/[^/]+\/attempts$/,
+    operation: 'support.student_attempts',
+  },
+  {
+    method: 'GET',
+    pattern: /^\/admin\/support\/attempts\/[^/]+\/timeline$/,
+    operation: 'support.attempt_timeline',
+  },
   // Sign-in flow: one id from the first call to a successful sign-in or sign-out.
   {
     method: 'POST',

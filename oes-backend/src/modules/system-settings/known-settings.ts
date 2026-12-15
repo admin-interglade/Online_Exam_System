@@ -368,6 +368,18 @@ export const RESULT_DOWNLOAD_SETTING = {
 export const DEFAULT_RESULT_DOWNLOAD_ENABLED = true;
 
 /**
+ * Whether a School Admin may use the admin support lookup (docs/admin-support-api.md, decision 1).
+ * Off unless an organization (through its Portal Admin) switches it on; a School Admin then sees
+ * only the students of their own school.
+ */
+export const SUPPORT_SCHOOL_ADMIN_ACCESS_SETTING = {
+  key: 'support.school-admin-access',
+  schema: z.boolean(),
+} as const;
+
+export const DEFAULT_SUPPORT_SCHOOL_ADMIN_ACCESS = false;
+
+/**
  * Personalised improvement plan (docs/improvement-plan-api.md, decision 4): the thresholds that
  * classify a Level 1 section or topic, the target score, and the plan's recommendation limits.
  * Every field is optional and merged over `DEFAULT_IMPROVEMENT_PLAN_CONFIG`; `byLevel` overrides
@@ -501,6 +513,7 @@ export const KNOWN_SETTINGS: ReadonlyMap<string, ZodType> = new Map<string, ZodT
   [EXAM_RESUME_POLICY_SETTING.key, EXAM_RESUME_POLICY_SETTING.schema],
   [EXAM_PROCTORING_POLICY_SETTING.key, EXAM_PROCTORING_POLICY_SETTING.schema],
   [RESULT_DOWNLOAD_SETTING.key, RESULT_DOWNLOAD_SETTING.schema],
+  [SUPPORT_SCHOOL_ADMIN_ACCESS_SETTING.key, SUPPORT_SCHOOL_ADMIN_ACCESS_SETTING.schema],
   [EXAM_CONCURRENT_SESSION_POLICY_SETTING.key, EXAM_CONCURRENT_SESSION_POLICY_SETTING.schema],
   [IMPROVEMENT_PLAN_CONFIG_SETTING.key, IMPROVEMENT_PLAN_CONFIG_SETTING.schema],
   [CERTIFICATE_RULES_SETTING.key, CERTIFICATE_RULES_SETTING.schema],

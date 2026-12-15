@@ -31,6 +31,7 @@ export {
   STUDENT_LEVEL_ENDPOINTS,
 } from './level-eligibility-endpoints';
 // export { CONFIGURATION_ENDPOINTS } from './configuration-endpoints';
+export { ADMIN_SUPPORT_ENDPOINTS } from './admin-support-endpoints';
 export { EMAIL_NOTIFICATION_ENDPOINTS, EMAIL_TEMPLATE_ENDPOINTS } from './email-endpoints';
 export {
   ENGAGEMENT_CAMPAIGN_ENDPOINTS,

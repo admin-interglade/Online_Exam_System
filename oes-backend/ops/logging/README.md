@@ -1,5 +1,7 @@
 # Centralized logging: shipping, search, dashboards, alerts, retention
 
+> The retention policy and the platform retention settings are in [docs/log-retention.md](../../docs/log-retention.md) and [retention/](retention/).
+
 The application writes **one JSON line per event to stdout** (12-factor). It never talks to a log
 platform itself, so a slow or failing platform can never delay an exam request, an answer save or a
 submission (writes are asynchronous and a failing sink is dropped, see `docs/structured-logging-api.md`).

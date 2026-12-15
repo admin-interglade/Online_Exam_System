@@ -43,8 +43,9 @@ retention and access: [ops/logging/README.md](../ops/logging/README.md).
 - Performance: about 5 microseconds per line to a null sink and 7 to an asynchronous file, one run of 20,000
   requests at 1,000 concurrent connections shows no measurable difference between INFO and silent
   ([structured-logging-performance.md](structured-logging-performance.md)).
-- Retention (proposed): 30 days hot, 90 days archived. Access is limited to engineering/ops roles through the
-  platform's own RBAC.
+- Retention (proposed): 30 days hot, 90 days archived, deleted after 120 days; the full policy for every
+  category (security, audit, payments, exam events, queues) and the platform settings are in
+  [log-retention.md](log-retention.md). Access is limited to engineering/ops roles through the platform's own RBAC.
 - Application logs are not audit records: audit lives in `audit_events` and never depends on the log platform.
 
 ## Audit trail
@@ -62,7 +63,8 @@ tenant, resource, correlationId, metadata, integrity`).
   `channel=audit` to append-only, write-once storage (e.g. S3 Object Lock / immutable log
   bucket) or a DB `audit_events` table with UPDATE/DELETE revoked from the app role.
 - Access: audit data is readable only by designated auditors/administrators, and reading it is itself audited.
-- Retention (proposed): ≥ 7 years for exam/result events, subject to legal confirmation.
+- Retention (proposed): ≥ 7 years for exam/result events, subject to legal confirmation ([log-retention.md](log-retention.md)). The
+  retention job can never reach `audit_events`: it is append-only and not on the job's allow-list.
 - Failure policy: `record()` throws if the sink fails. Security-critical actions must fail closed.
 
 ## Health checks
@@ -77,6 +79,23 @@ Readiness returns `200 ok|degraded` or `503 unavailable` with per-check pass/fai
 details or connection strings. The report is cached for 5 s, so probes and scrapers do not run every
 check on every call; shutting down is answered at once. On SIGTERM, readiness flips to 503 (`preClose`), in-flight requests
 drain, then the DB pool closes. Register new dependencies with `health.register({ name, critical, check })`.
+
+A process the orchestrator cannot reach on the API port (a worker-only deployment) sets `WORKER_HEALTH_PORT`:
+it then answers exactly `GET /health/live` and `GET /health/ready` on that port, with the same body and the
+same 200/503 as above, from the same registry (so a draining or broken process leaves the pool), and
+nothing else. `0` (the default) turns it off. The React app never calls these endpoints to decide where
+traffic goes: that is the load balancer's job. No health dashboard API exists; the operations
+readiness screen (docs/alerting-operations-api.md) is the operators' view.
+
+## Support lookup (docs/admin-support-api.md)
+
+`GET /api/v1/admin/support/students/:studentId/attempts` and `GET .../attempts/:attemptId/timeline`
+(permission `support:read`) let support staff investigate an exam attempt from the structured data the
+platform already records: sign-ins and sessions, the attempt, saved answers (number and version only),
+proctoring events and snapshot status, submission, evaluation and result publication. The timeline is one
+`union all` query paged in SQL, never the full history. Every lookup is audited
+(`support.student-attempts.viewed`, `support.attempt-timeline.viewed`, `.refused`). Events carry the
+correlation and request ids, so an engineer moves on to the trace and the logs from the same id.
 
 ## Metrics, traces and dashboards (docs/apm-tracing-metrics-api.md)
 

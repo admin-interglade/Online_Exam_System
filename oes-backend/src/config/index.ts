@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 
 import { z } from 'zod';
 
+import type { RetentionTable } from '../modules/log-retention/log-retention.policy.js';
 import { QUEUE_CATALOG, QUEUE_NAMES, type QueueName } from '../queue/queue.constants.js';
 
 import {
@@ -96,6 +97,27 @@ export interface AppConfig {
     };
     readonly tlsHosts: readonly string[];
     readonly cdnUrl: string | null;
+  };
+  /** Admin support lookup (docs/admin-support-api.md). */
+  readonly support: {
+    readonly rateLimitPerMinute: number;
+    /** Base URLs of the monitoring tools; null = no link of that kind. */
+    readonly links: {
+      readonly grafana: string | null;
+      readonly logs: string | null;
+      readonly trace: string | null;
+      readonly sentry: string | null;
+    };
+  };
+  /** Health probes on a separate port (0 = off) and the housekeeping retention job. */
+  readonly workerHealthPort: number;
+  readonly retention: {
+    readonly enabled: boolean;
+    readonly dryRun: boolean;
+    readonly intervalHours: number;
+    readonly batchSize: number;
+    readonly runBudgetSeconds: number;
+    readonly overrides: Readonly<Partial<Record<RetentionTable, number>>>;
   };
   /** Error tracking (docs/error-tracking-api.md). */
   readonly errorTracking: { readonly enabled: boolean };
@@ -453,6 +475,24 @@ export function loadConfig(
       },
       tlsHosts: env.OPS_TLS_HOSTS,
       cdnUrl: env.OPS_CDN_URL ?? null,
+    },
+    support: {
+      rateLimitPerMinute: env.SUPPORT_RATE_LIMIT_PER_MINUTE,
+      links: {
+        grafana: env.GRAFANA_BASE_URL ?? null,
+        logs: env.LOGS_BASE_URL ?? null,
+        trace: env.TRACE_BASE_URL ?? null,
+        sentry: env.SENTRY_BASE_URL ?? null,
+      },
+    },
+    workerHealthPort: env.WORKER_HEALTH_PORT,
+    retention: {
+      enabled: env.RETENTION_ENABLED,
+      dryRun: env.RETENTION_DRY_RUN,
+      intervalHours: env.RETENTION_INTERVAL_HOURS,
+      batchSize: env.RETENTION_BATCH_SIZE,
+      runBudgetSeconds: env.RETENTION_RUN_BUDGET_SECONDS,
+      overrides: env.RETENTION_OVERRIDES,
     },
     errorTracking: { enabled: env.SENTRY_DSN !== undefined },
     audit: {

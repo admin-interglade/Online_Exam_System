@@ -120,6 +120,11 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
     roles: [PORTAL_ADMIN],
   },
   {
+    code: 'support:read',
+    description: "Look up a student's exam attempts and an attempt's event timeline",
+    roles: ADMINS,
+  },
+  {
     code: 'level3:correct',
     description: 'Correct finalized Level 3 attendance and results',
     roles: CENTRAL,

@@ -1,6 +1,7 @@
 import { LayoutDashboard } from 'lucide-react';
 
 import { accountModule } from '@/features/account/routes';
+import { adminSupportModule } from '@/features/admin-support/routes';
 import { adminUsersModule } from '@/features/admin-users/routes';
 import { admitCardVerificationModule } from '@/features/admit-card-verification/routes';
 import { authenticationModule } from '@/features/authentication/routes';
@@ -137,6 +138,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   engagementCampaignsModule,
   studentEngagementModule,
   operationsModule,
+  adminSupportModule,
 ];
 
 /** Shell-level navigation that exists independently of any feature. */

@@ -219,3 +219,29 @@ describe('API failures', () => {
     expect(events[0]?.tags?.component).toBe('api');
   });
 });
+
+describe('support lookup failures', () => {
+  it('reports a support lookup failure without the request, the response or the cause', async () => {
+    start();
+    const SECRET = 'student-activity-marker-9f3';
+    const cause = Object.assign(new Error('axios failure'), {
+      config: { url: '/admin/support/attempts/abc/timeline' },
+      response: { data: { items: [{ description: SECRET }] } },
+    });
+    const error = new ApiError('server', { status: 500, cause, correlationId: 'cor_support1' });
+
+    expect(
+      reportApiError(error, {
+        operation: 'support.attempt_timeline',
+        route: '/admin/support/attempts/:id/timeline',
+        correlationId: 'cor_support1',
+      }),
+    ).toBeTruthy();
+
+    await flushErrorTracking(500);
+    expect(fake.raw().join('')).not.toContain(SECRET);
+    const events = fake.events();
+    expect(events).toHaveLength(1);
+    expect(events[0]?.tags?.operation).toBe('support.attempt_timeline');
+  });
+});
