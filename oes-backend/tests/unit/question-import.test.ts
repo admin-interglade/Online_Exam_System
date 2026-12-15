@@ -190,3 +190,100 @@ describe('question files', () => {
     expect(report.toString()).toContain('Original Row');
   });
 });
+
+describe('topic and exam level columns', () => {
+  const level = {
+    id: '8d1f7c2a-3b4e-4f5a-9c6d-7e8f9a0b1c2d',
+    code: 'LEVEL_1',
+    name: 'Level 1',
+    active: true,
+  };
+  const closed = {
+    id: '9e2a8d3b-4c5f-4a6b-8d7e-8f9a0b1c2d3e',
+    code: 'LEVEL_9',
+    name: 'Old',
+    active: false,
+  };
+  const levels = {
+    byId: new Map([
+      [level.id, level],
+      [closed.id, closed],
+    ]),
+    byCode: new Map([
+      ['LEVEL_1', level],
+      ['LEVEL_9', closed],
+    ]),
+    byName: new Map([
+      ['level 1', level],
+      ['old', closed],
+    ]),
+  };
+  const base = {
+    category: 'JUNIOR',
+    complexity: 'EASY',
+    question_text: 'What is 2 + 2?',
+    answer_text: '4',
+    answer_type: 'INTEGER',
+    marks: '1',
+  } as const;
+
+  it('maps the header spellings', () => {
+    expect(rules.headerField('topic')).toBe('topic');
+    expect(rules.headerField('exam_level_code')).toBe('exam_level');
+    expect(rules.headerField('Level')).toBe('exam_level');
+  });
+
+  it('saves the topic and resolves the level by code, name or id', () => {
+    for (const text of ['LEVEL_1', 'level_1', 'Level 1', level.id]) {
+      const row = validateRow(
+        2,
+        { ...base, topic: 'Addition', exam_level: text },
+        lookup,
+        null,
+        levels,
+      );
+      expect(row.issues).toEqual([]);
+      expect(row.draft?.examLevelId).toBe(level.id);
+      expect(row.draft?.topic).toBe('Addition');
+    }
+  });
+
+  it('leaves both empty when the columns are blank (usable at every level, any topic)', () => {
+    const row = validateRow(2, { ...base }, lookup, null, levels);
+    expect(row.draft?.examLevelId).toBeNull();
+    expect(row.draft?.topic).toBeNull();
+  });
+
+  it('rejects unknown or inactive levels and overlong topics', () => {
+    const fields = (values: Record<string, string>) =>
+      validateRow(2, { ...base, ...values }, lookup, null, levels).issues.map((i) => i.field);
+    expect(fields({ exam_level: 'LEVEL_7' })).toEqual(['exam_level']);
+    expect(fields({ exam_level: 'LEVEL_9' })).toEqual(['exam_level']);
+    expect(fields({ topic: 'x'.repeat(rules.IMPORT_LIMITS.maxTopicLength + 1) })).toEqual([
+      'topic',
+    ]);
+  });
+
+  it('puts both columns in the template', () => {
+    const header = files.templateCsv().toString().split('\n')[0] ?? '';
+    expect(header).toContain('topic');
+    expect(header).toContain('exam_level_code');
+  });
+
+  it('reads the optional autoApprove field', async () => {
+    const upload = async (flag?: string) => {
+      const form = new FormData();
+      form.append('file', new File([Buffer.from(FILE)], 'q.csv'));
+      if (flag !== undefined) form.append('autoApprove', flag);
+      const request = new Request('http://localhost/', { method: 'POST', body: form });
+      return files.readMultipart(
+        Buffer.from(await request.arrayBuffer()),
+        request.headers.get('content-type') ?? '',
+      );
+    };
+    expect((await upload()).autoApprove).toBe(false);
+    expect((await upload('false')).autoApprove).toBe(false);
+    expect((await upload('true')).autoApprove).toBe(true);
+    await expect(upload('yes')).rejects.toBeInstanceOf(files.ImportFileProblem);
+  });
+});

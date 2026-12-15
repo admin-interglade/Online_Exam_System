@@ -12,6 +12,8 @@ export const IMPORT_FIELDS = [
   'marks',
   'explanation',
   'image_reference',
+  'topic',
+  'exam_level',
 ] as const;
 export type ImportField = (typeof IMPORT_FIELDS)[number];
 
@@ -39,6 +41,8 @@ export const IMPORT_LIMITS = {
   maxAnswerTextLength: 50,
   maxMarks: 1000,
   maxImageReferenceLength: 500,
+  /** Same bound as the question bank's topic field. */
+  maxTopicLength: 100,
   maxImageBytes: 2 * 1024 * 1024,
   maxZipEntries: 1000,
   maxZipTotalBytes: 60 * 1024 * 1024,
@@ -46,8 +50,19 @@ export const IMPORT_LIMITS = {
   maxDuplicateCandidates: 20_000,
 } as const;
 
-/** Questions start here; an approval step outside this feature moves them on. */
+/**
+ * Questions start here; question bank review (`/admin/questions/review`) moves them on. An import
+ * may save them as APPROVED instead only with `autoApprove`, the `questions:review` permission
+ * and the `questions.import-auto-approve` setting on (see `AUTO_APPROVE_SETTING_KEY`).
+ */
 export const IMPORTED_REVIEW_STATUS = 'PENDING_REVIEW' as const;
+export const AUTO_APPROVED_REVIEW_STATUS = 'APPROVED' as const;
+export type ImportedReviewStatus =
+  typeof IMPORTED_REVIEW_STATUS | typeof AUTO_APPROVED_REVIEW_STATUS;
+/** System setting (catalog category QUESTIONS) that allows `autoApprove`; off by default. */
+export const AUTO_APPROVE_SETTING_KEY = 'questions.import-auto-approve';
+/** Permission an importer needs, besides the setting, to save questions as APPROVED. */
+export const REVIEW_PERMISSION = 'questions:review';
 export const REVIEW_STATUSES = ['DRAFT', 'PENDING_REVIEW', 'APPROVED', 'REJECTED'] as const;
 export type ReviewStatus = (typeof REVIEW_STATUSES)[number];
 
@@ -65,6 +80,11 @@ const HEADER_ALIASES: Readonly<Record<string, ImportField>> = {
   marks: 'marks',
   explanation: 'explanation',
   image_reference: 'image_reference',
+  topic: 'topic',
+  exam_level: 'exam_level',
+  exam_level_code: 'exam_level',
+  level: 'exam_level',
+  level_code: 'exam_level',
 };
 
 /** Maps a header cell ("Question Text *", "category_id") to a field, or `null` when unknown. */

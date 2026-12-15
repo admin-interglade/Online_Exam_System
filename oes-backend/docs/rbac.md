@@ -51,6 +51,7 @@ database and the file disagree. Regenerate this table with `npm run rbac:matrix`
 | `exam-slots:select`                 | Choose an exam slot for oneself                                            |           |              |              | ✓       |         |
 | `questions:read`                    | View question banks                                                        | ✓         | ✓            |              |         |         |
 | `questions:manage`                  | Create and change questions                                                | ✓         | ✓            |              |         |         |
+| `questions:review`                  | Approve or reject questions in the question bank                           | ✓         | ✓            |              |         |         |
 | `attempts:take`                     | Start and submit exam attempts                                             |           |              |              | ✓       |         |
 | `attempts:read`                     | View exam attempts                                                         | ✓         | ✓            | ✓            | ✓       |         |
 | `attempts:force-submit`             | Force-submit a running exam attempt (proctoring action)                    | ✓         | ✓            |              |         |         |

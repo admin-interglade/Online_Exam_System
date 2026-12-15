@@ -75,6 +75,7 @@ import {
   studentResultsModule,
 } from './practice-tests/index.js';
 import { publicSiteModule } from './public-site/index.js';
+import { questionBankModule } from './question-bank/index.js';
 import { questionImportModule } from './question-import/index.js';
 import { queueOperationsModule } from './queue-operations/index.js';
 import { reattemptAdminModule, reattemptStudentModule } from './reattempt/index.js';
@@ -146,6 +147,7 @@ export const appModules: readonly AppModule[] = [
   certificateVerificationModule,
   adminExamsModule,
   questionImportModule,
+  questionBankModule,
   practiceInfoModule,
   practiceAttemptsModule,
   studentResultsModule,

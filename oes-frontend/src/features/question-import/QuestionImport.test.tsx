@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -95,7 +96,7 @@ const PREVIEW: ImportResult = {
   },
   rows: ROWS,
   errorReportAvailable: false,
-  replayed: false
+  replayed: false,
 };
 
 const PARTIAL_IMPORT: ImportResult = {
@@ -126,7 +127,7 @@ const PARTIAL_IMPORT: ImportResult = {
     }),
   ],
   errorReportAvailable: true,
-  replayed: false
+  replayed: false,
 };
 
 const csv = (name = 'questions.csv', bytes = 20) =>
@@ -136,9 +137,11 @@ const zipFile = (name = 'images.zip') =>
 
 function renderScreen(contract: QuestionImportContract, client = new QueryClient()) {
   const view = render(
-    <QueryClientProvider client={client}>
-      <BulkImportScreen contract={contract} />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <BulkImportScreen contract={contract} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   );
   return { ...view, client };
 }
@@ -440,6 +443,36 @@ describe('Bulk import screen', () => {
     expect(button('Import questions')).toBeDisabled();
     expect(screen.getByText(/has already been imported/)).toBeInTheDocument();
     expect(importSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('links the pending questions of an import to the review queue', async () => {
+    renderScreen(IMPORT_ONLY);
+    const user = userEvent.setup();
+    await pick(user, csv());
+    await user.click(confirmBox());
+    await user.click(button('Import questions'));
+
+    const link = await screen.findByRole('link', { name: 'Review now' });
+    const href = new URL(link.getAttribute('href') ?? '', 'http://localhost');
+    expect(href.pathname).toBe('/app/question-bank');
+    expect(href.searchParams.get('importId')).toBe('IMP-7');
+    expect(href.searchParams.get('reviewStatus')).toBe('PENDING_REVIEW');
+    expect(screen.getByText('2 questions are pending review')).toBeInTheDocument();
+  });
+
+  it('offers no review link when nothing is pending', async () => {
+    importSpy.mockResolvedValueOnce({
+      ...PARTIAL_IMPORT,
+      summary: { ...PARTIAL_IMPORT.summary, pendingReviewCount: 0 },
+    });
+    renderScreen(IMPORT_ONLY);
+    const user = userEvent.setup();
+    await pick(user, csv());
+    await user.click(confirmBox());
+    await user.click(button('Import questions'));
+
+    await screen.findByRole('region', { name: 'Import results' });
+    expect(screen.queryByRole('link', { name: 'Review now' })).not.toBeInTheDocument();
   });
 
   it('reports a successful and a failed import as the backend states them', async () => {

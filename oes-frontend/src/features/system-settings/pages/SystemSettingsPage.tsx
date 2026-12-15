@@ -17,6 +17,7 @@ const BANNER_ENABLED = 'maintenance.banner-enabled';
 const DESCRIPTIONS: Readonly<Record<string, string>> = {
   REGISTRATION: 'The date student ages are counted on for registration and categories.',
   PRACTICE: 'Limits for practice tests.',
+  QUESTIONS: 'How imported questions reach the question bank.',
   AUTHENTICATION: 'Verification codes and account lockout after failed sign-ins.',
   REATTEMPT: 'Whether and when students may attempt an exam again.',
   PROCTORING: 'Webcam snapshots and violation thresholds during proctored exams.',

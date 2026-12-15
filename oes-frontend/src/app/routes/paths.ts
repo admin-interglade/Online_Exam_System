@@ -53,6 +53,10 @@ export const ROUTES = {
   SMS_TEMPLATES: '/app/sms-templates',
   STUDENT_STUDY_MATERIALS: '/app/student/study-materials',
   STUDENT_EXAM_EVENTS: '/app/student/exam-events',
+  /** Question bank review list; filters such as `?importId=…&reviewStatus=PENDING_REVIEW`. */
+  QUESTION_BANK: '/app/question-bank',
+  /** Bulk question import (static segment, so it wins over `/app/question-bank/:questionId`). */
+  QUESTION_IMPORT: '/app/question-bank/bulk-import',
   /** Practice test home; `/app/practice/:attemptId` opens an attempt by id. */
   PRACTICE: '/app/practice',
   DASHBOARD: '/app/dashboard',

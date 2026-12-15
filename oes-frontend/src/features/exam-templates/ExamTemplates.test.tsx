@@ -8,6 +8,7 @@ import { AppProviders } from '@/app/providers/AppProviders';
 import { router } from '@/app/routes/router';
 import { ApiError } from '@/services/api/api-error';
 import { examTemplateService } from '@/services/exam-templates/exam-template-service';
+import { questionBankService } from '@/services/question-bank/question-bank-service';
 import { store } from '@/store';
 import { sessionCleared, sessionEstablished } from '@/store/slices/auth-slice';
 import { notificationDismissed, notificationsSlice } from '@/store/slices/notifications-slice';
@@ -311,6 +312,11 @@ let updateSpy: MockInstance<typeof examTemplateService.updateTemplate>;
 let validateSpy: MockInstance<typeof examTemplateService.validateTemplate>;
 let publishSpy: MockInstance<typeof examTemplateService.publishTemplate>;
 let versionSpy: MockInstance<typeof examTemplateService.createVersion>;
+let pendingSpy: MockInstance<typeof questionBankService.fetchQuestions>;
+const pendingPage = (totalItems: number) => ({
+  items: [],
+  page: { page: 1, pageSize: 1, totalItems, totalPages: totalItems === 0 ? 0 : totalItems },
+});
 
 beforeEach(() => {
   queryClient.clear();
@@ -327,6 +333,7 @@ beforeEach(() => {
     .mockResolvedValue(template({ validation: PASSED }));
   publishSpy = vi.spyOn(examTemplateService, 'publishTemplate').mockResolvedValue(PUBLISHED);
   versionSpy = vi.spyOn(examTemplateService, 'createVersion').mockResolvedValue(template());
+  pendingSpy = vi.spyOn(questionBankService, 'fetchQuestions').mockResolvedValue(pendingPage(0));
 });
 
 afterEach(() => {
@@ -1011,6 +1018,42 @@ describe('draft exam template', () => {
     // The result links to the field that has to change.
     await user.click(within(results).getByRole('button', { name: 'Go to field' }));
     expect(field(sectionGroup(2), /^Easy/)).toHaveFocus();
+  });
+
+  it('points a short section to matching questions that wait for review', async () => {
+    pendingSpy.mockResolvedValue(pendingPage(4));
+    await openDraft(template({ validation: FAILED }));
+    const results = await screen.findByRole('group', { name: 'Validation results' });
+    const link = await within(results).findByRole('link', { name: 'Review them' });
+    expect(results).toHaveTextContent('4 matching questions are pending review.');
+    const target = new URL(link.getAttribute('href') ?? '', 'http://localhost');
+    expect(target.pathname).toBe('/app/question-bank');
+    expect(Object.fromEntries(target.searchParams)).toEqual({
+      reviewStatus: 'PENDING_REVIEW',
+      categoryId: JUNIOR,
+      usableAtLevelId: LEVEL_1,
+      difficulty: 'HARD',
+    });
+    expect(pendingSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        reviewStatus: 'PENDING_REVIEW',
+        categoryId: JUNIOR,
+        usableAtLevelId: LEVEL_1,
+        difficulty: 'HARD',
+        topic: null,
+        pageSize: 1,
+      }),
+      expect.anything(),
+    );
+  });
+
+  it('says nothing about review when no matching question waits', async () => {
+    await openDraft(template({ validation: FAILED }));
+    const results = await screen.findByRole('group', { name: 'Validation results' });
+    await waitFor(() => {
+      expect(pendingSpy).toHaveBeenCalled();
+    });
+    expect(within(results).queryByRole('link', { name: 'Review them' })).not.toBeInTheDocument();
   });
 
   it('treats a result as out of date once the form changes', async () => {

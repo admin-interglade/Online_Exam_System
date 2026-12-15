@@ -44,6 +44,7 @@ export function questionImportController(api: ApiRouter, deps: AppDependencies):
     db: deps.db,
     audit: deps.audit,
     storage: deps.integrations.storage,
+    settings: deps.tenantSettings,
   });
   const tags = ['question-import'];
   const security = [{ sessionCookie: [] }];
@@ -120,7 +121,7 @@ export function questionImportController(api: ApiRouter, deps: AppDependencies):
         security,
         summary: 'Import a question file: valid rows are saved as PENDING_REVIEW questions',
         description:
-          'multipart/form-data: `file` and optional `images`. Partial import: invalid rows and exact duplicates are skipped and reported. Identical files uploaded again within 24 hours of a successful import return that import (`replayed`: true).',
+          'multipart/form-data: `file`, optional `images` and optional `autoApprove` ("true" saves the questions as APPROVED; 403 unless the caller has `questions:review` and the `questions.import-auto-approve` setting is on). Partial import: invalid rows and exact duplicates are skipped and reported. Identical files uploaded again within 24 hours of a successful import return that import (`replayed`: true).',
         response: {
           200: dataResponseSchema(importResultSchema),
           201: dataResponseSchema(importResultSchema),

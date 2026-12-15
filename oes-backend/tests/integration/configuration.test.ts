@@ -185,6 +185,7 @@ describe.skipIf(!url)('Configuration API (PostgreSQL)', () => {
     expect(configuration.categories.map((item) => item.category)).toEqual([
       'REGISTRATION',
       'PRACTICE',
+      'QUESTIONS',
       'AUTHENTICATION',
       'REATTEMPT',
       'PROCTORING',

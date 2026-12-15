@@ -16,6 +16,7 @@ import {
 export const SETTING_CATEGORIES = [
   'REGISTRATION',
   'PRACTICE',
+  'QUESTIONS',
   'AUTHENTICATION',
   'REATTEMPT',
   'PROCTORING',
@@ -78,6 +79,8 @@ export const SETTING_KEYS = {
   violationDisqualifyThreshold: 'proctoring.disqualification-threshold',
   bannerEnabled: 'maintenance.banner-enabled',
   bannerMessage: 'maintenance.banner-message',
+  /** Read by question-import (`AUTO_APPROVE_SETTING_KEY`); keep the two in step. */
+  importAutoApprove: 'questions.import-auto-approve',
 } as const;
 
 /** Email / SMS templates the platform sends. Only some may be switched off. */
@@ -368,6 +371,19 @@ export function settingCatalog(config: Pick<AppConfig, 'auth'>): readonly Settin
       ...('lockedReason' in template ? { lockedReason: template.lockedReason } : {}),
       inEffect: true,
     })),
+    {
+      key: SETTING_KEYS.importAutoApprove,
+      category: 'QUESTIONS',
+      label: 'Approve imported questions',
+      description:
+        'Lets admins who may review questions import them as already approved. When off, every imported question waits for review in the question bank.',
+      dataType: 'BOOLEAN',
+      defaultValue: false,
+      sensitive: true,
+      restricted: false,
+      editable: true,
+      inEffect: true,
+    },
     {
       key: SETTING_KEYS.bannerMessage,
       category: 'MAINTENANCE',

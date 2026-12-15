@@ -30,6 +30,7 @@ import {
 const CATEGORY_LABELS: Readonly<Record<SettingCategory, string>> = {
   REGISTRATION: 'Registration',
   PRACTICE: 'Practice',
+  QUESTIONS: 'Question bank',
   AUTHENTICATION: 'Authentication',
   REATTEMPT: 'Re-attempt rules',
   PROCTORING: 'Proctoring',

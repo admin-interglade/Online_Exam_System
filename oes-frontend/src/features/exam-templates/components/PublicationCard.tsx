@@ -117,6 +117,7 @@ export function PublicationCard({
               outdated={dirty}
               sectionCount={sectionCount}
               linkFields={template.allowedActions.edit}
+              scope={{ categoryId: template.category.id, examLevelId: template.level.id }}
             />
           </>
         )}

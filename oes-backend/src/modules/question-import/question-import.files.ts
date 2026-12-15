@@ -53,7 +53,7 @@ export interface UploadedPart {
 export async function readMultipart(
   body: Buffer,
   contentType: string,
-): Promise<{ file: UploadedPart; images: UploadedPart | null }> {
+): Promise<{ file: UploadedPart; images: UploadedPart | null; autoApprove: boolean }> {
   let form: FormData;
   try {
     // The body is already bounded by the route's raw-body limit, so buffering it is safe.
@@ -94,7 +94,18 @@ export async function readMultipart(
     throw new ImportFileProblem('file', 'Choose the question file (.xlsx or .csv) to upload.');
   }
   const images = await part('images', IMPORT_LIMITS.maxZipBytes);
-  return { file, images: images && images.bytes.byteLength > 0 ? images : null };
+  // Optional text field: "true" asks to save the questions as APPROVED (still subject to the
+  // permission and setting checks in the service).
+  const flags = form.getAll('autoApprove');
+  const [flag] = flags;
+  if (flags.length > 1 || (flag !== undefined && flag !== 'true' && flag !== 'false')) {
+    throw new ImportFileProblem('autoApprove', 'autoApprove must be "true" or "false".');
+  }
+  return {
+    file,
+    images: images && images.bytes.byteLength > 0 ? images : null,
+    autoApprove: flag === 'true',
+  };
 }
 
 // --- question file ------------------------------------------------------------------------------
@@ -393,6 +404,21 @@ export const TEMPLATE_COLUMNS: readonly TemplateColumn[] = [
       'Optional. An https:// image URL, or the file name (or path) of an image inside the image ZIP you upload with this file.',
     examples: ['', '', 'images/quarter.png', 'https://example.com/half.png'],
   },
+  {
+    field: 'topic',
+    header: 'topic',
+    required: false,
+    description: `Optional (up to ${String(IMPORT_LIMITS.maxTopicLength)} characters). Exam template sections can draw questions by topic; leave it empty for "any topic".`,
+    examples: ['Addition', 'Subtraction', 'Decimals', 'Fractions'],
+  },
+  {
+    field: 'exam_level',
+    header: 'exam_level_code',
+    required: false,
+    description:
+      'Optional. Code (for example LEVEL_1), name or id of the exam level the question is for. Leave it empty to make it usable at every level.',
+    examples: ['LEVEL_1', 'LEVEL_1', '', ''],
+  },
 ];
 
 const headerOf = (column: TemplateColumn) =>
@@ -465,7 +491,7 @@ export async function templateXlsx(): Promise<Buffer> {
     `• Delete the example rows (they start with ${EXAMPLE_MARKER}); they are ignored if left in.`,
     '• Rows with errors are reported and skipped; valid rows are still imported.',
     '• Questions already in the question bank (same text, category and complexity) are skipped. Very similar ones are imported and flagged for the reviewer.',
-    '• Imported questions are saved as PENDING_REVIEW and cannot be used in an exam until approved.',
+    '• Imported questions are saved as PENDING_REVIEW and cannot be used in an exam until approved in Question bank → Review.',
     '• Images: use an https:// URL, or upload a ZIP with the file and write the image file name in image_reference.',
     '• You can also save the Questions sheet as CSV (UTF-8) and upload that.',
   ]) {

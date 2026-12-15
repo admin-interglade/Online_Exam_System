@@ -37,6 +37,7 @@ import { paymentsModule } from '@/features/payments/routes';
 import { practiceTestModule } from '@/features/practice-test/routes';
 import { proctoringReviewModule } from '@/features/proctoring-review/routes';
 import { publicSiteModule } from '@/features/public-site/routes';
+import { questionBankModule } from '@/features/question-bank/routes';
 import { questionImportModule } from '@/features/question-import/routes';
 import { reattemptModule } from '@/features/reattempt/routes';
 import { reattemptRulesModule } from '@/features/reattempt-rules/routes';
@@ -90,6 +91,7 @@ export const FEATURE_MODULES: readonly FeatureModule[] = [
   schoolBulkUploadsModule,
   studentsModule,
   studentCategoriesModule,
+  questionBankModule,
   questionImportModule,
   examTemplatesModule,
   systemSettingsModule,

@@ -142,6 +142,8 @@ export const ERROR_CODES = {
   // Next-level eligibility (docs/level-eligibility-api.md)
   ALREADY_ELIGIBLE: 'ALREADY_ELIGIBLE',
   ELIGIBILITY_LOCKED: 'ELIGIBILITY_LOCKED',
+  // Question bank review (docs/question-bank-api.md)
+  QUESTION_REVIEW_LOCKED: 'QUESTION_REVIEW_LOCKED',
   // Study material library (docs/study-materials-api.md)
   STUDY_MATERIAL_NOT_FOUND: 'STUDY_MATERIAL_NOT_FOUND',
   STUDY_MATERIAL_CONFLICT: 'STUDY_MATERIAL_CONFLICT',
@@ -346,6 +348,7 @@ export const STATUS_BY_CODE: Readonly<Record<ErrorCode, number>> = {
   EVALUATION_IN_PROGRESS: 409,
   ALREADY_ELIGIBLE: 409,
   ELIGIBILITY_LOCKED: 409,
+  QUESTION_REVIEW_LOCKED: 409,
   STUDY_MATERIAL_NOT_FOUND: 404,
   STUDY_MATERIAL_CONFLICT: 409,
   STUDY_MATERIAL_ARCHIVED: 409,
@@ -557,6 +560,8 @@ export const DEFAULT_MESSAGES: Readonly<Record<ErrorCode, string>> = {
   EVALUATION_IN_PROGRESS: 'Evaluations of this exam are still in progress.',
   ALREADY_ELIGIBLE: 'This student is already eligible for this exam.',
   ELIGIBILITY_LOCKED: 'This eligibility has already been used and cannot be changed.',
+  QUESTION_REVIEW_LOCKED:
+    'An approved question can only be activated or deactivated: exams may already use it.',
   STUDY_MATERIAL_NOT_FOUND: 'This study material was not found.',
   STUDY_MATERIAL_CONFLICT:
     'This study material was changed by someone else. Reload it and try again.',

@@ -13,8 +13,9 @@ caller's organization. Standard `{ data }` / `{ error }` envelopes.
 | GET    | `/:id`              | A finished import with its rows (resolves a timed-out upload)          |
 | GET    | `/:id/error-report` | `?format=csv` (default) or `xlsx`                                      |
 
-**Request (preview and import):** `multipart/form-data` with `file` (.xlsx or .csv) and optional
-`images` (ZIP). **Response:** the shape in the frontend contract: `importId` (null for preview),
+**Request (preview and import):** `multipart/form-data` with `file` (.xlsx or .csv), optional
+`images` (ZIP) and, on import only, optional `autoApprove` (`"true"` / `"false"`, default false;
+see "Review workflow"). **Response:** the shape in the frontend contract: `importId` (null for preview),
 `outcome` (`SUCCESS` / `PARTIAL` / `FAILED`), `summary`, `errorReportAvailable`, `replayed`,
 `rows[]` (`rowNumber, questionText, category, complexity, answerType, validation, duplicate,
 duplicateReason, action, reviewStatus, issues[{field,message}]`). In a preview `action`,
@@ -28,18 +29,26 @@ field is in `details[].field`: `file`, `file.columns`, `images`.
 
 - **Template columns:** `category_code` (also accepts `category_id` / `category`: a code or the
   category id; must be an active category), `complexity` (EASY, MEDIUM, HARD), `question_text`,
-  `answer_text`, `answer_type`, `marks`, optional `explanation`, `image_reference`. Required
+  `answer_text`, `answer_type`, `marks`, optional `explanation`, `image_reference`, `topic`
+  (≤ 100 characters; template sections can draw by topic) and `exam_level_code` (also `exam_level`,
+  `level`, `level_code`: an active level's code, name or id; empty = usable at every level). Required
   columns are starred. Example rows start with `[EXAMPLE]` and are ignored. The CSV template has
   no instructions sheet.
 - **Mapping to `questions`:** `type = NUMERIC`, `stem`, `difficulty`, `default_marks`,
-  `explanation`, `category_id`, and `answer_key = { answerType, text, value, numerator?,
+  `explanation`, `category_id`, `topic`, `exam_level_id`, and `answer_key = { answerType, text, value, numerator?,
 denominator?, tolerance: 0 }`. Answer rules: INTEGER `12`, NEGATIVE `-7`, DECIMAL `0.25`,
   FRACTION `1/2` (denominator not 0). Marks > 0, ≤ 1000, ≤ 2 decimals.
 - **Review workflow:** new column `questions.review_status` (`DRAFT | PENDING_REVIEW | APPROVED |
 REJECTED`, default `APPROVED` so existing questions are unchanged). Imports are
   `PENDING_REVIEW`. A database trigger refuses to add a non-APPROVED question to
-  `exam_questions`. **No approve/reject endpoint exists yet**: until one is built, imported
-  questions cannot be used in exams (by design).
+  `exam_questions`; templates and the exam runner use APPROVED, active questions only. Imported
+  questions are approved or rejected in the question bank (`/api/v1/admin/questions`, see
+  `question-bank-api.md`). `summary.pendingReviewCount` says how many wait for review.
+- **Auto-approval (`autoApprove=true`):** saves the imported questions as APPROVED (reviewer = the
+  importer). Allowed only when the caller has `questions:review` **and** the organization turned on
+  the `questions.import-auto-approve` setting (System settings → Question bank; default off).
+  Otherwise 403 `FORBIDDEN` and nothing is saved, so the importer is never surprised by a silent
+  PENDING_REVIEW import.
 - **Images:** `image_reference` is an `https://` URL (stored in `metadata.imageUrl`, never
   fetched; IP literals, localhost, credentials rejected) or a file name/path inside the ZIP. ZIP
   images are verified by content (PNG/JPEG/GIF/WebP, ≤ 2 MB each) and saved to object storage
@@ -68,4 +77,4 @@ deleted; a failed deletion leaves a harmless private object.
 
 ## Not built
 
-R38–R42 question bank endpoints, approve/reject endpoints, import history list.
+R38–R42 question authoring endpoints (create one question, choice questions), import history list.

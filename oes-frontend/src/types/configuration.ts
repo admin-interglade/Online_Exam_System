@@ -3,6 +3,7 @@
 export type SettingCategory =
   | 'REGISTRATION'
   | 'PRACTICE'
+  | 'QUESTIONS'
   | 'AUTHENTICATION'
   | 'REATTEMPT'
   | 'PROCTORING'

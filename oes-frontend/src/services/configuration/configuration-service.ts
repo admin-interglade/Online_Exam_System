@@ -27,6 +27,7 @@ import {
 const CATEGORIES: readonly SettingCategory[] = [
   'REGISTRATION',
   'PRACTICE',
+  'QUESTIONS',
   'AUTHENTICATION',
   'REATTEMPT',
   'PROCTORING',

@@ -1,8 +1,9 @@
+import { ROUTES } from '@/app/routes/paths';
 import { QUESTION_IMPORT_ENDPOINTS } from '@/services/endpoints';
 import { type AccessRequirement } from '@/types/auth';
 import { type TemplateFormat } from '@/types/question-import';
 
-export const QUESTION_IMPORT_PATH = '/app/question-bank/bulk-import';
+export const QUESTION_IMPORT_PATH = ROUTES.QUESTION_IMPORT;
 
 /**
  * Backend matrix: `questions:read` / `questions:manage` (Portal Admin and Organization Admin).

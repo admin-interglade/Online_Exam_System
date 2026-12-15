@@ -33,6 +33,16 @@ export class QuestionImportRepository {
       .execute();
   }
 
+  /** Exam levels, for the optional `exam_level` column. */
+  listLevels(organizationId: string) {
+    return this.db
+      .selectFrom('exam_levels')
+      .select(['id', 'code', 'name', 'is_active'])
+      .where('organization_id', '=', organizationId)
+      .limit(100)
+      .execute();
+  }
+
   /** Existing questions of the given categories, for duplicate detection. */
   candidates(organizationId: string, categoryIds: readonly string[], limit: number) {
     if (categoryIds.length === 0) return Promise.resolve([]);

@@ -69,6 +69,7 @@ export { PAYMENT_RECONCILIATION_ENDPOINTS } from './payment-reconciliation-endpo
 export { PRACTICE_TEST_ENDPOINTS } from './practice-test-endpoints';
 export { PROCTORING_REVIEW_ENDPOINTS } from './proctoring-review-endpoints';
 export { PUBLIC_SITE_ENDPOINTS } from './public-site-endpoints';
+export { QUESTION_BANK_ENDPOINTS } from './question-bank-endpoints';
 export { QUESTION_IMPORT_ENDPOINTS } from './question-import-endpoints';
 export { REATTEMPT_ENDPOINTS } from './reattempt-endpoints';
 export { REGISTRATION_ENDPOINTS } from './registration-endpoints';

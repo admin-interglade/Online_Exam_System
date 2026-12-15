@@ -97,6 +97,12 @@ export const PERMISSION_MATRIX: readonly PermissionDefinition[] = [
   },
   { code: 'questions:read', description: 'View question banks', roles: CENTRAL },
   { code: 'questions:manage', description: 'Create and change questions', roles: CENTRAL },
+  // Question bank review (migration 202612250001)
+  {
+    code: 'questions:review',
+    description: 'Approve or reject questions in the question bank',
+    roles: CENTRAL,
+  },
   { code: 'attempts:take', description: 'Start and submit exam attempts', roles: [STUDENT] },
   { code: 'attempts:read', description: 'View exam attempts', roles: EVERYONE },
   {

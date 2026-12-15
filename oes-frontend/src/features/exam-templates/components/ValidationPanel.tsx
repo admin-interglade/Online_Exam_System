@@ -8,6 +8,7 @@ import { type TemplateValidation } from '@/types/exam-templates';
 import { focusField } from '../focus-field';
 import { DIFFICULTY_LABEL, formatDateTime } from '../template-labels';
 import { isFormField, toFormField } from '../template-model';
+import { PendingQuestionsHint } from './PendingQuestionsHint';
 
 import styles from '../ExamTemplates.module.css';
 
@@ -19,6 +20,8 @@ export interface ValidationPanelProps {
   sectionCount: number;
   /** False for a read-only version: its fields cannot be corrected, so no links are offered. */
   linkFields: boolean;
+  /** The template's category and level: short sections show matching questions awaiting review. */
+  scope?: { categoryId: string; examLevelId: string } | null;
 }
 
 /**
@@ -31,6 +34,7 @@ export function ValidationPanel({
   outdated,
   sectionCount,
   linkFields,
+  scope = null,
 }: ValidationPanelProps) {
   if (!validation) {
     return (
@@ -114,6 +118,16 @@ export function ValidationPanel({
                           available, {String(shortfall.missing)} missing
                         </span>
                       ))}
+                      {scope !== null &&
+                        !outdated &&
+                        section.shortfalls.map((shortfall, index) => (
+                          <PendingQuestionsHint
+                            key={`pending-${String(index)}`}
+                            categoryId={scope.categoryId}
+                            examLevelId={scope.examLevelId}
+                            shortfall={shortfall}
+                          />
+                        ))}
                       {section.missingCount > 0 && path !== null && (
                         <Button
                           variant="link"

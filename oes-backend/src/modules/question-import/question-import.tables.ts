@@ -23,6 +23,10 @@ export interface QuestionsTable {
   metadata: ColumnType<Record<string, unknown>, string | undefined, string>;
   /** Imported questions start as PENDING_REVIEW; only APPROVED may enter an exam. */
   review_status: Generated<ReviewStatus>;
+  /** The latest review decision (migration 202612250001); earlier ones are in the audit trail. */
+  reviewed_by: Generated<string | null>;
+  reviewed_at: Generated<Date | null>;
+  review_reason: Generated<string | null>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
   created_by: string | null;

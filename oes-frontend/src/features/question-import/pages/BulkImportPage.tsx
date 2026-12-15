@@ -18,6 +18,7 @@ import { QUESTION_IMPORT_CONTRACT, type QuestionImportContract } from '../access
 import { FilePicker } from '../components/FilePicker';
 import { ImportGuide } from '../components/ImportGuide';
 import { ImportResults } from '../components/ImportResults';
+import { PendingReviewNotice } from '../components/PendingReviewNotice';
 import { TemplateDownloads } from '../components/TemplateDownloads';
 import {
   checkFile,
@@ -314,12 +315,15 @@ export function BulkImportScreen({ contract }: { contract: QuestionImportContrac
           />
         ) : (
           lastImport && (
-            <ImportResults
-              key={lastImport.result.importId ?? 'import'}
-              result={lastImport.result}
-              fileName={lastImport.fileName}
-              errorReport={contract.errorReport}
-            />
+            <>
+              <PendingReviewNotice result={lastImport.result} />
+              <ImportResults
+                key={lastImport.result.importId ?? 'import'}
+                result={lastImport.result}
+                fileName={lastImport.fileName}
+                errorReport={contract.errorReport}
+              />
+            </>
           )
         )}
       </div>

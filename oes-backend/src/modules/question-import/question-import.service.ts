@@ -1,15 +1,17 @@
 import { createHash, randomUUID } from 'node:crypto';
 
 import type { Kysely } from 'kysely';
+import { z } from 'zod';
 
 import { AppError } from '../../common/errors/app-error.js';
-import type { Principal } from '../../common/security/principal.js';
+import { hasAllPermissions, type Principal } from '../../common/security/principal.js';
 import { requireTenant } from '../../common/security/tenant.js';
 import {
   detectFileType,
   generateStorageKey,
   MIME_BY_TYPE,
 } from '../../common/security/upload-policy.js';
+import type { TenantSettingsProvider } from '../../config/settings.js';
 import type { Database } from '../../database/schema.js';
 import { withTransaction } from '../../database/transaction.js';
 import type { ObjectStorageProvider } from '../../integrations/storage/object-storage.js';
@@ -30,6 +32,8 @@ import { QuestionImportRepository } from './question-import.repository.js';
 import {
   ANSWER_TYPES,
   type AnswerType,
+  AUTO_APPROVE_SETTING_KEY,
+  AUTO_APPROVED_REVIEW_STATUS,
   checkImageUrl,
   classifyDuplicate,
   COMPLEXITIES,
@@ -38,10 +42,12 @@ import {
   imageKey,
   IMPORT_LIMITS,
   IMPORTED_REVIEW_STATUS,
+  type ImportedReviewStatus,
   type ImportField,
   isUnsafePath,
   parseAnswer,
   parseMarks,
+  REVIEW_PERMISSION,
   toCandidate,
 } from './question-import.rules.js';
 import type { ImportResultDto, ImportRowDto } from './question-import.schemas.js';
@@ -50,6 +56,8 @@ export interface QuestionImportDeps {
   readonly db: Kysely<Database>;
   readonly audit: Auditor;
   readonly storage: ObjectStorageProvider;
+  /** Reads `questions.import-auto-approve`; without it auto-approval is never allowed. */
+  readonly settings?: TenantSettingsProvider;
 }
 
 export interface DownloadFile {
@@ -82,6 +90,9 @@ interface Draft {
   readonly answer: { value: number; numerator?: number; denominator?: number };
   readonly imageUrl: string | null;
   readonly image: { bytes: Uint8Array; type: 'png' | 'jpeg' | 'gif' | 'webp' } | null;
+  readonly topic: string | null;
+  /** Null: usable at every level. */
+  readonly examLevelId: string | null;
 }
 
 interface RowOutcome {
@@ -103,6 +114,15 @@ interface CategoryRef {
   readonly active: boolean;
 }
 
+/** Exam levels by id, upper-case code and lower-case name. */
+export interface LevelLookup {
+  readonly byId: ReadonlyMap<string, CategoryRef>;
+  readonly byCode: ReadonlyMap<string, CategoryRef>;
+  readonly byName: ReadonlyMap<string, CategoryRef>;
+}
+
+const NO_LEVELS: LevelLookup = { byId: new Map(), byCode: new Map(), byName: new Map() };
+
 const clip = (text: string | undefined, max = TEXT_PREVIEW) =>
   text === undefined || text === '' ? null : text.slice(0, max);
 
@@ -112,6 +132,7 @@ export function validateRow(
   values: Partial<Record<ImportField, string>>,
   categories: { byId: ReadonlyMap<string, CategoryRef>; byCode: ReadonlyMap<string, CategoryRef> },
   zip: ImageZip | null,
+  levels: LevelLookup = NO_LEVELS,
 ): RowOutcome {
   const issues: { field: string | null; message: string }[] = [];
   const problem = (field: ImportField, message: string) => issues.push({ field, message });
@@ -220,6 +241,29 @@ export function validateRow(
     }
   }
 
+  const topic = values.topic ?? null;
+  if (topic !== null && topic.length > IMPORT_LIMITS.maxTopicLength) {
+    problem(
+      'topic',
+      `The topic is longer than ${String(IMPORT_LIMITS.maxTopicLength)} characters.`,
+    );
+  }
+
+  let examLevelId: string | null = null;
+  const levelText = values.exam_level;
+  if (levelText !== undefined) {
+    const level = UUID.test(levelText)
+      ? levels.byId.get(levelText.toLowerCase())
+      : (levels.byCode.get(levelText.toUpperCase()) ?? levels.byName.get(levelText.toLowerCase()));
+    if (!level) {
+      problem('exam_level', `The exam level "${levelText.slice(0, 50)}" does not exist.`);
+    } else if (!level.active) {
+      problem('exam_level', `The exam level "${level.name}" is inactive.`);
+    } else {
+      examLevelId = level.id;
+    }
+  }
+
   const draft: Draft | null =
     issues.length === 0 &&
     category &&
@@ -240,6 +284,8 @@ export function validateRow(
           answer,
           imageUrl,
           image,
+          topic,
+          examLevelId,
         }
       : null;
 
@@ -295,6 +341,7 @@ function toResult(
   importId: string | null,
   saved: boolean,
   replayed = false,
+  reviewStatus: ImportedReviewStatus = IMPORTED_REVIEW_STATUS,
 ): ImportResultDto {
   const rows: ImportRowDto[] = outcomes.map((row) => {
     const action = actionOf(row);
@@ -308,7 +355,7 @@ function toResult(
       duplicate: row.duplicate,
       duplicateReason: row.duplicateReason,
       action: saved ? action : null,
-      reviewStatus: saved && action === 'IMPORTED' ? IMPORTED_REVIEW_STATUS : null,
+      reviewStatus: saved && action === 'IMPORTED' ? reviewStatus : null,
       issues: row.issues,
     };
   });
@@ -336,7 +383,9 @@ function summarize(
       failedCount: failed,
       exactDuplicateCount: exact,
       similarDuplicateCount: similar,
-      pendingReviewCount: saved ? importable : null,
+      pendingReviewCount: saved
+        ? rows.filter((row) => row.reviewStatus === IMPORTED_REVIEW_STATUS).length
+        : null,
     },
     errorReportAvailable: saved && rows.some(needsReport),
     replayed,
@@ -376,10 +425,10 @@ export class QuestionImportService {
   /** Reads the multipart request; file problems become 413 / 415 / 422 with the field named. */
   private async readRequest(body: Buffer, contentType: string) {
     try {
-      const { file, images } = await readMultipart(body, contentType);
+      const { file, images, autoApprove } = await readMultipart(body, contentType);
       const parsed = await parseQuestionFile(file);
       const zip = images ? readImageZip(images) : null;
-      return { file, images, parsed, zip };
+      return { file, images, parsed, zip, autoApprove };
     } catch (error) {
       if (!(error instanceof ImportFileProblem)) throw error;
       const details = [{ field: error.field, issue: error.message }];
@@ -408,7 +457,20 @@ export class QuestionImportService {
       byId: new Map(refs.map((ref) => [ref.id.toLowerCase(), ref])),
       byCode: new Map(refs.map((ref) => [ref.code, ref])),
     };
-    const outcomes = parsed.rows.map((row) => validateRow(row.rowNumber, row.values, lookup, zip));
+    const levelRefs = (await repository.listLevels(organizationId)).map((row) => ({
+      id: row.id,
+      code: row.code.toUpperCase(),
+      name: row.name,
+      active: row.is_active,
+    }));
+    const levels: LevelLookup = {
+      byId: new Map(levelRefs.map((ref) => [ref.id.toLowerCase(), ref])),
+      byCode: new Map(levelRefs.map((ref) => [ref.code, ref])),
+      byName: new Map(levelRefs.map((ref) => [ref.name.toLowerCase(), ref])),
+    };
+    const outcomes = parsed.rows.map((row) =>
+      validateRow(row.rowNumber, row.values, lookup, zip, levels),
+    );
     const usedCategories = [
       ...new Set(outcomes.flatMap((row) => (row.draft ? [row.draft.categoryId] : []))),
     ];
@@ -455,7 +517,10 @@ export class QuestionImportService {
    */
   async import(principal: Principal, body: Buffer, contentType: string): Promise<ImportResultDto> {
     const organizationId = this.organizationOf(principal);
-    const { file, images, parsed, zip } = await this.readRequest(body, contentType);
+    const { file, images, parsed, zip, autoApprove } = await this.readRequest(body, contentType);
+    const reviewStatus = autoApprove
+      ? await this.autoApprovedStatus(principal, organizationId)
+      : IMPORTED_REVIEW_STATUS;
     const fileSha = sha256(file.bytes);
     const imagesSha = images ? sha256(images.bytes) : '';
     const replayAfter = () => new Date(Date.now() - REPLAY_WINDOW_MS);
@@ -518,7 +583,7 @@ export class QuestionImportService {
         const importId = randomUUID();
         const imported = outcomes.filter((row) => actionOf(row) === 'IMPORTED');
         const questionIds = new Map(imported.map((row) => [row.rowNumber, randomUUID()]));
-        const stored = toResult(outcomes, importId, true);
+        const stored = toResult(outcomes, importId, true, false, reviewStatus);
         await repository.insertImport({
           id: importId,
           organization_id: organizationId,
@@ -547,13 +612,13 @@ export class QuestionImportService {
                 id,
                 organization_id: organizationId,
                 category_id: draft.categoryId,
-                exam_level_id: null,
+                exam_level_id: draft.examLevelId,
                 type: 'NUMERIC' as const,
                 stem: draft.stem,
                 explanation: draft.explanation,
                 difficulty: draft.complexity,
                 subject: null,
-                topic: null,
+                topic: draft.topic,
                 default_marks: draft.marks,
                 answer_key: JSON.stringify({
                   answerType: draft.answerType,
@@ -569,7 +634,10 @@ export class QuestionImportService {
                   ...(draft.imageUrl ? { imageUrl: draft.imageUrl } : {}),
                   ...(row.duplicate === 'SIMILAR' ? { similarity: row.duplicateReason } : {}),
                 }),
-                review_status: IMPORTED_REVIEW_STATUS,
+                review_status: reviewStatus,
+                ...(reviewStatus === AUTO_APPROVED_REVIEW_STATUS
+                  ? { reviewed_by: principal.userId, reviewed_at: new Date() }
+                  : {}),
                 created_by: principal.userId,
                 updated_by: principal.userId,
               },
@@ -608,10 +676,39 @@ export class QuestionImportService {
         action: 'questions.import.completed',
         outcome: 'success',
         resource: { type: 'question-import', id: result.importId },
-        metadata: { ...result.summary, outcome: result.outcome },
+        metadata: { ...result.summary, outcome: result.outcome, reviewStatus },
       });
     }
     return result;
+  }
+
+  /**
+   * `autoApprove` saves questions as APPROVED only when the importer may review questions AND the
+   * organization turned `questions.import-auto-approve` on. Otherwise the request is refused
+   * (403) rather than silently importing as PENDING_REVIEW, so the importer knows.
+   */
+  private async autoApprovedStatus(
+    principal: Principal,
+    organizationId: string,
+  ): Promise<ImportedReviewStatus> {
+    if (!hasAllPermissions(principal, [REVIEW_PERMISSION])) {
+      throw AppError.forbidden(
+        'You may not approve questions, so you cannot import them as approved.',
+        'question-import-auto-approve-permission',
+      );
+    }
+    const allowed = await this.deps.settings?.get(
+      { organizationId, schoolId: null },
+      AUTO_APPROVE_SETTING_KEY,
+      z.boolean(),
+    );
+    if (allowed !== true) {
+      throw AppError.forbidden(
+        'Importing questions as approved is turned off. Turn on "Approve imported questions" in System settings, or review them in the question bank.',
+        'question-import-auto-approve-disabled',
+      );
+    }
+    return AUTO_APPROVED_REVIEW_STATUS;
   }
 
   /** Deletes uploaded images that no saved question uses. Failures are not fatal. */
