@@ -469,7 +469,8 @@ export function readNotification(value: unknown): EngagementNotification {
     id: text(raw.id),
     campaignId: nullableText(raw.campaignId),
     channel: oneOf(raw.channel ?? 'IN_APP', ENGAGEMENT_CHANNELS),
-    title: text(raw.title),
+    // A blank title (a message whose text is no longer available) must not fail the whole list.
+    title: nullableText(raw.title)?.trim() || 'New message',
     message: nullableText(raw.message) ?? '',
     link: nullableText(raw.link),
     status: oneOf(raw.status, ENGAGEMENT_NOTIFICATION_STATUSES),

@@ -707,9 +707,13 @@ export class EngagementRepository {
     const [rows, count, unreadCount] = await Promise.all([
       sql<StudentNotificationRow>`
         select en.id, en.campaign_id, en.channel, en.status, en.queued_at, en.opened_at,
-               en.provider_ref_id, n.title, n.message, n.link
+               en.provider_ref_id,
+               coalesce(n.title, c.in_app ->> 'title') as title,
+               coalesce(n.message, c.in_app ->> 'message') as message,
+               n.link
         from engagement_notifications en
         left join notifications n on n.id = en.provider_ref_id and en.provider_ref_type = 'IN_APP'
+        left join engagement_campaigns c on c.id = en.campaign_id
         where ${where}
         order by en.queued_at desc, en.id
         limit ${options.limit} offset ${options.offset}
