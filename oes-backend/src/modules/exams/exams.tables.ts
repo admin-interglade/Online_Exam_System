@@ -66,6 +66,8 @@ export interface ExamsTable {
    */
   config_version: Generated<number>;
   paper_version: Generated<number>;
+  /** Whether phones may take this exam (migration 202612260001); tablets are never restricted. */
+  mobile_exam_allowed: Generated<boolean>;
   shuffle_questions: Generated<boolean>;
   shuffle_options: Generated<boolean>;
   proctoring_enabled: Generated<boolean>;

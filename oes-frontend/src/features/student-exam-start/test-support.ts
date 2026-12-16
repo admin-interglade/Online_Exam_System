@@ -92,6 +92,7 @@ export function instructions(overrides: Partial<ExamInstructions> = {}): ExamIns
     level: 'LEVEL_1',
     levelName: 'Level 1',
     mode: 'ONLINE',
+    mobileExamAllowed: true,
     durationMinutes: 45,
     sections: 2,
     totalQuestions: 10,

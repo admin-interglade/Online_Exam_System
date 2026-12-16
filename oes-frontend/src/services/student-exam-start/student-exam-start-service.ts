@@ -202,6 +202,7 @@ export function parseInstructions(payload: unknown): ExamInstructions {
       level: text(raw.level),
       levelName: text(raw.levelName),
       mode: text(raw.mode) === 'ONLINE' ? 'ONLINE' : 'IN_PERSON',
+      mobileExamAllowed: raw.mobileExamAllowed !== false,
       durationMinutes: nullableCount(raw.durationMinutes),
       sections: count(raw.sections),
       totalQuestions: nullableCount(raw.totalQuestions),

@@ -1,0 +1,61 @@
+name: Frontend Cross-Browser
+
+# Runs the Playwright smoke suite (Chromium, Firefox, WebKit, mobile emulations) against the
+# production build. See oes-frontend/docs/browser-support.md for the support matrix.
+
+on:
+  pull_request:
+    paths:
+      - 'oes-frontend/**'
+      - '.github/workflows/frontend-cross-browser.yml'
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: frontend-cross-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: oes-frontend
+
+jobs:
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium, firefox, webkit, mobile-chrome, mobile-safari]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: oes-frontend/package-lock.json
+
+      - run: npm ci
+
+      - name: Install browsers
+        run: npx playwright install --with-deps ${{ contains(matrix.project, 'webkit') && 'webkit' || contains(matrix.project, 'safari') && 'webkit' || contains(matrix.project, 'firefox') && 'firefox' || 'chromium' }}
+
+      - run: npm run build
+
+      - name: Run cross-browser tests
+        run: npx playwright test -c playwright.config.ts --project=${{ matrix.project }}
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-${{ matrix.project }}
+          path: |
+            oes-frontend/playwright-report
+            oes-frontend/test-results
+          if-no-files-found: ignore
+          retention-days: 7

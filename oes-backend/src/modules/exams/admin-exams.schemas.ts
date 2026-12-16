@@ -46,6 +46,8 @@ export const createExamBodySchema = z
     passMarks: marks.nullable().optional(),
     /** A PUBLISHED ACTUAL exam template version of the same category and level. */
     templateVersionId: z.uuid().nullable().optional(),
+    /** Whether phones may take the exam. Default true; tablets are never restricted. */
+    mobileExamAllowed: z.boolean().optional(),
   })
   .refine(agePair, agePairIssue)
   .refine(ageOrder, ageOrderIssue)
@@ -75,6 +77,8 @@ export const updateExamBodySchema = z
      * (docs/level-eligibility-api.md). Off by default.
      */
     feeRequiredForFirstAttempt: z.boolean(),
+    /** Whether phones may take the exam; tablets are never restricted. */
+    mobileExamAllowed: z.boolean(),
     /** Practice tests per student per day for the exam's category; 0 allows none. */
     practiceDailyLimit: z.number().int().min(0).max(1000),
     /** Switches the category's override on or off (off: the default limit applies). */
@@ -121,6 +125,8 @@ export const examConfigurationSchema = z
     passMarks: z.number().nullable(),
     /** Whether the exam charges its exam fee before the first attempt (Level 2 and above). */
     feeRequiredForFirstAttempt: z.boolean(),
+    /** Whether phones may start the exam (docs/exam-device-access-api.md). */
+    mobileExamAllowed: z.boolean(),
     /** The category's practice daily-limit override; null when none is set. */
     practiceDailyLimit: z.number().int().nullable(),
     practiceLimitEnabled: z.boolean(),

@@ -67,6 +67,10 @@ export interface FailureView {
   readonly reasons: readonly { readonly label: string; readonly message: string }[];
 }
 
+/** Shown when the exam blocks phones (docs/exam-device-access-api.md). */
+export const MOBILE_EXAM_MESSAGE =
+  'This exam is not available on a phone. Please sign in on a tablet, laptop or desktop computer to take it.';
+
 /** What to tell the student when starting was refused or failed. */
 export function startFailure(error: ApiError): FailureView {
   if (error.code === 'EXAM_NOT_ELIGIBLE') {
@@ -86,6 +90,9 @@ export function startFailure(error: ApiError): FailureView {
     };
   }
   const fail = (title: string, message: string): FailureView => ({ title, message, reasons: [] });
+  if (error.code === 'MOBILE_EXAM_NOT_ALLOWED') {
+    return fail('This exam cannot be taken on a phone', MOBILE_EXAM_MESSAGE);
+  }
   switch (error.kind) {
     case 'unauthorized':
       return fail('Signed out', 'Your session has ended. Sign in again to start the exam.');

@@ -59,6 +59,7 @@ export class ExamAttemptsRepository {
         'e.exam_level_id',
         'e.answer_key_version',
         'e.fee_required_for_first_attempt',
+        'e.mobile_exam_allowed',
         'e.config_version',
         'e.paper_version',
         'l.code as level_code',

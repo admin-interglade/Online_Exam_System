@@ -133,6 +133,8 @@ export interface ExamInstructions {
   readonly level: string;
   readonly levelName: string;
   readonly mode: ExamMode;
+  /** False when phones cannot start this exam; the server enforces it on start. */
+  readonly mobileExamAllowed: boolean;
   readonly durationMinutes: number | null;
   /** Number of sections; 0 when the exam has no template. */
   readonly sections: number;

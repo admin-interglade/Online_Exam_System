@@ -175,6 +175,43 @@ describe('instructions', () => {
   });
 });
 
+describe('mobile exam access policy', () => {
+  const PHONE_UA =
+    'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1';
+  const TABLET_UA =
+    'Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148';
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  const blocked = () =>
+    instructionsSpy.mockResolvedValue(instructions({ mobileExamAllowed: false }));
+
+  it('explains and blocks Start on a phone when the exam does not allow phones', async () => {
+    blocked();
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(PHONE_UA);
+    await renderAt(EXAM_URL);
+    await systemReady();
+    expect(await screen.findAllByText(/not available on a phone/i)).not.toHaveLength(0);
+    expect(startButton()).toBeDisabled();
+  });
+
+  it('does not restrict a tablet', async () => {
+    blocked();
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(TABLET_UA);
+    await renderAt(EXAM_URL);
+    await systemReady();
+    expect(screen.queryByText(/not available on a phone/i)).not.toBeInTheDocument();
+    expect(startButton()).toBeEnabled();
+  });
+
+  it('does not restrict a phone when the exam allows phones', async () => {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(PHONE_UA);
+    await renderAt(EXAM_URL);
+    await systemReady();
+    expect(startButton()).toBeEnabled();
+  });
+});
+
 describe('system check', () => {
   it('runs against the requirements, shows text statuses and enables Start', async () => {
     await renderAt(EXAM_URL);

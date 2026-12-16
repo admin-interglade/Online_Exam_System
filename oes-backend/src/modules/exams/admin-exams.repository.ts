@@ -15,6 +15,7 @@ const EXAM_COLUMNS = [
   'exams.pass_marks',
   'exams.template_version_id',
   'exams.fee_required_for_first_attempt',
+  'exams.mobile_exam_allowed',
   'exams.created_at',
   'exams.updated_at',
   'student_categories.name as category_name',
@@ -121,6 +122,7 @@ export class AdminExamsRepository {
     total_marks: number;
     pass_marks: number | null;
     template_version_id: string | null;
+    mobile_exam_allowed: boolean;
     created_by: string;
     updated_by: string;
   }): Promise<string> {
@@ -147,6 +149,7 @@ export class AdminExamsRepository {
       pass_marks?: number | null;
       template_version_id?: string | null;
       fee_required_for_first_attempt?: boolean;
+      mobile_exam_allowed?: boolean;
       updated_by: string;
     },
   ): Promise<void> {

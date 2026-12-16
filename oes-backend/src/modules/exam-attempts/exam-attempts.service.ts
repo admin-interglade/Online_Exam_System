@@ -3,6 +3,7 @@ import type { Logger } from 'pino';
 
 import { CacheKeys, type CacheService, type CacheTtlPolicy } from '../../common/cache/index.js';
 import { AppError } from '../../common/errors/app-error.js';
+import { deviceClassOf } from '../../common/http/device-class.js';
 import type { Principal } from '../../common/security/principal.js';
 import type { TenantSettingsProvider } from '../../config/settings.js';
 import { uniqueViolationConstraint } from '../../database/errors.js';
@@ -99,6 +100,8 @@ export interface RequestMeta {
   readonly userAgent: string | null;
   /** Browser device hash (X-Device-Fingerprint), when the browser sent one. */
   readonly fingerprint?: string | null;
+  /** The `Sec-CH-UA-Mobile` header, when sent. */
+  readonly clientHintMobile?: string | null;
 }
 
 type Student = NonNullable<Awaited<ReturnType<ExamAttemptsRepository['findStudent']>>>;
@@ -376,6 +379,7 @@ export class ExamAttemptsService {
       level: levelKey(exam.level_code),
       levelName: exam.level_name,
       mode: modeOfLevel(exam.level_sequence),
+      mobileExamAllowed: exam.mobile_exam_allowed,
       // What the attempt will actually get: the exam row's duration (the deadline uses it).
       durationMinutes: exam.duration_minutes,
       sections: sections.length,
@@ -713,6 +717,10 @@ export class ExamAttemptsService {
     const { student, exam } = await this.load(reader, principal, examId);
     const now = this.now();
     const level = levelKey(exam.level_code);
+    // Policy check before anything is created or locked: a phone never starts a phone-blocked exam.
+    if (!exam.mobile_exam_allowed && deviceClassOf(meta) === 'PHONE') {
+      throw new AppError('MOBILE_EXAM_NOT_ALLOWED');
+    }
     await this.checkReferences(reader, student, exam, body);
 
     const toDto = (
@@ -746,7 +754,7 @@ export class ExamAttemptsService {
       { organizationId: student.organization_id, schoolId: student.school_id },
       exam.proctoring_enabled,
     );
-    
+
     const closed: AuditInput[] = [];
 
     let outcome;

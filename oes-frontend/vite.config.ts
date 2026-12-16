@@ -51,7 +51,11 @@ function errorTrackingPlugins(production: boolean): PluginOption[] {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), ...errorTrackingPlugins(mode === 'production')],
-  build: { sourcemap: mode === 'production' ? ('hidden' as const) : false },
+  build: {
+    sourcemap: mode === 'production' ? ('hidden' as const) : false,
+    // Keep in step with `browserslist` in package.json (docs/browser-support.md).
+    target: ['chrome111', 'edge111', 'firefox115', 'safari16.4'],
+  },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

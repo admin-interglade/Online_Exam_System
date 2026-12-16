@@ -21,6 +21,7 @@ import {
 } from '@/hooks/use-exam-start';
 import { normalizeApiError } from '@/services/api/api-error';
 import { type ExamInstructions } from '@/types/exam-eligibility';
+import { isPhoneDevice } from '@/utils/device-class';
 
 import { STUDENT_EXAM_START_ACTION } from '../access';
 import { CheckList } from '../components/CheckList';
@@ -34,6 +35,7 @@ import {
   failedChecks,
   type FailureView,
   loadFailure,
+  MOBILE_EXAM_MESSAGE,
   modeLabel,
   startFailure,
 } from '../exam-start-model';
@@ -174,10 +176,13 @@ function OnlineExamView({ examId, data, refreshing, onRefresh }: OnlineProps): R
   const systemReady = system.summary.canProceed;
   // The server's own identity gate (the same decision `start` makes); unknown counts as not ready.
   const identityReady = identity.data?.gate.canStart === true;
+  // The exam blocks phones and this is one. The server refuses the start as well.
+  const phoneBlocked = !data.mobileExamAllowed && isPhoneDevice();
   // Display only: the server decides again when the exam is started.
-  const canStart = eligibility.eligible && systemReady && identityReady && canAct;
+  const canStart = eligibility.eligible && systemReady && identityReady && canAct && !phoneBlocked;
 
   const blockers: string[] = [];
+  if (phoneBlocked) blockers.push(MOBILE_EXAM_MESSAGE);
   if (!system.summary.finished) blockers.push('The system check is still running.');
   else if (system.summary.blocking.length > 0) {
     blockers.push(
@@ -227,6 +232,11 @@ function OnlineExamView({ examId, data, refreshing, onRefresh }: OnlineProps): R
 
   return (
     <>
+      {phoneBlocked && (
+        <Alert status="warning" title="This exam cannot be taken on a phone">
+          {MOBILE_EXAM_MESSAGE}
+        </Alert>
+      )}
       {eligibility.eligible ? (
         <Alert status="success" title="You are eligible to start this exam.">
           {running

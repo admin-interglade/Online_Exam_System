@@ -120,6 +120,8 @@ export const instructionsSchema = z
     level: z.string(),
     levelName: z.string(),
     mode: z.enum(['ONLINE', 'IN_PERSON']),
+    /** False when phones cannot start this exam (enforced by `POST /start`). */
+    mobileExamAllowed: z.boolean(),
     durationMinutes: z.number().int(),
     /** Number of template sections; 0 for an exam without a template. */
     sections: z.number().int(),

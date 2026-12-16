@@ -65,6 +65,7 @@ export function parseExamConfiguration(payload: unknown): ExamEligibilityConfig 
     categoryId: optionalText(exam.categoryId),
     examLevelId: optionalText(exam.examLevelId),
     templateVersion: templateLink(exam.templateVersion),
+    mobileExamAllowed: exam.mobileExamAllowed !== false,
   };
 }
 
@@ -81,6 +82,9 @@ function createBody(input: CreateExamInput): CreateExamInput {
     durationMinutes: input.durationMinutes,
     totalMarks: input.totalMarks,
     ...(input.passMarks !== undefined ? { passMarks: input.passMarks } : {}),
+    ...(input.mobileExamAllowed !== undefined
+      ? { mobileExamAllowed: input.mobileExamAllowed }
+      : {}),
   };
 }
 
@@ -121,6 +125,9 @@ function updateBody(input: ExamUpdateInput): ExamUpdateInput {
       : {}),
     ...(input.templateVersionId !== undefined
       ? { templateVersionId: input.templateVersionId }
+      : {}),
+    ...(input.mobileExamAllowed !== undefined
+      ? { mobileExamAllowed: input.mobileExamAllowed }
       : {}),
   };
 }

@@ -65,7 +65,7 @@ export function AdminLayout() {
             onClick={mobileNav.open}
           />
         )}
-        <BrandMark to={ROUTES.DASHBOARD} />
+        <BrandMark to={ROUTES.DASHBOARD} compactOnSmall />
         <div className={styles.headerActions}>
           <HeaderActions />
           <ThemeMenu />

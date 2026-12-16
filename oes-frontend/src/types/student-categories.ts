@@ -40,6 +40,8 @@ export interface ExamEligibilityConfig {
   examLevelId: string | null;
   /** The exam template version this exam follows; null when it follows none. */
   templateVersion: ExamTemplateLink | null;
+  /** Whether phones may take the exam; false only when the backend says so. */
+  mobileExamAllowed: boolean;
 }
 
 /** The template version an exam follows (R20 `templateVersion`). */
@@ -80,6 +82,8 @@ export interface CreateExamInput {
   examLevelId: string;
   minAge?: number | null;
   maxAge?: number | null;
+  /** Default true when omitted. */
+  mobileExamAllowed?: boolean;
   /** 1 to 1440. */
   durationMinutes: number;
   /** Above 0, at most two decimals. */
@@ -92,6 +96,8 @@ export type ExamUpdateInput = Partial<ExamAgeInput> &
   PracticeLimitInput & {
     /** A published version of the exam's category and level, or `null` to clear. DRAFT exams only. */
     templateVersionId?: string | null;
+    /** Whether phones may take the exam (tablets are never restricted). */
+    mobileExamAllowed?: boolean;
   };
 
 /* ---------- Category management (`/admin/student-categories`) ---------- */

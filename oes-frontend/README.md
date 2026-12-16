@@ -112,6 +112,7 @@ Read configuration only through `src/app/configuration/env.ts`, never `import.me
 | `npm run format`    | Prettier write (`format:check` to verify)                |
 | `npm test`          | Vitest once (`test:watch` for watch mode)                |
 | `npm run verify`    | Everything above; run this before opening a pull request |
+| `npm run test:browsers` | Cross-browser smoke tests (Playwright); see `docs/browser-support.md` |
 
 `npm test` runs through `scripts/vitest.mjs`, which normalizes a lower-case Windows drive letter
 (`e:\…`). Without that fix, Vitest loads two copies of itself and every suite fails with "failed

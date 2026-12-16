@@ -185,7 +185,7 @@ export function examAttemptsController(api: ApiRouter, deps: AppDependencies): v
         summary:
           'Start the exam: re-check eligibility, then create (201) or resume (200) the attempt',
         description:
-          '403 `EXAM_NOT_ELIGIBLE` lists every failed check in `details` (`field` = check name, `issue` = message) and creates nothing.',
+          '403 `EXAM_NOT_ELIGIBLE` lists every failed check in `details` (`field` = check name, `issue` = message) and creates nothing. 403 `MOBILE_EXAM_NOT_ALLOWED` when the exam blocks phones and the request comes from one (docs/exam-device-access-api.md).',
         params: examParamsSchema,
         body: startBodySchema,
         response: {
@@ -205,6 +205,7 @@ export function examAttemptsController(api: ApiRouter, deps: AppDependencies): v
           ip: request.ip ?? null,
           userAgent: request.headers['user-agent'] ?? null,
           fingerprint: deviceFingerprintOf(request.headers),
+          clientHintMobile: String(request.headers['sec-ch-ua-mobile'] ?? '') || null,
         },
         request.body,
       );

@@ -11,3 +11,5 @@ coverage
 !.vscode/extensions.json
 .idea
 *.tsbuildinfo
+test-results
+playwright-report

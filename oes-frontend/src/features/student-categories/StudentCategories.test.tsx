@@ -53,6 +53,7 @@ const EXAM: ExamEligibilityConfig = {
   practiceLimitEnabled: false,
   categoryId: 'CAT-1',
   examLevelId: 'LEVEL-1',
+  mobileExamAllowed: true,
   templateVersion: null,
 };
 
@@ -261,7 +262,18 @@ describe('exam configuration parser', () => {
       categoryId: null,
       examLevelId: null,
       templateVersion: null,
+      mobileExamAllowed: true,
     });
+  });
+
+  it('reads the mobile access policy: only an explicit false blocks phones', () => {
+    expect(parseExamConfiguration({ id: 'E', mobileExamAllowed: false }).mobileExamAllowed).toBe(
+      false,
+    );
+    expect(parseExamConfiguration({ id: 'E', mobileExamAllowed: true }).mobileExamAllowed).toBe(
+      true,
+    );
+    expect(parseExamConfiguration({ id: 'E' }).mobileExamAllowed).toBe(true);
   });
 
   it('treats missing ages and unknown statuses as not provided', () => {
@@ -276,6 +288,7 @@ describe('exam configuration parser', () => {
       categoryId: null,
       examLevelId: null,
       templateVersion: null,
+      mobileExamAllowed: true,
     });
   });
 
